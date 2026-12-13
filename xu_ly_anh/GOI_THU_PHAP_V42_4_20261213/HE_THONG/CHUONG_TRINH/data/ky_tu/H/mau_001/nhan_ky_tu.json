@@ -1,0 +1,23 @@
+{
+  "category": "KY_TU",
+  "char_label": "H",
+  "folder_slug": "H",
+  "mau_id": "mau_001",
+  "confirmation_status": "DA_XAC_NHAN",
+  "proposed_candidates": [],
+  "evidence_note": "Video V33 (video_chu_h.MP4, 2026-12-07); xử lý B1 + SE(3)-RTS + tách mực top-down COMPLETE.",
+  "preexisting_ink_note": "Giấy A4 trắng sạch, 4 vạch góc tham chiếu.",
+  "linked_runs": [
+    "outputs\\H\\mau_001\\run_20261207_143305_447c"
+  ],
+  "history": [
+    {
+      "timestamp": "2026-12-07T15:14:02.630709+07:00",
+      "action": "CREATED_V33",
+      "category": "KY_TU",
+      "char_label": "H",
+      "confirmation_status": "DA_XAC_NHAN",
+      "note": "V33 NEW_CHAR (video_chu_h.MP4)"
+    }
+  ]
+}

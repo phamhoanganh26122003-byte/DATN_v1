@@ -1,0 +1,47 @@
+{
+  "status": "DIAGNOSTIC_NOT_ACCEPTANCE",
+  "reference": "DENSE_EXCEL_TCP_CLIPPED_AT_PAPER_PLANE_NOT_INDEPENDENT_INK",
+  "metric_version": "CONTACT_CLIP_V2",
+  "overshoot_ink_mm_max": null,
+  "cusp_status": "REQUIRES_VIDEO_CONFIRMATION",
+  "ideal_xyz": {
+    "p95_mm": 0.4426075767059346,
+    "max_mm": 1.24850747594128,
+    "samples": 1472
+  },
+  "xyz": {
+    "p95_mm": 0.44289600647009636,
+    "max_mm": 1.2488930137419119,
+    "samples": 1472
+  },
+  "joint_step_deg_max": [
+    6.445167203111266,
+    8.980534440063238,
+    8.65046824358899,
+    11.535607011935864,
+    11.184738746860164,
+    11.706274727109339
+  ],
+  "ik_fk_knots_max_mm": 2.4140160063778904e-13,
+  "writing_time_s": 44.11819732526946,
+  "prediction_status": "V21_OFFLINE_IDEAL_AND_LSPB_NOT_PHYSICAL",
+  "step_mm": 3.0,
+  "model_status": "OFFLINE_PROVISIONAL_NOT_PHYSICAL",
+  "planner_name": "v2_2",
+  "timing_mode": "NON_UNIFORM_V22",
+  "input_array_sha256": "c2b4bcd4fe87a5fc804590aaefdaf314d3146aa6ae3e378c1c02c6d6f532c697",
+  "provenance": {
+    "E:\\ChatGPT\\Xử lý ảnh\\GOI_THU_PHAP_V42_4_20261213\\HE_THONG\\ROBOT_V2_2\\tinh_quy_dao.py": "7e57e5b7d4cfe52884d4abb1ef575e36ab6d90e515e984e751e8cb2a47cce741",
+    "E:\\ChatGPT\\Xử lý ảnh\\GOI_THU_PHAP_V42_4_20261213\\HE_THONG\\ROBOT_V2_2\\ho_tro\\realtime.py": "4ef63b328bf8d38de798c36c4a45d3d85758d2f6b54d1d2f9396fc7505956962",
+    "E:\\ChatGPT\\Xử lý ảnh\\GOI_THU_PHAP_V42_4_20261213\\HE_THONG\\ROBOT_V2_2\\ho_tro\\dh_thuan.py": "35ce7809f69cfc07be8c3794452e77fa4f2613017b332f9d0cc74e347ede0cf7",
+    "E:\\ChatGPT\\Xử lý ảnh\\GOI_THU_PHAP_V42_4_20261213\\HE_THONG\\ROBOT_V2_2\\ho_tro\\thong_so_robot.py": "7dc812ba78b8c2e989b0169461a935d325b67411ee735fdbe8e6b882e90cc522"
+  },
+  "intervals_gt_03_mm": 20,
+  "review_points": 102,
+  "review_intervals": 15,
+  "deviation_rel_max": 0.32814731891439664,
+  "review_light_touch_share": 0.5588235294117647,
+  "overshoot_status": "NOT_CLASSIFIED_REQUIRES_INK_AND_VIDEO_REVIEW",
+  "acceptance_status": "REVIEW_REQUIRED",
+  "ink_acceptance": "NOT_ASSESSED_BY_THIS_PREVIEW"
+}

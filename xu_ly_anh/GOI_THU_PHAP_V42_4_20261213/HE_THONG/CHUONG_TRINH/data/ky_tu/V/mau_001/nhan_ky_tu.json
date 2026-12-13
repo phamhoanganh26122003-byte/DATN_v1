@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0",
+  "category": "KY_TU",
+  "char_label": "V",
+  "folder_slug": "V",
+  "mau_id": "mau_001",
+  "confirmation_status": "DA_XAC_NHAN",
+  "proposed_candidates": [],
+  "evidence_note": "Viet chu 'v' thu phap; but nhac khoi giay ro o f934.",
+  "preexisting_ink_note": "Co net manh dinh huong chu v o f0.",
+  "history": [
+    {
+      "timestamp": "2026-12-03T13:20:31.210591+07:00",
+      "action": "CREATED",
+      "category": "KY_TU",
+      "char_label": "V",
+      "confirmation_status": "DA_XAC_NHAN",
+      "note": "Viet chu 'v' thu phap; but nhac khoi giay ro o f934."
+    }
+  ]
+}

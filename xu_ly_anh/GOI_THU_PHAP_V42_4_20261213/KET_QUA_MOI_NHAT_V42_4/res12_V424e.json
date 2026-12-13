@@ -1,0 +1,192 @@
+[
+ {
+  "id": "B9",
+  "name": "HỌC HỎI (40 mm)",
+  "text": "HỌC HỎI",
+  "req_height_mm": 40.0,
+  "body_h_mm": 40.0,
+  "auto_size_warning": null,
+  "out_dir": "/home/claude/w/V40_DANG_LAM/THU_PHAP_ROBOT/CHUONG_TRINH/outputs/_ghep_chu/V33_B9_V424e",
+  "mo_phong": "/home/claude/w/V40_DANG_LAM/THU_PHAP_ROBOT/CHUONG_TRINH/outputs/_ghep_chu/V33_B9_V424e/mo_phong.png",
+  "ngoi_but": "/home/claude/w/V40_DANG_LAM/THU_PHAP_ROBOT/CHUONG_TRINH/outputs/_ghep_chu/V33_B9_V424e/ngoi_but.png",
+  "elapsed_s": 81.4,
+  "num_files": 1,
+  "total_segments": 10267,
+  "total_write_s": 199.3,
+  "handoff_max_mm": 0.0,
+  "handoff_max_deg": 0.0,
+  "layout_check": {
+   "overlap_count": 0,
+   "min_horizontal_gap_mm": 3.0,
+   "min_required_gap_mm": 3.0,
+   "passes_non_overlap": true
+  },
+  "tone_placements": {
+   "count": 2,
+   "all_clear": true,
+   "all_correct_side": true,
+   "min_gap_mm": 5.6,
+   "items": [
+    {
+     "token": "Ọ",
+     "base_letter": "O",
+     "tone_key": "DAU_NANG",
+     "zone": "BELOW",
+     "has_hat_or_horn": false,
+     "gap_final_mm": 5.6,
+     "min_required_gap_mm": 3.0,
+     "passes_clearance": true,
+     "passes_side": true,
+     "base_ink_box_mm": [
+      -72.32,
+      -21.23,
+      -36.66,
+      26.07
+     ],
+     "tone_ink_box_mm": [
+      -57.23,
+      31.67,
+      -50.3,
+      38.87
+     ],
+     "tone_run_dir": "/home/claude/w/V40_DANG_LAM/THU_PHAP_ROBOT/CHUONG_TRINH/outputs/DAU_NANG/mau_001/run_20261207_143950_5c1f"
+    },
+    {
+     "token": "Ỏ",
+     "base_letter": "O",
+     "tone_key": "DAU_HOI",
+     "zone": "ABOVE",
+     "has_hat_or_horn": false,
+     "gap_final_mm": 5.6,
+     "min_required_gap_mm": 3.0,
+     "passes_clearance": true,
+     "passes_side": true,
+     "base_ink_box_mm": [
+      62.25,
+      -21.23,
+      97.91,
+      26.07
+     ],
+     "tone_ink_box_mm": [
+      77.1,
+      -38.87,
+      85.73,
+      -26.83
+     ],
+     "tone_run_dir": "/home/claude/w/V40_DANG_LAM/THU_PHAP_ROBOT/CHUONG_TRINH/outputs/DAU_HOI/mau_001/run_20261207_143823_d222"
+    }
+   ]
+  },
+  "files": [
+   {
+    "part": 1,
+    "file": "chay_quy_dao_robot.xlsx",
+    "step_mm": 2.0,
+    "d1_fb": null,
+    "rt_status": "CHAY_DUOC",
+    "t4_status": "TIMER4_OK",
+    "d1_status": "D1_KNOTS",
+    "segments": 10267,
+    "t_viet_s": 199.3,
+    "v_tip": 5.97,
+    "v_max_pulse_s": 1145.51,
+    "ik_fail": 0,
+    "ik_jump": 0,
+    "b1_xy_max": 1.3541,
+    "b1_z_max": 1.0289,
+    "b1_ax_max": 6.222,
+    "z_full_ok": true,
+    "z_min_full_mm": -6.92,
+    "z_ov_mm": 0.039,
+    "b3x_p95": 0.181,
+    "b3x_max": 2.517,
+    "b5_iou": 0.9728
+   }
+  ],
+  "passes_all_gates": true,
+  "gate_failures": []
+ },
+ {
+  "id": "B12",
+  "name": "HOA QUẢ (40 mm)",
+  "text": "HOA QUẢ",
+  "req_height_mm": 40.0,
+  "body_h_mm": 40.0,
+  "auto_size_warning": null,
+  "out_dir": "/home/claude/w/V40_DANG_LAM/THU_PHAP_ROBOT/CHUONG_TRINH/outputs/_ghep_chu/V33_B12_V424e",
+  "mo_phong": "/home/claude/w/V40_DANG_LAM/THU_PHAP_ROBOT/CHUONG_TRINH/outputs/_ghep_chu/V33_B12_V424e/mo_phong.png",
+  "ngoi_but": "/home/claude/w/V40_DANG_LAM/THU_PHAP_ROBOT/CHUONG_TRINH/outputs/_ghep_chu/V33_B12_V424e/ngoi_but.png",
+  "elapsed_s": 41.5,
+  "num_files": 1,
+  "total_segments": 10107,
+  "total_write_s": 197.0,
+  "handoff_max_mm": 0.0,
+  "handoff_max_deg": 0.0,
+  "layout_check": {
+   "overlap_count": 0,
+   "min_horizontal_gap_mm": 3.0,
+   "min_required_gap_mm": 3.0,
+   "passes_non_overlap": true
+  },
+  "tone_placements": {
+   "count": 1,
+   "all_clear": true,
+   "all_correct_side": true,
+   "min_gap_mm": 4.47,
+   "items": [
+    {
+     "token": "Ả",
+     "base_letter": "A",
+     "tone_key": "DAU_HOI",
+     "zone": "ABOVE",
+     "has_hat_or_horn": false,
+     "gap_final_mm": 4.47,
+     "min_required_gap_mm": 3.0,
+     "passes_clearance": true,
+     "passes_side": true,
+     "base_ink_box_mm": [
+      90.25,
+      -22.8,
+      131.82,
+      16.18
+     ],
+     "tone_ink_box_mm": [
+      109.16,
+      -36.89,
+      116.05,
+      -27.27
+     ],
+     "tone_run_dir": "/home/claude/w/V40_DANG_LAM/THU_PHAP_ROBOT/CHUONG_TRINH/outputs/DAU_HOI/mau_001/run_20261207_143823_d222"
+    }
+   ]
+  },
+  "files": [
+   {
+    "part": 1,
+    "file": "chay_quy_dao_robot.xlsx",
+    "step_mm": 3.0,
+    "d1_fb": null,
+    "rt_status": "CHAY_DUOC",
+    "t4_status": "TIMER4_OK",
+    "d1_status": "D1_KNOTS",
+    "segments": 10107,
+    "t_viet_s": 197.0,
+    "v_tip": 6.54,
+    "v_max_pulse_s": 1154.69,
+    "ik_fail": 0,
+    "ik_jump": 0,
+    "b1_xy_max": 1.5977,
+    "b1_z_max": 0.9397,
+    "b1_ax_max": 8.768,
+    "z_full_ok": true,
+    "z_min_full_mm": -7.781,
+    "z_ov_mm": 0.413,
+    "b3x_p95": 0.627,
+    "b3x_max": 12.587,
+    "b5_iou": 0.9732
+   }
+  ],
+  "passes_all_gates": true,
+  "gate_failures": []
+ }
+]

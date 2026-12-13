@@ -1,0 +1,23 @@
+{
+  "category": "KY_TU",
+  "char_label": "DAU_SAC",
+  "folder_slug": "DAU_SAC",
+  "mau_id": "mau_001",
+  "confirmation_status": "DA_XAC_NHAN",
+  "proposed_candidates": [],
+  "evidence_note": "Video V33 (video_dau_sắc.MP4, 2026-12-07); xử lý B1 + SE(3)-RTS + tách mực top-down COMPLETE.",
+  "preexisting_ink_note": "Giấy A4 trắng sạch, 4 vạch góc tham chiếu.",
+  "linked_runs": [
+    "outputs\\DAU_SAC\\mau_001\\run_20261207_143623_9870"
+  ],
+  "history": [
+    {
+      "timestamp": "2026-12-07T15:14:03.159629+07:00",
+      "action": "CREATED_V33",
+      "category": "KY_TU",
+      "char_label": "DAU_SAC",
+      "confirmation_status": "DA_XAC_NHAN",
+      "note": "V33 TONE (video_dau_sắc.MP4)"
+    }
+  ]
+}

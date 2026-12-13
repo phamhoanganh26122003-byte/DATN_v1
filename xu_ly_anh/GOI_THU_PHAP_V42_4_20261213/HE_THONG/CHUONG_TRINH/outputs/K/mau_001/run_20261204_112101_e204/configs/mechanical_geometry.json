@@ -1,0 +1,17 @@
+{
+  "coordinate_frame": "MARKER_BODY_FRAME",
+  "origin": "center_of_marker_bottom_base",
+  "units": "mm",
+  "marker_body": [48, 48, 47],
+  "shaft_diameter": 9,
+  "L1": 50,
+  "L2": 88,
+  "L3": 40,
+  "marker_base_to_tip_mm": 88,
+  "brush_bristle_length_mm": 40,
+  "tcp_rigid_offset": [0, 0, -50],
+  "nominal_tip_offset": [0, 0, -88],
+  "dimensions_updated_on": "2026-12-02",
+  "motion_recovery_depends_on_paper_or_table": false,
+  "offset_status": "USER_SPECIFIED_NOMINAL_GEOMETRY_NOT_NEW_PHYSICAL_CALIBRATION"
+}

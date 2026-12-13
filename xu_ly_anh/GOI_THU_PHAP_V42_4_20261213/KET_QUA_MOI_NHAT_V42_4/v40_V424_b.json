@@ -1,0 +1,2103 @@
+{
+  "O": {
+    "key": "O",
+    "iou_relax": 0.0,
+    "diem_sach": {
+      "trung": 0,
+      "quay_dau": 0,
+      "quay_lai_1_duong": 0,
+      "goc_nhon": 0,
+      "t_lui": 0,
+      "vong": 0,
+      "z_buoc_max": 3.125,
+      "goc_buoc_max": 2.43,
+      "xyz_buoc_max": 3.345,
+      "n_diem": 804,
+      "sach": true
+    },
+    "mode": "SKELETON_ONE_PASS_V41EDGE",
+    "accepted": true,
+    "fallback_reason": "topo(0.3774,True), se(78.37)",
+    "pen_downs": 1,
+    "ref_strokes": 1,
+    "v38_pd": 1,
+    "iou": 0.9843,
+    "v38_iou": 0.9843,
+    "diou": 0.0,
+    "miss_mm2": 54.94,
+    "spill_mm2": 55.12,
+    "p95_mm": 2.71,
+    "se_max_mm": 78.37,
+    "rho_min": 0.3774,
+    "dir_ok": true,
+    "max_step_mm": 0.5,
+    "max_out_ink_mm": 0.0,
+    "tiny_loops": 0,
+    "zjit": 1.54,
+    "v38_zjit": 1.54,
+    "path_mm": 401.3,
+    "T": 24.2,
+    "sec": 15.62,
+    "fails": [
+      "topo(0.3774,True)",
+      "se(78.37)"
+    ],
+    "pass_v40": false,
+    "edge_out_max_mm": 0.9014,
+    "gai_edge_out_max_mm": 0.25,
+    "spur_zone_edge_out_max_mm": 0.0,
+    "end3mm_edge_out_max_mm": 0.25,
+    "end3mm_spill_mm2": 0.4375,
+    "unsup_go_return_max_mm": 0.0,
+    "spur_fails": [],
+    "pass_v41_spur": true,
+    "v42": {
+      "before": {
+        "iou": 0.9843,
+        "out": 0.0,
+        "step": 0.49981280000613515,
+        "pd": 1,
+        "L": 401.3366129633221,
+        "T": 24.176139215636997,
+        "bt": 0.0,
+        "gai": 0.25
+      },
+      "joins": [],
+      "k": null,
+      "accepted_join": false,
+      "accepted_straight": false,
+      "md_iou_relax": 0.0,
+      "mot_duong": {},
+      "p95_truoc": 2.71,
+      "after": {
+        "iou": 0.9843,
+        "out": 0.0,
+        "step": 0.49981280000613515,
+        "pd": 1,
+        "L": 401.3366129633221,
+        "T": 24.176139215636997,
+        "bt": 0.0,
+        "gai": 0.25
+      }
+    }
+  },
+  "P": {
+    "key": "P",
+    "iou_relax": 0.0,
+    "diem_sach": {
+      "trung": 0,
+      "quay_dau": 0,
+      "quay_lai_1_duong": 0,
+      "goc_nhon": 0,
+      "t_lui": 0,
+      "vong": 0,
+      "z_buoc_max": 3.706,
+      "goc_buoc_max": 3.31,
+      "xyz_buoc_max": 4.286,
+      "n_diem": 678,
+      "sach": true
+    },
+    "mode": "SKELETON_ONE_PASS_V41EDGE",
+    "accepted": true,
+    "fallback_reason": "strokes(2/1), se(9.74)",
+    "pen_downs": 2,
+    "ref_strokes": 1,
+    "v38_pd": 2,
+    "iou": 0.955,
+    "v38_iou": 0.955,
+    "diou": 0.0,
+    "miss_mm2": 103.12,
+    "spill_mm2": 146.19,
+    "p95_mm": 3.1,
+    "se_max_mm": 9.74,
+    "rho_min": 0.9999,
+    "dir_ok": true,
+    "max_step_mm": 0.499,
+    "max_out_ink_mm": 0.0,
+    "tiny_loops": 0,
+    "zjit": 2.7,
+    "v38_zjit": 2.7,
+    "path_mm": 337.0,
+    "T": 32.0,
+    "sec": 24.78,
+    "fails": [
+      "strokes(2/1)",
+      "se(9.74)"
+    ],
+    "pass_v40": false,
+    "edge_out_max_mm": 1.82,
+    "gai_edge_out_max_mm": 0.75,
+    "spur_zone_edge_out_max_mm": 0.0,
+    "end3mm_edge_out_max_mm": 0.75,
+    "end3mm_spill_mm2": 5.4375,
+    "unsup_go_return_max_mm": 0.0,
+    "spur_fails": [],
+    "pass_v41_spur": true,
+    "v42": {
+      "before": {
+        "iou": 0.955,
+        "out": 0.0,
+        "step": 0.4991297205983624,
+        "pd": 2,
+        "L": 337.02660560734876,
+        "T": 32.03907217807706,
+        "bt": 0.0,
+        "gai": 0.75
+      },
+      "joins": [],
+      "k": null,
+      "accepted_join": false,
+      "accepted_straight": false,
+      "zigzag_rejected": [
+        {
+          "ratio": 0.6,
+          "iou": 0.9418
+        }
+      ],
+      "md_iou_relax": 0.0,
+      "mot_duong": {
+        "ria_bi_loai": [
+          {
+            "ly_do": "dau_cuoi,iou,gai",
+            "iou": 0.9388,
+            "out": 0.0,
+            "step": 0.5,
+            "gai": 4.51
+          },
+          {
+            "ly_do": "dau_cuoi,iou,gai",
+            "iou": 0.9388,
+            "out": 0.0,
+            "step": 0.5,
+            "gai": 4.51
+          }
+        ]
+      },
+      "p95_truoc": 3.1,
+      "after": {
+        "iou": 0.955,
+        "out": 0.0,
+        "step": 0.4991297205983624,
+        "pd": 2,
+        "L": 337.02660560734876,
+        "T": 32.03907217807706,
+        "bt": 0.0,
+        "gai": 0.75
+      }
+    }
+  },
+  "Q": {
+    "key": "Q",
+    "iou_relax": 0.0,
+    "diem_sach": {
+      "trung": 0,
+      "quay_dau": 0,
+      "quay_lai_1_duong": 0,
+      "goc_nhon": 0,
+      "t_lui": 0,
+      "vong": 0,
+      "z_buoc_max": 2.336,
+      "goc_buoc_max": 1.68,
+      "xyz_buoc_max": 2.444,
+      "n_diem": 628,
+      "sach": true
+    },
+    "mode": "SKELETON_ONE_PASS",
+    "accepted": false,
+    "fallback_reason": "NO_REFERENCE_Q_KEEP_V38",
+    "pen_downs": 2,
+    "ref_strokes": null,
+    "v38_pd": 2,
+    "iou": 0.9741,
+    "v38_iou": 0.9741,
+    "diou": 0.0,
+    "miss_mm2": 47.25,
+    "spill_mm2": 61.38,
+    "p95_mm": null,
+    "se_max_mm": null,
+    "rho_min": null,
+    "dir_ok": null,
+    "max_step_mm": 0.499,
+    "max_out_ink_mm": 0.0,
+    "tiny_loops": 0,
+    "zjit": 2.75,
+    "v38_zjit": 2.75,
+    "path_mm": 312.5,
+    "T": 19.1,
+    "sec": 2.42,
+    "fails": [],
+    "pass_v40": true,
+    "edge_out_max_mm": 1.5207,
+    "gai_edge_out_max_mm": 1.0,
+    "spur_zone_edge_out_max_mm": 0.0,
+    "end3mm_edge_out_max_mm": 1.0,
+    "end3mm_spill_mm2": 8.375,
+    "unsup_go_return_max_mm": 0.0,
+    "spur_fails": [],
+    "pass_v41_spur": true,
+    "v42": {
+      "before": {
+        "iou": 0.9741,
+        "out": 0.0,
+        "step": 0.49946500500283114,
+        "pd": 2,
+        "L": 312.48981118178364,
+        "T": 19.100392588995284,
+        "bt": 0.0,
+        "gai": 1.0
+      },
+      "joins": [],
+      "k": null,
+      "accepted_join": false,
+      "accepted_straight": false,
+      "md_iou_relax": 0.0,
+      "mot_duong": {
+        "ria_bi_loai": [
+          {
+            "ly_do": "dau_cuoi,iou,gai",
+            "iou": 0.9716,
+            "out": 0.0,
+            "step": 0.5,
+            "gai": 1.75
+          },
+          {
+            "ly_do": "dau_cuoi,gai",
+            "iou": 0.9722,
+            "out": 0.0,
+            "step": 0.5,
+            "gai": 1.75
+          },
+          {
+            "ly_do": "dau_cuoi",
+            "iou": 0.9735,
+            "out": 0.0,
+            "step": 0.5,
+            "gai": 1.0
+          }
+        ]
+      },
+      "p95_truoc": 0.97,
+      "after": {
+        "iou": 0.9741,
+        "out": 0.0,
+        "step": 0.49946500500283114,
+        "pd": 2,
+        "L": 312.48981118178364,
+        "T": 19.100392588995284,
+        "bt": 0.0,
+        "gai": 1.0
+      }
+    }
+  },
+  "R": {
+    "key": "R",
+    "iou_relax": 0.0,
+    "diem_sach": {
+      "trung": 0,
+      "quay_dau": 0,
+      "quay_lai_1_duong": 2,
+      "goc_nhon": 0,
+      "t_lui": 0,
+      "vong": 0,
+      "z_buoc_max": 3.332,
+      "goc_buoc_max": 1.6,
+      "xyz_buoc_max": 3.789,
+      "n_diem": 1605,
+      "sach": true
+    },
+    "mode": "V40E_RETAIN_V38_0_WIDTH_2_V41SPUR_EDGE",
+    "accepted": true,
+    "fallback_reason": null,
+    "pen_downs": 1,
+    "ref_strokes": 1,
+    "v38_pd": 4,
+    "iou": 0.967,
+    "v38_iou": 0.9686,
+    "diou": -0.0016,
+    "miss_mm2": 139.94,
+    "spill_mm2": 101.06,
+    "p95_mm": 3.26,
+    "se_max_mm": 4.59,
+    "rho_min": 1.0,
+    "dir_ok": true,
+    "max_step_mm": 0.389,
+    "max_out_ink_mm": 0.0,
+    "tiny_loops": 0,
+    "zjit": 1.16,
+    "v38_zjit": 4.06,
+    "path_mm": 401.3,
+    "T": 26.0,
+    "sec": 36.93,
+    "fails": [],
+    "pass_v40": true,
+    "edge_out_max_mm": 2.1506,
+    "gai_edge_out_max_mm": 1.0,
+    "spur_zone_edge_out_max_mm": 0.0,
+    "end3mm_edge_out_max_mm": 1.0,
+    "end3mm_spill_mm2": 9.3125,
+    "unsup_go_return_max_mm": 0.0,
+    "spur_fails": [],
+    "pass_v41_spur": true,
+    "v42": {
+      "before": {
+        "iou": 0.9678,
+        "out": 0.0,
+        "step": 0.38920656322714575,
+        "pd": 1,
+        "L": 400.8755909220939,
+        "T": 26.026712614283323,
+        "bt": 8.998,
+        "gai": 1.0
+      },
+      "joins": [],
+      "k": null,
+      "accepted_join": false,
+      "accepted_straight": false,
+      "zigzag_rejected": [
+        {
+          "ratio": 0.6,
+          "iou": 0.953
+        }
+      ],
+      "md_iou_relax": 0.0,
+      "mot_duong": {
+        "ria_bi_loai": [
+          {
+            "ly_do": "dau_cuoi,iou,gai",
+            "iou": 0.9299,
+            "out": 0.0,
+            "step": 0.39,
+            "gai": 9.76
+          }
+        ],
+        "song_song": [
+          {
+            "iou": 0.967
+          }
+        ],
+        "diem_trung": [
+          {
+            "iou": 0.967
+          }
+        ]
+      },
+      "p95_truoc": 3.24,
+      "after": {
+        "iou": 0.967,
+        "out": 0.0,
+        "step": 0.38920656322714575,
+        "pd": 1,
+        "L": 401.27170993880173,
+        "T": 26.026712614283323,
+        "bt": 9.994,
+        "gai": 1.0
+      }
+    }
+  },
+  "S": {
+    "key": "S",
+    "iou_relax": 0.0,
+    "diem_sach": {
+      "trung": 0,
+      "quay_dau": 1,
+      "quay_lai_1_duong": 0,
+      "goc_nhon": 0,
+      "t_lui": 0,
+      "vong": 0,
+      "z_buoc_max": 1.903,
+      "goc_buoc_max": 3.31,
+      "xyz_buoc_max": 1.952,
+      "n_diem": 859,
+      "sach": false
+    },
+    "mode": "PROVISIONAL_S_GRAPH_JOINED",
+    "accepted": true,
+    "fallback_reason": null,
+    "pen_downs": 1,
+    "ref_strokes": 1,
+    "v38_pd": 2,
+    "iou": 0.9781,
+    "v38_iou": 0.9772,
+    "diou": 0.0009,
+    "miss_mm2": 36.56,
+    "spill_mm2": 72.44,
+    "p95_mm": null,
+    "se_max_mm": null,
+    "rho_min": null,
+    "dir_ok": null,
+    "max_step_mm": 0.692,
+    "max_out_ink_mm": 0.0,
+    "tiny_loops": 0,
+    "zjit": 1.73,
+    "v38_zjit": 2.24,
+    "path_mm": 422.3,
+    "T": 16.5,
+    "sec": 4.96,
+    "fails": [],
+    "pass_v40": true,
+    "edge_out_max_mm": 1.118,
+    "gai_edge_out_max_mm": 1.0308,
+    "spur_zone_edge_out_max_mm": 1.0308,
+    "end3mm_edge_out_max_mm": 0.9014,
+    "end3mm_spill_mm2": 6.5625,
+    "unsup_go_return_max_mm": 12.992,
+    "spur_fails": [
+      "gai_edge(1.03)",
+      "go_ret(12.99)"
+    ],
+    "pass_v41_spur": false,
+    "v42": {
+      "before": {
+        "iou": 0.9775,
+        "out": 0.0,
+        "step": 0.49984863522829553,
+        "pd": 1,
+        "L": 428.2965754034059,
+        "T": 16.46520958681337,
+        "bt": 15.492,
+        "gai": 1.25
+      },
+      "joins": [],
+      "k": null,
+      "accepted_join": false,
+      "accepted_straight": false,
+      "zigzag": {
+        "ratio": 0.6,
+        "cuts": [
+          [
+            [
+              256.4,
+              17.7,
+              10.5
+            ]
+          ]
+        ]
+      },
+      "md_iou_relax": 0.0,
+      "mot_duong": {
+        "song_song": [
+          {
+            "iou": 0.9781
+          }
+        ],
+        "quay_dau_bi_loai": [
+          {
+            "ly_do": "khong_sach_hon"
+          }
+        ],
+        "quay_dau_le_bi_loai": [
+          {
+            "ly_do": "khong_sach_hon"
+          }
+        ]
+      },
+      "p95_truoc": 0.9,
+      "after": {
+        "iou": 0.9781,
+        "out": 0.0,
+        "step": 0.6919070445188089,
+        "pd": 1,
+        "L": 422.2533312943989,
+        "T": 16.46520958681337,
+        "bt": 12.992,
+        "gai": 1.0308
+      }
+    }
+  },
+  "T": {
+    "key": "T",
+    "iou_relax": 0.0,
+    "diem_sach": {
+      "trung": 0,
+      "quay_dau": 0,
+      "quay_lai_1_duong": 0,
+      "goc_nhon": 0,
+      "t_lui": 0,
+      "vong": 0,
+      "z_buoc_max": 3.262,
+      "goc_buoc_max": 0.68,
+      "xyz_buoc_max": 3.543,
+      "n_diem": 723,
+      "sach": true
+    },
+    "mode": "V40_DIRECT_REF_PRESSURE_REFIT_1.0_V41EDGE",
+    "accepted": true,
+    "fallback_reason": null,
+    "pen_downs": 2,
+    "ref_strokes": 2,
+    "v38_pd": 2,
+    "iou": 0.9786,
+    "v38_iou": 0.9769,
+    "diou": 0.0017,
+    "miss_mm2": 38.38,
+    "spill_mm2": 92.56,
+    "p95_mm": 1.46,
+    "se_max_mm": 1.98,
+    "rho_min": 1.0,
+    "dir_ok": true,
+    "max_step_mm": 0.5,
+    "max_out_ink_mm": 0.0,
+    "tiny_loops": 0,
+    "zjit": 2.61,
+    "v38_zjit": 2.44,
+    "path_mm": 360.0,
+    "T": 69.4,
+    "sec": 6.86,
+    "fails": [],
+    "pass_v40": true,
+    "edge_out_max_mm": 2.136,
+    "gai_edge_out_max_mm": 1.0308,
+    "spur_zone_edge_out_max_mm": 0.0,
+    "end3mm_edge_out_max_mm": 1.0308,
+    "end3mm_spill_mm2": 20.9375,
+    "unsup_go_return_max_mm": 0.0,
+    "spur_fails": [
+      "gai_edge(1.03)"
+    ],
+    "pass_v41_spur": false,
+    "v42": {
+      "before": {
+        "iou": 0.9786,
+        "out": 0.0,
+        "step": 0.49953067187281697,
+        "pd": 2,
+        "L": 359.95529109568395,
+        "T": 69.40673453661847,
+        "bt": 0.0,
+        "gai": 1.0308
+      },
+      "joins": [],
+      "k": null,
+      "accepted_join": false,
+      "accepted_straight": false,
+      "md_iou_relax": 0.0,
+      "mot_duong": {
+        "diem_trung": [
+          {
+            "iou": 0.9786
+          }
+        ]
+      },
+      "p95_truoc": 1.46,
+      "after": {
+        "iou": 0.9786,
+        "out": 0.0,
+        "step": 0.49953067187281697,
+        "pd": 2,
+        "L": 359.95529109568395,
+        "T": 69.40673453661847,
+        "bt": 0.0,
+        "gai": 1.0308
+      }
+    }
+  },
+  "U": {
+    "key": "U",
+    "iou_relax": 0.0,
+    "diem_sach": {
+      "trung": 0,
+      "quay_dau": 0,
+      "quay_lai_1_duong": 0,
+      "goc_nhon": 1,
+      "t_lui": 0,
+      "vong": 0,
+      "z_buoc_max": 3.301,
+      "goc_buoc_max": 3.52,
+      "xyz_buoc_max": 3.556,
+      "n_diem": 1043,
+      "sach": true
+    },
+    "mode": "V40_GRAPH_MEDIAL_V41EDGE",
+    "accepted": true,
+    "fallback_reason": null,
+    "pen_downs": 1,
+    "ref_strokes": 1,
+    "v38_pd": 2,
+    "iou": 0.9743,
+    "v38_iou": 0.9753,
+    "diou": -0.001,
+    "miss_mm2": 120.62,
+    "spill_mm2": 87.12,
+    "p95_mm": 3.54,
+    "se_max_mm": 3.97,
+    "rho_min": 0.9354,
+    "dir_ok": true,
+    "max_step_mm": 0.679,
+    "max_out_ink_mm": 0.0,
+    "tiny_loops": 0,
+    "zjit": 2.22,
+    "v38_zjit": 2.54,
+    "path_mm": 517.8,
+    "T": 46.5,
+    "sec": 10.63,
+    "fails": [],
+    "pass_v40": true,
+    "edge_out_max_mm": 1.7678,
+    "gai_edge_out_max_mm": 0.9014,
+    "spur_zone_edge_out_max_mm": 0.0,
+    "end3mm_edge_out_max_mm": 0.9014,
+    "end3mm_spill_mm2": 16.25,
+    "unsup_go_return_max_mm": 0.0,
+    "spur_fails": [],
+    "pass_v41_spur": true,
+    "v42": {
+      "before": {
+        "iou": 0.9749,
+        "out": 0.0,
+        "step": 0.49973572875735206,
+        "pd": 1,
+        "L": 520.2048376796514,
+        "T": 46.490535622351395,
+        "bt": 257.478,
+        "gai": 1.6771
+      },
+      "joins": [],
+      "k": null,
+      "accepted_join": false,
+      "accepted_straight": false,
+      "zigzag_rejected": [
+        {
+          "ratio": 0.6,
+          "iou": 0.9701
+        }
+      ],
+      "md_iou_relax": 0.0,
+      "mot_duong": {
+        "vong_bi_loai": [
+          {
+            "ly_do": "iou",
+            "iou": 0.9715,
+            "out": 0.0,
+            "step": 0.5,
+            "gai": 1.68
+          }
+        ],
+        "ria_bi_loai": [
+          {
+            "ly_do": "dau_cuoi",
+            "iou": 0.979,
+            "out": 0.0,
+            "step": 0.5,
+            "gai": 1.68
+          }
+        ],
+        "song_song": [
+          {
+            "iou": 0.9743
+          }
+        ]
+      },
+      "p95_truoc": 3.76,
+      "after": {
+        "iou": 0.9743,
+        "out": 0.0,
+        "step": 0.6787194500313043,
+        "pd": 1,
+        "L": 517.8399255532474,
+        "T": 46.490535622351395,
+        "bt": 260.92,
+        "gai": 1.6771
+      }
+    }
+  },
+  "U00C2_A_93348b": {
+    "key": "Â",
+    "iou_relax": 0.0,
+    "diem_sach": {
+      "trung": 0,
+      "quay_dau": 1,
+      "quay_lai_1_duong": 0,
+      "goc_nhon": 0,
+      "t_lui": 0,
+      "vong": 0,
+      "z_buoc_max": 3.105,
+      "goc_buoc_max": 1.05,
+      "xyz_buoc_max": 3.815,
+      "n_diem": 1979,
+      "sach": false
+    },
+    "mode": "V40E_RETAIN_V38_0_WIDTH_1_V41SPUR_EDGE",
+    "accepted": true,
+    "fallback_reason": null,
+    "pen_downs": 2,
+    "ref_strokes": 2,
+    "v38_pd": 4,
+    "iou": 0.9743,
+    "v38_iou": 0.9751,
+    "diou": -0.0008,
+    "miss_mm2": 92.19,
+    "spill_mm2": 173.62,
+    "p95_mm": 2.76,
+    "se_max_mm": 4.5,
+    "rho_min": 0.9996,
+    "dir_ok": true,
+    "max_step_mm": 0.5,
+    "max_out_ink_mm": 0.0,
+    "tiny_loops": 0,
+    "zjit": 2.15,
+    "v38_zjit": 2.26,
+    "path_mm": 732.6,
+    "T": 33.9,
+    "sec": 76.63,
+    "fails": [],
+    "pass_v40": true,
+    "edge_out_max_mm": 2.0156,
+    "gai_edge_out_max_mm": 0.7906,
+    "spur_zone_edge_out_max_mm": 0.0,
+    "end3mm_edge_out_max_mm": 0.7906,
+    "end3mm_spill_mm2": 14.5625,
+    "unsup_go_return_max_mm": 0.0,
+    "spur_fails": [],
+    "pass_v41_spur": true,
+    "v42": {
+      "before": {
+        "iou": 0.9752,
+        "out": 0.0,
+        "step": 0.4998498398168891,
+        "pd": 2,
+        "L": 739.8505856363479,
+        "T": 33.946504840700534,
+        "bt": 16.996,
+        "gai": 1.0
+      },
+      "joins": [],
+      "k": null,
+      "accepted_join": false,
+      "accepted_straight": false,
+      "zigzag_rejected": [
+        {
+          "ratio": 0.6,
+          "iou": 0.9694
+        }
+      ],
+      "md_iou_relax": 0.0,
+      "mot_duong": {
+        "vong_bi_loai": [
+          {
+            "ly_do": "iou",
+            "iou": 0.9704,
+            "out": 0.0,
+            "step": 0.5,
+            "gai": 1.0
+          },
+          {
+            "ly_do": "iou",
+            "iou": 0.9704,
+            "out": 0.0,
+            "step": 0.5,
+            "gai": 1.0
+          }
+        ],
+        "song_song_bi_loai": [
+          {
+            "ly_do": "iou,gai",
+            "iou": 0.9709,
+            "out": 0.0,
+            "step": 0.71,
+            "gai": 1.5
+          },
+          {
+            "ly_do": "iou,gai",
+            "iou": 0.9709,
+            "out": 0.0,
+            "step": 0.71,
+            "gai": 1.5
+          }
+        ],
+        "song_song_truc_bi_loai": [
+          {
+            "ly_do": "dau_cuoi,gai",
+            "iou": 0.9735,
+            "out": 0.0,
+            "step": 0.96,
+            "gai": 1.25
+          },
+          {
+            "ly_do": "dau_cuoi,gai",
+            "iou": 0.9735,
+            "out": 0.0,
+            "step": 0.96,
+            "gai": 1.25
+          }
+        ],
+        "diem_trung": [
+          {
+            "iou": 0.9752
+          }
+        ],
+        "quay_dau_bi_loai": [
+          {
+            "ly_do": "them_giao",
+            "iou": 0.9736,
+            "out": 0.0,
+            "step": 0.5,
+            "gai": 1.0
+          }
+        ],
+        "quay_dau_le_bi_loai": [
+          {
+            "ly_do": "khong_sach_hon"
+          }
+        ],
+        "quay_dau_le": [
+          {
+            "iou": 0.9743
+          },
+          {
+            "iou": 0.9743
+          }
+        ]
+      },
+      "p95_truoc": 2.88,
+      "after": {
+        "iou": 0.9743,
+        "out": 0.0,
+        "step": 0.4998498398168891,
+        "pd": 2,
+        "L": 732.6094899992022,
+        "T": 33.946504840700534,
+        "bt": 16.996,
+        "gai": 1.0
+      }
+    }
+  },
+  "U00CA_E_745ed5": {
+    "key": "Ê",
+    "iou_relax": 0.0,
+    "diem_sach": {
+      "trung": 0,
+      "quay_dau": 1,
+      "quay_lai_1_duong": 1,
+      "goc_nhon": 0,
+      "t_lui": 0,
+      "vong": 0,
+      "z_buoc_max": 2.547,
+      "goc_buoc_max": 4.28,
+      "xyz_buoc_max": 3.519,
+      "n_diem": 1045,
+      "sach": false
+    },
+    "mode": "V40E_RETAIN_V38_0_WIDTH_2_V41EDGE",
+    "accepted": true,
+    "fallback_reason": null,
+    "pen_downs": 2,
+    "ref_strokes": 2,
+    "v38_pd": 3,
+    "iou": 0.9708,
+    "v38_iou": 0.969,
+    "diou": 0.0018,
+    "miss_mm2": 179.62,
+    "spill_mm2": 82.81,
+    "p95_mm": 4.55,
+    "se_max_mm": 4.5,
+    "rho_min": 0.999,
+    "dir_ok": true,
+    "max_step_mm": 0.5,
+    "max_out_ink_mm": 0.0,
+    "tiny_loops": 0,
+    "zjit": 1.77,
+    "v38_zjit": 1.71,
+    "path_mm": 520.1,
+    "T": 31.8,
+    "sec": 41.58,
+    "fails": [],
+    "pass_v40": true,
+    "edge_out_max_mm": 1.25,
+    "gai_edge_out_max_mm": 0.9014,
+    "spur_zone_edge_out_max_mm": 0.0,
+    "end3mm_edge_out_max_mm": 0.9014,
+    "end3mm_spill_mm2": 13.25,
+    "unsup_go_return_max_mm": 0.0,
+    "spur_fails": [],
+    "pass_v41_spur": true,
+    "v42": {
+      "before": {
+        "iou": 0.9708,
+        "out": 0.0,
+        "step": 0.4997120779486866,
+        "pd": 2,
+        "L": 520.0556517725945,
+        "T": 31.84106091400948,
+        "bt": 16.996,
+        "gai": 0.9014
+      },
+      "joins": [],
+      "k": null,
+      "accepted_join": false,
+      "accepted_straight": false,
+      "zigzag_rejected": [
+        {
+          "ratio": 0.6,
+          "iou": 0.9498
+        }
+      ],
+      "md_iou_relax": 0.0,
+      "mot_duong": {
+        "ria_bi_loai": [
+          {
+            "ly_do": "dau_cuoi",
+            "iou": 0.9718,
+            "out": 0.0,
+            "step": 0.5,
+            "gai": 1.03
+          },
+          {
+            "ly_do": "dau_cuoi",
+            "iou": 0.9718,
+            "out": 0.0,
+            "step": 0.5,
+            "gai": 1.03
+          }
+        ],
+        "song_song_bi_loai": [
+          {
+            "ly_do": "dau_cuoi",
+            "iou": 0.9685,
+            "out": 0.0,
+            "step": 0.68,
+            "gai": 0.9
+          },
+          {
+            "ly_do": "dau_cuoi",
+            "iou": 0.9685,
+            "out": 0.0,
+            "step": 0.68,
+            "gai": 0.9
+          }
+        ],
+        "song_song_truc_bi_loai": [
+          {
+            "ly_do": "iou",
+            "iou": 0.9658,
+            "out": 0.0,
+            "step": 0.96,
+            "gai": 0.9
+          },
+          {
+            "ly_do": "iou",
+            "iou": 0.9658,
+            "out": 0.0,
+            "step": 0.96,
+            "gai": 0.9
+          }
+        ],
+        "diem_trung": [
+          {
+            "iou": 0.9708
+          }
+        ],
+        "quay_dau_bi_loai": [
+          {
+            "ly_do": "vong_nho",
+            "iou": 0.9701,
+            "out": 0.0,
+            "step": 0.5,
+            "gai": 0.9
+          }
+        ],
+        "quay_dau_le_bi_loai": [
+          {
+            "ly_do": "vong_nho",
+            "iou": 0.9701,
+            "out": 0.0,
+            "step": 0.5,
+            "gai": 0.9
+          }
+        ]
+      },
+      "p95_truoc": 4.55,
+      "after": {
+        "iou": 0.9708,
+        "out": 0.0,
+        "step": 0.4997120779486866,
+        "pd": 2,
+        "L": 520.0556517725945,
+        "T": 31.84106091400948,
+        "bt": 16.996,
+        "gai": 0.9014
+      }
+    }
+  },
+  "U00D4_O_e22a67": {
+    "key": "Ô",
+    "iou_relax": 0.0,
+    "diem_sach": {
+      "trung": 0,
+      "quay_dau": 0,
+      "quay_lai_1_duong": 0,
+      "goc_nhon": 1,
+      "t_lui": 0,
+      "vong": 0,
+      "z_buoc_max": 3.623,
+      "goc_buoc_max": 1.88,
+      "xyz_buoc_max": 3.665,
+      "n_diem": 731,
+      "sach": true
+    },
+    "mode": "V40_GRAPH_MEDIAL_PRESSURE_REFIT_1.0_V41EDGE",
+    "accepted": true,
+    "fallback_reason": null,
+    "pen_downs": 2,
+    "ref_strokes": 2,
+    "v38_pd": 2,
+    "iou": 0.9724,
+    "v38_iou": 0.9731,
+    "diou": -0.0007,
+    "miss_mm2": 57.69,
+    "spill_mm2": 76.75,
+    "p95_mm": 1.22,
+    "se_max_mm": 4.11,
+    "rho_min": 0.9999,
+    "dir_ok": true,
+    "max_step_mm": 0.703,
+    "max_out_ink_mm": 0.0,
+    "tiny_loops": 0,
+    "zjit": 2.19,
+    "v38_zjit": 2.19,
+    "path_mm": 357.2,
+    "T": 22.5,
+    "sec": 8.06,
+    "fails": [],
+    "pass_v40": true,
+    "edge_out_max_mm": 2.0156,
+    "gai_edge_out_max_mm": 1.0,
+    "spur_zone_edge_out_max_mm": 0.75,
+    "end3mm_edge_out_max_mm": 1.0,
+    "end3mm_spill_mm2": 12.5625,
+    "unsup_go_return_max_mm": 2.499,
+    "spur_fails": [
+      "go_ret(2.50)"
+    ],
+    "pass_v41_spur": false,
+    "v42": {
+      "before": {
+        "iou": 0.9739,
+        "out": 0.0,
+        "step": 0.4998064922165112,
+        "pd": 2,
+        "L": 363.26663425112235,
+        "T": 22.547028219054408,
+        "bt": 9.498,
+        "gai": 1.0
+      },
+      "joins": [],
+      "k": null,
+      "accepted_join": false,
+      "accepted_straight": false,
+      "zigzag_rejected": [
+        {
+          "ratio": 0.6,
+          "iou": 0.9696
+        }
+      ],
+      "md_iou_relax": 0.0,
+      "mot_duong": {
+        "vong_bi_loai": [
+          {
+            "ly_do": "iou",
+            "iou": 0.9701,
+            "out": 0.0,
+            "step": 0.5,
+            "gai": 1.0
+          },
+          {
+            "ly_do": "iou",
+            "iou": 0.9701,
+            "out": 0.0,
+            "step": 0.5,
+            "gai": 1.0
+          }
+        ],
+        "ria_bi_loai": [
+          {
+            "ly_do": "dau_cuoi,iou,gai",
+            "iou": 0.9416,
+            "out": 0.0,
+            "step": 0.5,
+            "gai": 8.38
+          },
+          {
+            "ly_do": "dau_cuoi,iou,gai",
+            "iou": 0.9416,
+            "out": 0.0,
+            "step": 0.5,
+            "gai": 8.38
+          }
+        ],
+        "song_song": [
+          {
+            "iou": 0.9741
+          }
+        ],
+        "quay_dau": [
+          {
+            "iou": 0.9724
+          }
+        ]
+      },
+      "p95_truoc": 1.28,
+      "after": {
+        "iou": 0.9724,
+        "out": 0.0,
+        "step": 0.7031239949116881,
+        "pd": 2,
+        "L": 357.23827491134665,
+        "T": 22.547028219054408,
+        "bt": 3.998,
+        "gai": 1.0
+      }
+    }
+  },
+  "U0102_A_8fe48e": {
+    "key": "Ă",
+    "iou_relax": 0.0,
+    "diem_sach": {
+      "trung": 0,
+      "quay_dau": 1,
+      "quay_lai_1_duong": 1,
+      "goc_nhon": 0,
+      "t_lui": 0,
+      "vong": 0,
+      "z_buoc_max": 4.051,
+      "goc_buoc_max": 1.77,
+      "xyz_buoc_max": 4.565,
+      "n_diem": 1448,
+      "sach": false
+    },
+    "mode": "V40E_RETAIN_V38_0_WIDTH_0_V41EDGE",
+    "accepted": true,
+    "fallback_reason": null,
+    "pen_downs": 2,
+    "ref_strokes": 2,
+    "v38_pd": 4,
+    "iou": 0.9753,
+    "v38_iou": 0.9748,
+    "diou": 0.0005,
+    "miss_mm2": 187.25,
+    "spill_mm2": 114.12,
+    "p95_mm": 5.32,
+    "se_max_mm": 4.5,
+    "rho_min": 0.9913,
+    "dir_ok": true,
+    "max_step_mm": 0.669,
+    "max_out_ink_mm": 0.0,
+    "tiny_loops": 0,
+    "zjit": 3.16,
+    "v38_zjit": 3.12,
+    "path_mm": 717.7,
+    "T": 30.5,
+    "sec": 69.42,
+    "fails": [],
+    "pass_v40": true,
+    "edge_out_max_mm": 1.9526,
+    "gai_edge_out_max_mm": 1.0,
+    "spur_zone_edge_out_max_mm": 0.7906,
+    "end3mm_edge_out_max_mm": 1.0,
+    "end3mm_spill_mm2": 10.875,
+    "unsup_go_return_max_mm": 9.492,
+    "spur_fails": [
+      "go_ret(9.49)"
+    ],
+    "pass_v41_spur": false,
+    "v42": {
+      "before": {
+        "iou": 0.9755,
+        "out": 0.0,
+        "step": 0.49975269474089473,
+        "pd": 2,
+        "L": 720.6193363589005,
+        "T": 30.531157296232667,
+        "bt": 4.496,
+        "gai": 1.0308
+      },
+      "joins": [],
+      "k": null,
+      "accepted_join": false,
+      "accepted_straight": false,
+      "zigzag_rejected": [
+        {
+          "ratio": 0.6,
+          "iou": 0.9498
+        }
+      ],
+      "md_iou_relax": 0.0,
+      "mot_duong": {
+        "ria_bi_loai": [
+          {
+            "ly_do": "dau_cuoi,iou,out,gai",
+            "iou": 0.9714,
+            "out": 1.35,
+            "step": 0.5,
+            "gai": 5.59
+          },
+          {
+            "ly_do": "dau_cuoi,iou,out,gai",
+            "iou": 0.9714,
+            "out": 1.35,
+            "step": 0.5,
+            "gai": 5.59
+          }
+        ],
+        "song_song_bi_loai": [
+          {
+            "ly_do": "gai",
+            "iou": 0.9739,
+            "out": 0.0,
+            "step": 0.79,
+            "gai": 1.35
+          },
+          {
+            "ly_do": "gai",
+            "iou": 0.974,
+            "out": 0.0,
+            "step": 0.79,
+            "gai": 1.35
+          }
+        ],
+        "song_song": [
+          {
+            "iou": 0.9753
+          }
+        ],
+        "diem_trung": [
+          {
+            "iou": 0.9753
+          }
+        ],
+        "quay_dau_bi_loai": [
+          {
+            "ly_do": "vong_nho",
+            "iou": 0.9752,
+            "out": 0.0,
+            "step": 0.67,
+            "gai": 1.03
+          }
+        ],
+        "quay_dau_le": [
+          {
+            "iou": 0.9753
+          }
+        ],
+        "quay_dau_le_bi_loai": [
+          {
+            "ly_do": "vong_nho",
+            "iou": 0.9752,
+            "out": 0.0,
+            "step": 0.67,
+            "gai": 1.03
+          }
+        ]
+      },
+      "p95_truoc": 5.3,
+      "after": {
+        "iou": 0.9753,
+        "out": 0.0,
+        "step": 0.6694958002469927,
+        "pd": 2,
+        "L": 717.7337077312825,
+        "T": 30.531157296232667,
+        "bt": 9.492,
+        "gai": 1.0308
+      }
+    }
+  },
+  "U0110_D_d190dc": {
+    "key": "Đ",
+    "iou_relax": 0.0,
+    "diem_sach": {
+      "trung": 0,
+      "quay_dau": 0,
+      "quay_lai_1_duong": 0,
+      "goc_nhon": 0,
+      "t_lui": 0,
+      "vong": 0,
+      "z_buoc_max": 3.769,
+      "goc_buoc_max": 1.96,
+      "xyz_buoc_max": 4.325,
+      "n_diem": 1187,
+      "sach": true
+    },
+    "mode": "SKELETON_ONE_PASS_V41EDGE",
+    "accepted": true,
+    "fallback_reason": "strokes(6/2), se(68.21)",
+    "pen_downs": 2,
+    "ref_strokes": 2,
+    "v38_pd": 6,
+    "iou": 0.962,
+    "v38_iou": 0.9623,
+    "diou": -0.0003,
+    "miss_mm2": 159.69,
+    "spill_mm2": 138.31,
+    "p95_mm": 5.61,
+    "se_max_mm": 25.31,
+    "rho_min": 0.9617,
+    "dir_ok": true,
+    "max_step_mm": 0.499,
+    "max_out_ink_mm": 0.0,
+    "tiny_loops": 0,
+    "zjit": 2.74,
+    "v38_zjit": 4.41,
+    "path_mm": 589.6,
+    "T": 36.5,
+    "sec": 22.58,
+    "fails": [
+      "se(25.31)"
+    ],
+    "pass_v40": false,
+    "edge_out_max_mm": 2.2361,
+    "gai_edge_out_max_mm": 1.0308,
+    "spur_zone_edge_out_max_mm": 0.0,
+    "end3mm_edge_out_max_mm": 1.0308,
+    "end3mm_spill_mm2": 8.625,
+    "unsup_go_return_max_mm": 0.0,
+    "spur_fails": [
+      "gai_edge(1.03)"
+    ],
+    "pass_v41_spur": false,
+    "v42": {
+      "before": {
+        "iou": 0.9625,
+        "out": 0.0,
+        "step": 0.49916091327833756,
+        "pd": 6,
+        "L": 491.5251061963173,
+        "T": 43.729759204525415,
+        "bt": 0.0,
+        "gai": 1.0308
+      },
+      "joins": [
+        {
+          "len_mm": 1.56,
+          "iou": 0.9625,
+          "retrace_bt_mm": 0.0
+        },
+        {
+          "len_mm": 9.2,
+          "iou": 0.9624,
+          "retrace_bt_mm": 0.0
+        },
+        {
+          "len_mm": 42.37,
+          "iou": 0.9621,
+          "retrace_bt_mm": 0.0
+        },
+        {
+          "len_mm": 50.3,
+          "iou": 0.962,
+          "retrace_bt_mm": 0.0
+        }
+      ],
+      "k": null,
+      "accepted_join": true,
+      "accepted_straight": false,
+      "zigzag_rejected": [
+        {
+          "ratio": 0.6,
+          "iou": 0.945
+        }
+      ],
+      "md_iou_relax": 0.0,
+      "mot_duong": {
+        "ria_bi_loai": [
+          {
+            "ly_do": "dau_cuoi,iou,out,gai",
+            "iou": 0.9584,
+            "out": 3.5,
+            "step": 0.5,
+            "gai": 4.81
+          },
+          {
+            "ly_do": "dau_cuoi,iou,out,gai",
+            "iou": 0.9596,
+            "out": 3.5,
+            "step": 0.5,
+            "gai": 4.81
+          },
+          {
+            "ly_do": "dau_cuoi,out,gai",
+            "iou": 0.9608,
+            "out": 0.9,
+            "step": 0.5,
+            "gai": 2.36
+          }
+        ],
+        "song_song_bi_loai": [
+          {
+            "ly_do": "iou,gai",
+            "iou": 0.9596,
+            "out": 0.0,
+            "step": 0.7,
+            "gai": 2.14
+          },
+          {
+            "ly_do": "iou,gai",
+            "iou": 0.9596,
+            "out": 0.0,
+            "step": 0.7,
+            "gai": 2.14
+          }
+        ],
+        "song_song_truc_bi_loai": [
+          {
+            "ly_do": "gai",
+            "iou": 0.9619,
+            "out": 0.0,
+            "step": 0.83,
+            "gai": 2.02
+          },
+          {
+            "ly_do": "gai",
+            "iou": 0.9619,
+            "out": 0.0,
+            "step": 0.83,
+            "gai": 2.02
+          }
+        ],
+        "diem_trung": [
+          {
+            "iou": 0.962
+          }
+        ]
+      },
+      "p95_truoc": 5.78,
+      "after": {
+        "iou": 0.962,
+        "out": 0.0,
+        "step": 0.4992804974985799,
+        "pd": 2,
+        "L": 589.6331742272642,
+        "T": 36.47678640553188,
+        "bt": 0.0,
+        "gai": 1.0308
+      }
+    }
+  },
+  "U01A0_O_0354c2": {
+    "key": "Ơ",
+    "iou_relax": 0.0,
+    "diem_sach": {
+      "trung": 0,
+      "quay_dau": 0,
+      "quay_lai_1_duong": 3,
+      "goc_nhon": 0,
+      "t_lui": 0,
+      "vong": 0,
+      "z_buoc_max": 3.771,
+      "goc_buoc_max": 7.71,
+      "xyz_buoc_max": 4.458,
+      "n_diem": 1454,
+      "sach": true
+    },
+    "mode": "V40_DIRECT_REF_V41EDGE",
+    "accepted": true,
+    "fallback_reason": null,
+    "pen_downs": 2,
+    "ref_strokes": 2,
+    "v38_pd": 3,
+    "iou": 0.9717,
+    "v38_iou": 0.9691,
+    "diou": 0.0026,
+    "miss_mm2": 218.81,
+    "spill_mm2": 116.44,
+    "p95_mm": 3.54,
+    "se_max_mm": 1.69,
+    "rho_min": 0.9953,
+    "dir_ok": true,
+    "max_step_mm": 0.74,
+    "max_out_ink_mm": 0.0,
+    "tiny_loops": 0,
+    "zjit": 2.4,
+    "v38_zjit": 2.23,
+    "path_mm": 719.6,
+    "T": 25.3,
+    "sec": 12.51,
+    "fails": [],
+    "pass_v40": true,
+    "edge_out_max_mm": 1.6771,
+    "gai_edge_out_max_mm": 1.0,
+    "spur_zone_edge_out_max_mm": 0.0,
+    "end3mm_edge_out_max_mm": 1.0,
+    "end3mm_spill_mm2": 12.5,
+    "unsup_go_return_max_mm": 0.0,
+    "spur_fails": [],
+    "pass_v41_spur": true,
+    "v42": {
+      "before": {
+        "iou": 0.9757,
+        "out": 0.0,
+        "step": 0.4995388018249617,
+        "pd": 2,
+        "L": 838.9182073062931,
+        "T": 29.393373941125606,
+        "bt": 72.474,
+        "gai": 1.25
+      },
+      "joins": [],
+      "k": null,
+      "accepted_join": false,
+      "accepted_straight": false,
+      "zigzag_rejected": [
+        {
+          "ratio": 0.6,
+          "iou": 0.9712
+        }
+      ],
+      "md_iou_relax": 0.0,
+      "mot_duong": {
+        "vong": [
+          {
+            "iou": 0.9726
+          }
+        ],
+        "ria_bi_loai": [
+          {
+            "ly_do": "dau_cuoi",
+            "iou": 0.9729,
+            "out": 0.0,
+            "step": 0.59,
+            "gai": 1.25
+          },
+          {
+            "ly_do": "dau_cuoi",
+            "iou": 0.9726,
+            "out": 0.0,
+            "step": 0.59,
+            "gai": 1.25
+          },
+          {
+            "ly_do": "dau_cuoi",
+            "iou": 0.9729,
+            "out": 0.0,
+            "step": 0.59,
+            "gai": 1.25
+          }
+        ],
+        "song_song_bi_loai": [
+          {
+            "ly_do": "vong_nho",
+            "iou": 0.972,
+            "out": 0.0,
+            "step": 0.76,
+            "gai": 1.0
+          },
+          {
+            "ly_do": "vong_nho",
+            "iou": 0.972,
+            "out": 0.0,
+            "step": 0.76,
+            "gai": 1.0
+          }
+        ],
+        "song_song": [
+          {
+            "iou": 0.9718
+          }
+        ],
+        "vong_le": [
+          {
+            "iou": 0.9717
+          }
+        ],
+        "diem_trung": [
+          {
+            "iou": 0.9717
+          }
+        ],
+        "quay_dau": [
+          {
+            "iou": 0.9717
+          }
+        ]
+      },
+      "p95_truoc": 5.96,
+      "after": {
+        "iou": 0.9717,
+        "out": 0.0,
+        "step": 0.7396511556683604,
+        "pd": 2,
+        "L": 719.5853522627925,
+        "T": 25.296659449834227,
+        "bt": 63.483,
+        "gai": 1.0
+      }
+    }
+  },
+  "U01AF_U_cf88b2": {
+    "key": "Ư",
+    "iou_relax": 0.0,
+    "diem_sach": {
+      "trung": 0,
+      "quay_dau": 0,
+      "quay_lai_1_duong": 3,
+      "goc_nhon": 0,
+      "t_lui": 0,
+      "vong": 0,
+      "z_buoc_max": 3.768,
+      "goc_buoc_max": 1.37,
+      "xyz_buoc_max": 3.872,
+      "n_diem": 1639,
+      "sach": true
+    },
+    "mode": "V40_GRAPH_MEDIAL_PRESSURE_REFIT_1.0_V41EDGE",
+    "accepted": true,
+    "fallback_reason": null,
+    "pen_downs": 2,
+    "ref_strokes": 2,
+    "v38_pd": 4,
+    "iou": 0.9751,
+    "v38_iou": 0.9762,
+    "diou": -0.0011,
+    "miss_mm2": 100.12,
+    "spill_mm2": 157.44,
+    "p95_mm": 5.25,
+    "se_max_mm": 3.99,
+    "rho_min": 0.9857,
+    "dir_ok": true,
+    "max_step_mm": 0.721,
+    "max_out_ink_mm": 0.0,
+    "tiny_loops": 0,
+    "zjit": 2.89,
+    "v38_zjit": 2.89,
+    "path_mm": 810.6,
+    "T": 37.6,
+    "sec": 15.58,
+    "fails": [],
+    "pass_v40": true,
+    "edge_out_max_mm": 1.2748,
+    "gai_edge_out_max_mm": 1.0308,
+    "spur_zone_edge_out_max_mm": 1.0308,
+    "end3mm_edge_out_max_mm": 1.0308,
+    "end3mm_spill_mm2": 19.0,
+    "unsup_go_return_max_mm": 35.998,
+    "spur_fails": [
+      "gai_edge(1.03)",
+      "go_ret(36.00)"
+    ],
+    "pass_v41_spur": false,
+    "v42": {
+      "before": {
+        "iou": 0.9756,
+        "out": 0.0,
+        "step": 0.7376249826726833,
+        "pd": 2,
+        "L": 820.4431746859229,
+        "T": 37.561957684723836,
+        "bt": 44.494,
+        "gai": 1.2748
+      },
+      "joins": [],
+      "k": null,
+      "accepted_join": false,
+      "accepted_straight": false,
+      "zigzag_rejected": [
+        {
+          "ratio": 0.6,
+          "iou": 0.9697
+        }
+      ],
+      "md_iou_relax": 0.0,
+      "mot_duong": {
+        "vong_bi_loai": [
+          {
+            "ly_do": "iou",
+            "iou": 0.9701,
+            "out": 0.0,
+            "step": 0.5,
+            "gai": 1.03
+          },
+          {
+            "ly_do": "iou",
+            "iou": 0.9706,
+            "out": 0.0,
+            "step": 0.74,
+            "gai": 1.03
+          },
+          {
+            "ly_do": "vong_nho",
+            "iou": 0.9752,
+            "out": 0.0,
+            "step": 0.5,
+            "gai": 1.27
+          }
+        ],
+        "song_song": [
+          {
+            "iou": 0.9751
+          }
+        ],
+        "diem_trung": [
+          {
+            "iou": 0.9751
+          }
+        ],
+        "quay_dau": [
+          {
+            "iou": 0.9751
+          }
+        ]
+      },
+      "p95_truoc": 5.26,
+      "after": {
+        "iou": 0.9751,
+        "out": 0.0,
+        "step": 0.721322871316882,
+        "pd": 2,
+        "L": 810.6053177757465,
+        "T": 37.561957684723836,
+        "bt": 52.986,
+        "gai": 1.2748
+      }
+    }
+  },
+  "V": {
+    "key": "V",
+    "iou_relax": 0.0,
+    "diem_sach": {
+      "trung": 0,
+      "quay_dau": 0,
+      "quay_lai_1_duong": 0,
+      "goc_nhon": 0,
+      "t_lui": 0,
+      "vong": 0,
+      "z_buoc_max": 2.635,
+      "goc_buoc_max": 2.76,
+      "xyz_buoc_max": 2.755,
+      "n_diem": 975,
+      "sach": true
+    },
+    "mode": "V40_DIRECT_REF_PRESSURE_REFIT_1.0_V41EDGE",
+    "accepted": true,
+    "fallback_reason": null,
+    "pen_downs": 1,
+    "ref_strokes": 1,
+    "v38_pd": 3,
+    "iou": 0.9746,
+    "v38_iou": 0.9735,
+    "diou": 0.0011,
+    "miss_mm2": 54.38,
+    "spill_mm2": 92.94,
+    "p95_mm": 1.06,
+    "se_max_mm": 1.97,
+    "rho_min": 1.0,
+    "dir_ok": true,
+    "max_step_mm": 0.694,
+    "max_out_ink_mm": 0.0,
+    "tiny_loops": 0,
+    "zjit": 1.03,
+    "v38_zjit": 1.93,
+    "path_mm": 483.8,
+    "T": 53.4,
+    "sec": 7.07,
+    "fails": [],
+    "pass_v40": true,
+    "edge_out_max_mm": 1.0308,
+    "gai_edge_out_max_mm": 1.0308,
+    "spur_zone_edge_out_max_mm": 0.0,
+    "end3mm_edge_out_max_mm": 1.0308,
+    "end3mm_spill_mm2": 13.75,
+    "unsup_go_return_max_mm": 0.0,
+    "spur_fails": [
+      "gai_edge(1.03)"
+    ],
+    "pass_v41_spur": false,
+    "v42": {
+      "before": {
+        "iou": 0.9747,
+        "out": 0.0,
+        "step": 0.4995819492629585,
+        "pd": 1,
+        "L": 486.41723100232343,
+        "T": 53.36468978235692,
+        "bt": 5.249,
+        "gai": 1.0308
+      },
+      "joins": [],
+      "k": null,
+      "accepted_join": false,
+      "accepted_straight": false,
+      "zigzag": {
+        "ratio": 0.6,
+        "cuts": [
+          [
+            [
+              240.3,
+              6.5,
+              3.8
+            ]
+          ]
+        ]
+      },
+      "md_iou_relax": 0.0,
+      "mot_duong": {
+        "song_song": [
+          {
+            "iou": 0.9746
+          }
+        ],
+        "diem_trung": [
+          {
+            "iou": 0.9746
+          }
+        ]
+      },
+      "p95_truoc": 1.07,
+      "after": {
+        "iou": 0.9746,
+        "out": 0.0,
+        "step": 0.6936219757825164,
+        "pd": 1,
+        "L": 483.84782790776836,
+        "T": 53.36468978235692,
+        "bt": 7.748,
+        "gai": 1.0308
+      }
+    }
+  },
+  "X": {
+    "key": "X",
+    "iou_relax": 0.0,
+    "diem_sach": {
+      "trung": 0,
+      "quay_dau": 0,
+      "quay_lai_1_duong": 0,
+      "goc_nhon": 0,
+      "t_lui": 0,
+      "vong": 0,
+      "z_buoc_max": 3.203,
+      "goc_buoc_max": 2.93,
+      "xyz_buoc_max": 3.248,
+      "n_diem": 1119,
+      "sach": true
+    },
+    "mode": "V40_DIRECT_REF_PRESSURE_REFIT_1.0_V41EDGE",
+    "accepted": true,
+    "fallback_reason": null,
+    "pen_downs": 2,
+    "ref_strokes": 2,
+    "v38_pd": 4,
+    "iou": 0.9676,
+    "v38_iou": 0.9565,
+    "diou": 0.0111,
+    "miss_mm2": 156.62,
+    "spill_mm2": 116.75,
+    "p95_mm": 4.1,
+    "se_max_mm": 3.44,
+    "rho_min": 0.9977,
+    "dir_ok": true,
+    "max_step_mm": 0.5,
+    "max_out_ink_mm": 0.0,
+    "tiny_loops": 0,
+    "zjit": 2.18,
+    "v38_zjit": 5.37,
+    "path_mm": 553.2,
+    "T": 46.1,
+    "sec": 9.91,
+    "fails": [],
+    "pass_v40": true,
+    "edge_out_max_mm": 2.0,
+    "gai_edge_out_max_mm": 1.0,
+    "spur_zone_edge_out_max_mm": 0.0,
+    "end3mm_edge_out_max_mm": 1.0,
+    "end3mm_spill_mm2": 13.1875,
+    "unsup_go_return_max_mm": 0.0,
+    "spur_fails": [],
+    "pass_v41_spur": true,
+    "v42": {
+      "before": {
+        "iou": 0.9678,
+        "out": 0.0,
+        "step": 0.4999930086800581,
+        "pd": 2,
+        "L": 561.7310170085148,
+        "T": 46.52659760726323,
+        "bt": 6.248,
+        "gai": 1.6771
+      },
+      "joins": [],
+      "k": null,
+      "accepted_join": false,
+      "accepted_straight": false,
+      "zigzag_rejected": [
+        {
+          "ratio": 0.6,
+          "iou": 0.9583
+        }
+      ],
+      "md_iou_relax": 0.0,
+      "mot_duong": {
+        "vong": [
+          {
+            "iou": 0.9676
+          }
+        ],
+        "ria_bi_loai": [
+          {
+            "ly_do": "dau_cuoi,iou,gai",
+            "iou": 0.9587,
+            "out": 0.0,
+            "step": 0.5,
+            "gai": 5.2
+          },
+          {
+            "ly_do": "dau_cuoi,iou,gai",
+            "iou": 0.9588,
+            "out": 0.0,
+            "step": 0.5,
+            "gai": 5.2
+          },
+          {
+            "ly_do": "dau_cuoi",
+            "iou": 0.9675,
+            "out": 0.0,
+            "step": 0.5,
+            "gai": 1.68
+          }
+        ],
+        "song_song_bi_loai": [
+          {
+            "ly_do": "them_giao",
+            "iou": 0.9664,
+            "out": 0.0,
+            "step": 0.7,
+            "gai": 1.68
+          },
+          {
+            "ly_do": "them_giao",
+            "iou": 0.9664,
+            "out": 0.0,
+            "step": 0.7,
+            "gai": 1.68
+          }
+        ],
+        "song_song_truc_bi_loai": [
+          {
+            "ly_do": "them_giao",
+            "iou": 0.9659,
+            "out": 0.0,
+            "step": 0.93,
+            "gai": 1.6
+          },
+          {
+            "ly_do": "them_giao",
+            "iou": 0.9659,
+            "out": 0.0,
+            "step": 0.93,
+            "gai": 1.6
+          }
+        ],
+        "diem_trung": [
+          {
+            "iou": 0.9676
+          }
+        ],
+        "quay_dau": [
+          {
+            "iou": 0.9676
+          }
+        ]
+      },
+      "p95_truoc": 4.01,
+      "after": {
+        "iou": 0.9676,
+        "out": 0.0,
+        "step": 0.4999930086800581,
+        "pd": 2,
+        "L": 553.2148759101717,
+        "T": 46.112267603735894,
+        "bt": 6.496,
+        "gai": 1.6771
+      }
+    }
+  },
+  "Y": {
+    "key": "Y",
+    "iou_relax": 0.0,
+    "diem_sach": {
+      "trung": 0,
+      "quay_dau": 0,
+      "quay_lai_1_duong": 0,
+      "goc_nhon": 0,
+      "t_lui": 0,
+      "vong": 0,
+      "z_buoc_max": 2.276,
+      "goc_buoc_max": 2.17,
+      "xyz_buoc_max": 2.375,
+      "n_diem": 995,
+      "sach": true
+    },
+    "mode": "V40_DIRECT_REF_PRESSURE_REFIT_1.0",
+    "accepted": true,
+    "fallback_reason": null,
+    "pen_downs": 1,
+    "ref_strokes": 1,
+    "v38_pd": 5,
+    "iou": 0.9704,
+    "v38_iou": 0.9679,
+    "diou": 0.0025,
+    "miss_mm2": 59.56,
+    "spill_mm2": 90.19,
+    "p95_mm": 1.0,
+    "se_max_mm": 3.35,
+    "rho_min": 1.0,
+    "dir_ok": true,
+    "max_step_mm": 0.5,
+    "max_out_ink_mm": 0.0,
+    "tiny_loops": 0,
+    "zjit": 2.1,
+    "v38_zjit": 2.5,
+    "path_mm": 489.7,
+    "T": 21.5,
+    "sec": 10.9,
+    "fails": [],
+    "pass_v40": true,
+    "edge_out_max_mm": 1.2748,
+    "gai_edge_out_max_mm": 0.7906,
+    "spur_zone_edge_out_max_mm": 0.0,
+    "end3mm_edge_out_max_mm": 0.7906,
+    "end3mm_spill_mm2": 8.6875,
+    "unsup_go_return_max_mm": 0.0,
+    "spur_fails": [],
+    "pass_v41_spur": true,
+    "v42": {
+      "before": {
+        "iou": 0.9705,
+        "out": 0.0,
+        "step": 0.4998606540398549,
+        "pd": 1,
+        "L": 496.4535341356734,
+        "T": 21.489718417864562,
+        "bt": 2.0,
+        "gai": 1.0308
+      },
+      "joins": [],
+      "k": null,
+      "accepted_join": false,
+      "accepted_straight": false,
+      "zigzag": {
+        "ratio": 0.6,
+        "cuts": [
+          [
+            [
+              479.8,
+              16.6,
+              9.8
+            ]
+          ]
+        ]
+      },
+      "md_iou_relax": 0.0,
+      "mot_duong": {},
+      "p95_truoc": 1.0,
+      "after": {
+        "iou": 0.9704,
+        "out": 0.0,
+        "step": 0.4998606540398549,
+        "pd": 1,
+        "L": 489.68861965110887,
+        "T": 21.489718417864562,
+        "bt": 0.0,
+        "gai": 0.7906
+      }
+    }
+  }
+}

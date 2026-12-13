@@ -1,0 +1,14 @@
+{
+  "video_name": "video_chu_o.MP4",
+  "source_path": "E:\\roll_p_y\\video_chu_o.MP4",
+  "sha256": "bb6e7c8cffe6a623573182b624aff0c1435daaf066493279d6070db16314c044",
+  "width": 1920,
+  "height": 1080,
+  "fps": 29.97,
+  "frame_count": 646,
+  "time_base": "1/30000",
+  "evidence_frame_id": 641,
+  "evidence_pts": null,
+  "evidence_time_base": "1/30000",
+  "evidence_timestamp_s": 0.0
+}

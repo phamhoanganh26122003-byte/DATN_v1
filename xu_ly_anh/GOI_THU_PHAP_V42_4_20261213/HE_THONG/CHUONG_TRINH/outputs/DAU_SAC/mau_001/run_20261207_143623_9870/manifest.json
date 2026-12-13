@@ -1,0 +1,1088 @@
+{
+  "status": "COMPLETE",
+  "source": "E:\\roll_p_y\\video_dau_sắc.MP4",
+  "source_sha256_before": "3f9a3ea7ff78cc3f53e624644e01999298d75be706185de29db60d6b6aed130f",
+  "metadata": {
+    "path": "E:\\roll_p_y\\video_dau_sắc.MP4",
+    "width": 1920,
+    "height": 1080,
+    "fps": 29.97002997002997,
+    "fps_rational": "30000/1001",
+    "frame_count": 379,
+    "duration_s": 12.645966666666666,
+    "codec": "h264",
+    "time_base": "1/30000",
+    "start_time_pts": 0,
+    "container_metadata": {
+      "major_brand": "mp42",
+      "minor_version": "1",
+      "compatible_brands": "mp42avc1CAEP",
+      "make": "",
+      "make-eng": "",
+      "model": "",
+      "model-eng": "",
+      "copyright": "",
+      "copyright-eng": "",
+      "creation_time": "2026-12-07T03:51:04.000000Z"
+    },
+    "stream_metadata": {
+      "creation_time": "2026-12-07T03:51:04.000000Z",
+      "language": "eng"
+    }
+  },
+  "mode": "accuracy",
+  "detector": "sharpness_roi",
+  "overlay_timing": "post",
+  "optimization_stage": "b1",
+  "optimization_policy": "B1_PER_FRAME_WEIGHTED_SE3_DEFAULT",
+  "optimization_stage_status": "DEFAULT_UNIFIED_B1",
+  "calibration_status": "PROVISIONAL_CALIBRATION",
+  "geometry_sha256": "9c75263ce40f1b8a93ad7e3618a5bb5c97d1708765a8d5a48b8f59f08f74ef0d",
+  "calibration_sha256": "df3affd3cac78a065d32518c4b345bf58b2de47a3642d1e979107d65298a5357",
+  "camera_to_robot_calibrated": false,
+  "session_focal": {
+    "label": "SESSION_FOCAL_FROM_SHEET_ASSUMED_SIZE",
+    "accepted": true,
+    "frames": 8,
+    "sheet_mm_assumed": [
+      210.0,
+      297.0
+    ],
+    "fx_input": 1843.5797856441775,
+    "fy_input": 1872.4035702069618,
+    "orientation": "TL_TR_short_side",
+    "fx": 1598.3687790113995,
+    "fy": 1623.3587673465163,
+    "ratio": 0.8669919205329661,
+    "rms_px": 1.012034225251214,
+    "rms_px_input_K": 6.595360738458244,
+    "alt_orientation_rms_px": 65.0720108140103,
+    "reason": "ACCEPTED",
+    "exif_crosscheck": {
+      "status": "PASS",
+      "source": "E:\\roll_p_y\\video_dau_sắc.MP4",
+      "provenance": "MP4_CNTH_JPEG_EXIF",
+      "focal_mm": 18.0,
+      "lens": "18-250mm",
+      "model": "Canon EOS Kiss X8i",
+      "sensor_width_mm": 22.682199999999998,
+      "fx_infinity_px": 1523.661725934874,
+      "video_width_px": 1920,
+      "exif_width_px": 160,
+      "focal_plane_x_resolution": 179.17133258678612,
+      "focal_plane_resolution_unit": 2,
+      "lower_px": 1447.4786396381303,
+      "upper_px": 1676.0278985283617,
+      "sheet_fx_px": 1598.3687790113995,
+      "policy": "PROVISIONAL_NOMINAL_FOCAL_FACTOR_0_95_TO_1_10"
+    },
+    "z_status": "CORRECTED_SESSION_FOCAL_VERIFIED_BY_A4_AND_EXIF",
+    "calibration_status": "PROVISIONAL_CALIBRATION",
+    "sheet_size_confirmation": "USER_CONFIRMED_A4_210x297_20261204",
+    "relative_scale_consistency_estimate_pct": 1.0,
+    "uncertainty_note": "Approximate between-session consistency, not absolute accuracy or a confidence interval",
+    "enabled": true,
+    "policy": "STARTUP_FIRST_FRAMES_SHEET_CORNERS_PROVISIONAL"
+  },
+  "confidence_policy": "UN_CALIBRATED_HEURISTIC_SCORE_NOT_ACCURACY_PROBABILITY",
+  "interpretation": "Marker body pose, not directly measured bristle tip; character identity is the input filename.",
+  "algorithm": "Audited causal PnP + unified per-frame B1 default (optional experimental B2), no ink/skeleton/robot dependency",
+  "sigma_z_audit": {
+    "metric": "fisher_sigma_z_mm",
+    "corner_pixel_noise_sigma_px": 1.5,
+    "cov_damping": 1e-09,
+    "included_sources": [
+      "isotropized_corner_reprojection_jacobian_SE3_left"
+    ],
+    "fixed_as_exact_provisional": [
+      "geometry_24face_positions",
+      "camera_intrinsics_provisional",
+      "distortion_coeffs"
+    ],
+    "excluded_error_sources": [
+      "sticker_placement_tolerance",
+      "polyhedral_face_printing_error",
+      "camera_extrinsics_uncertainty",
+      "lens_focus_or_motion_blur_bias",
+      "brush_bristle_flex_and_tip_offset_tolerance",
+      "rolling_shutter_timing_skew"
+    ],
+    "policy": "PRECISION_FLOOR_UNDER_IDEALIZED_CORNER_NOISE_ONLY_NOT_PHYSICAL_ACCURACY_BOUND"
+  },
+  "algorithm_files_sha256": {
+    "core\\video_pose_tool.py": "daa73ff655b39442e212a38145b02b8a6be47766222e2fa5fe01e9c1040be342",
+    "core\\causal24.py": "7a12375ae9d932772c58deefd9dd1e80aeae059db0baf3190e543aa6124dd733",
+    "core\\polyhedral24.py": "7139d75fbf3ace77fb5f616cae5b48a931fa83f04321e55e6339659e846d6ae4",
+    "core\\temporal24.py": "347f916d9ae3bcc201e9852b64145115d38a3f504e27d65b0cb61970ebd6649b",
+    "core\\layout_selfcal.py": "69e7b6fd403679ea7aae043a57617be8adfc112d5d96aff3cac2a3ccea940dda",
+    "core\\se3_filter.py": "84bed0e7cb33e0c8da0c8e4bb72b3326bf94392c2a2d09cadb1372ffa1bc6307"
+  },
+  "session_layout": {
+    "enabled": true,
+    "status": "SESSION_SELFCAL_ACTIVE",
+    "policy": "SESSION_BA_TWO_FOLD_HOLDOUT_GATE; CAD layout kept unless accepted; geometry_sha256 above is the CAD input",
+    "version": "SESSION_SELFCAL_384fb6d9970f",
+    "switch_frame_id": null,
+    "applies_to": "B1/final rows; trajectory_raw.csv stays on CAD layout",
+    "label": "SESSION_SELF_CALIBRATED_PROVISIONAL",
+    "model": "CAD_PLANES_FIXED_INPLANE_DU_DV_DTHETA_PLUS_TIER_SCALE",
+    "accepted": true,
+    "reason": "ACCEPTED_TWO_FOLD_HOLDOUT",
+    "multi_face_frames": 147,
+    "adjusted_sticker_ids": [
+      15,
+      16,
+      17,
+      40,
+      44,
+      45,
+      46,
+      47
+    ],
+    "sticker_ids_kept_at_input_offset": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      41,
+      42,
+      43
+    ],
+    "face_observation_counts": {
+      "15": 110,
+      "16": 145,
+      "17": 126,
+      "40": 58,
+      "43": 1,
+      "44": 85,
+      "45": 146,
+      "46": 137,
+      "47": 132
+    },
+    "validation": [
+      {
+        "train_frames": 73,
+        "test_frames": 74,
+        "holdout_cases": 477,
+        "tier_scale": [
+          0.9417,
+          0.947
+        ],
+        "holdout_med_px_input": 2.9819,
+        "holdout_med_px_selfcal": 0.7934,
+        "holdout_p95_px_input": 5.2582,
+        "holdout_p95_px_selfcal": 1.9617
+      },
+      {
+        "train_frames": 74,
+        "test_frames": 73,
+        "holdout_cases": 459,
+        "tier_scale": [
+          0.9404,
+          0.9369
+        ],
+        "holdout_med_px_input": 2.5514,
+        "holdout_med_px_selfcal": 0.7609,
+        "holdout_p95_px_input": 4.6926,
+        "holdout_p95_px_selfcal": 1.7204
+      }
+    ],
+    "calibration": {
+      "model": "CAD_PLANES_FIXED_INPLANE_DU_DV_DTHETA_PLUS_TIER_SCALE",
+      "frames_used": 147,
+      "observations": 940,
+      "outlier_faces_excluded": 0,
+      "rms_px_before": 1.8039,
+      "rms_px_after": 0.6488,
+      "nfev": 40,
+      "optimizer_status": 0,
+      "tier_scale": {
+        "middle_10_17": 0.94115,
+        "bevels_30_47": 0.94156
+      },
+      "effective_marker_size_mm": {
+        "id_10": 10.3526,
+        "id_30": 7.5325,
+        "id_40": 7.5325
+      },
+      "sticker_offsets": {
+        "15": {
+          "du_mm": 0.0102,
+          "dv_mm": 0.8117,
+          "dtheta_deg": 2.0029
+        },
+        "16": {
+          "du_mm": 0.2282,
+          "dv_mm": -0.197,
+          "dtheta_deg": 0.1743
+        },
+        "17": {
+          "du_mm": 0.0925,
+          "dv_mm": 0.5271,
+          "dtheta_deg": 0.3801
+        },
+        "40": {
+          "du_mm": 1.1358,
+          "dv_mm": 0.128,
+          "dtheta_deg": -1.8517
+        },
+        "44": {
+          "du_mm": -0.2882,
+          "dv_mm": 0.2612,
+          "dtheta_deg": -0.9094
+        },
+        "45": {
+          "du_mm": -0.543,
+          "dv_mm": -0.2006,
+          "dtheta_deg": 0.1776
+        },
+        "46": {
+          "du_mm": -0.0729,
+          "dv_mm": -0.2007,
+          "dtheta_deg": -0.6506
+        },
+        "47": {
+          "du_mm": -0.0655,
+          "dv_mm": 0.3306,
+          "dtheta_deg": 1.0177
+        }
+      }
+    },
+    "holdout_gain_per_fold": [
+      0.7339,
+      0.7018
+    ],
+    "max_correction": {
+      "offset_mm": 1.1358,
+      "dtheta_deg": 2.0029,
+      "tier_scale": [
+        0.9411,
+        0.9416
+      ],
+      "fold_scale_spread": 0.0101
+    },
+    "elapsed_s": 7.624,
+    "marker_size_mm": {
+      "10": 10.352637286003308,
+      "11": 10.352637286003308,
+      "12": 10.352637286003308,
+      "13": 10.352637286003308,
+      "14": 10.352637286003308,
+      "15": 10.352637286003308,
+      "16": 10.352637286003308,
+      "17": 10.352637286003308,
+      "30": 7.532471577652687,
+      "31": 7.532471577652687,
+      "32": 7.532471577652687,
+      "33": 7.532471577652687,
+      "34": 7.532471577652687,
+      "35": 7.532471577652687,
+      "36": 7.532471577652687,
+      "37": 7.532471577652687,
+      "40": 7.532471577652687,
+      "41": 7.532471577652687,
+      "42": 7.532471577652687,
+      "43": 7.532471577652687,
+      "44": 7.532471577652687,
+      "45": 7.532471577652687,
+      "46": 7.532471577652687,
+      "47": 7.532471577652687
+    },
+    "layout_id": "384fb6d9970f",
+    "geometry_snapshot": "configs\\geometry_session_selfcal.json",
+    "geometry_snapshot_sha256": "03e43425f8c9c6ffa1cc74da83ddd3447e83ed51efbb8f17b14f7041541c2e66"
+  },
+  "realtime_filter": {
+    "label": "DERIVED_CAUSAL_CV_SE3_FILTER",
+    "columns": "*_filt_*",
+    "params": {
+      "q_pos_mm_s2": 100000.0,
+      "q_rot_rad_s2": 25.0,
+      "sigma_pos_mm": 2.0,
+      "sigma_rot_deg": 1.2,
+      "gate_pos_mm": 30.0,
+      "gate_rot_deg": 25.0,
+      "max_gap_s": 0.25,
+      "label": "DERIVED_CAUSAL_CV_SE3_FILTER"
+    },
+    "note": "Separate derived channel; measured columns unchanged; NaN when no measurement or outlier"
+  },
+  "detector_min_perimeter_px": 60.0,
+  "mechanical_geometry_sha256": "497fc2c8bbc62962777c0bcef2f1fe846136054be4ce3743e87aafe3f15ecdce",
+  "mechanical_dimensions": {
+    "brush_bristle_length_mm": 40.0,
+    "marker_base_to_tip_mm": 88.0,
+    "tcp_rigid_offset": [
+      0.0,
+      0.0,
+      -50.0
+    ],
+    "nominal_tip_offset": [
+      0.0,
+      0.0,
+      -88.0
+    ],
+    "status": "USER_SPECIFIED_NOMINAL_DIMENSIONS_NOT_PIVOT_OR_FLEX_CALIBRATION"
+  },
+  "reported_camera_setup": {
+    "reported": {
+      "schema_version": "1.0",
+      "source": "USER_REPORTED_2026_12_02",
+      "status": "USER_REPORTED_TRIPOD_TABLE_SETUP_PROVISIONAL_EXTRINSICS",
+      "reported_height_above_table_mm": 345,
+      "reported_dx_mm": 160,
+      "reported_dy_mm": 265,
+      "reported_roll_deg": 180,
+      "reported_pitch_deg": 45,
+      "reported_yaw_deg": 45,
+      "image_size": [
+        1920,
+        1080
+      ],
+      "reported_fps": 29.97,
+      "frame_timing_policy": "USE_ACTUAL_VIDEO_PTS_AND_TIME_BASE_NOT_REPORTED_ROUNDED_FPS",
+      "checkerboard": {
+        "inner_corners": [
+          9,
+          6
+        ],
+        "square_size_mm": 20,
+        "source": "USER_CONFIRMED_MATCH_EXISTING_DATA; camera_calibration.json square_size_mm_nominal",
+        "independently_measured_in_this_session": false
+      },
+      "reference_origin": {
+        "type": "USER_REPORTED_TRIPOD_FOOT_POINT_ON_TABLE",
+        "height_above_table_mm": 0,
+        "description": "Point on the camera tripod foot used by the user to measure Dx and Dy; tripod foot rests on the table."
+      },
+      "reported_lens_center_height_above_reference_mm": 345,
+      "dx_dy_axis_sign_convention": null,
+      "measurement_endpoint": "PHYSICAL_LENS_CENTER_USER_REPORTED_NOT_INDEPENDENTLY_MEASURED",
+      "rotation_convention": "REPORTED_ANGLES_NOT_YET_CONFIRMED_AS_CAMERA_TO_REFERENCE_RZ_RY_RX",
+      "height_reference": "SAME_TABLE_SURFACE_AS_REPORTED_TRIPOD_FOOT_ORIGIN",
+      "focal_length_setting": null,
+      "focus_setting": null,
+      "camera_to_reference_transform": null,
+      "apply_to_pose": false,
+      "output_coordinate_frame": "CAMERA_FRAME",
+      "calibration_status": "PROVISIONAL_CALIBRATION",
+      "notes": "Do not treat the table/paper as a motion-recovery constraint or build a measured extrinsic calibration from incomplete manual setup. Preserve previous run snapshots."
+    },
+    "source_sha256": "0603971d1a66e5fc3444c08d008ca6a7b2c641e7d178fae11cceec01ee3ee136",
+    "applied_to_pose": false,
+    "output_coordinate_frame": "CAMERA_FRAME"
+  },
+  "single_marker_depth_map": {
+    "label": "SINGLE_MARKER_MAP_DEPTH_PRIOR",
+    "frames": 4,
+    "policy": "Offline prior = SE(3) interpolation of nearest multi-face frames within 0.30 s (uses future frames)"
+  },
+  "search_budget_exhausted_frames": [],
+  "complete_source": true,
+  "partial_requested": false,
+  "source_frames": 379,
+  "processed_frames": 379,
+  "dropped_frame_ids": [],
+  "not_processed_frame_ids": [],
+  "not_processed_frames": 0,
+  "writer_stats": {
+    "poses_produced": 379,
+    "poses_written": 379,
+    "poses_unwritten": 0,
+    "pose_queue_maxsize": 8,
+    "max_queue_depth": 0,
+    "put_wait_ms": {
+      "count": 0,
+      "mean": null,
+      "median": null,
+      "p50": null,
+      "p95": null,
+      "p99": null,
+      "max": null,
+      "min": null
+    },
+    "drain_elapsed_ms": 2.76,
+    "peak_rss_mb": 253.69,
+    "writer_stalled": false,
+    "writer_error": null,
+    "overlay_produced": 0,
+    "overlay_written": 0,
+    "overlay_dropped": 0,
+    "overlay_queue_maxsize": 0,
+    "max_overlay_q_depth": 0,
+    "overlay_error": null,
+    "preview_emitted": 127,
+    "preview_dropped": 0,
+    "preview_errors": 0
+  },
+  "pose_status_counts": {
+    "DIRECT_MULTI_MARKER": 147,
+    "DIRECT_SINGLE_MARKER": 1,
+    "OPTICAL_FLOW_PNP": 2,
+    "SINGLE_MARKER_AMBIGUOUS": 7,
+    "TRACKING_LOST": 222
+  },
+  "final_pose_status_counts": {
+    "DIRECT_MULTI_MARKER": 147,
+    "DIRECT_SINGLE_MARKER": 4,
+    "OPTICAL_FLOW_PNP": 2,
+    "SINGLE_MARKER_AMBIGUOUS": 4,
+    "TRACKING_LOST": 222
+  },
+  "trust_tier_counts": {
+    "has_numerical_pose": 153,
+    "accepted_intrinsic": 151,
+    "review_or_ambiguous": 6,
+    "lost_processed": 222,
+    "not_processed": 0
+  },
+  "offline_uses_future_frames": true,
+  "causal_valid_pose_frames": 150,
+  "recovered_vs_causal_frames": [
+    155,
+    156,
+    157
+  ],
+  "downgraded_vs_causal_frames": [],
+  "lost_frame_ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    60,
+    61,
+    62,
+    63,
+    64,
+    65,
+    66,
+    67,
+    68,
+    69,
+    70,
+    71,
+    72,
+    73,
+    74,
+    75,
+    76,
+    77,
+    78,
+    79,
+    80,
+    81,
+    82,
+    83,
+    84,
+    85,
+    86,
+    87,
+    88,
+    89,
+    90,
+    91,
+    92,
+    93,
+    94,
+    95,
+    96,
+    97,
+    98,
+    99,
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    109,
+    110,
+    111,
+    112,
+    113,
+    114,
+    115,
+    116,
+    117,
+    118,
+    119,
+    120,
+    121,
+    122,
+    123,
+    124,
+    125,
+    126,
+    127,
+    128,
+    129,
+    130,
+    131,
+    132,
+    133,
+    134,
+    135,
+    136,
+    137,
+    138,
+    139,
+    140,
+    141,
+    142,
+    143,
+    144,
+    145,
+    146,
+    147,
+    148,
+    149,
+    150,
+    151,
+    152,
+    153,
+    154,
+    308,
+    309,
+    310,
+    311,
+    312,
+    313,
+    314,
+    315,
+    316,
+    317,
+    318,
+    319,
+    320,
+    321,
+    322,
+    323,
+    324,
+    325,
+    326,
+    327,
+    328,
+    329,
+    330,
+    331,
+    332,
+    333,
+    334,
+    335,
+    336,
+    337,
+    338,
+    339,
+    340,
+    341,
+    342,
+    343,
+    344,
+    345,
+    346,
+    347,
+    348,
+    349,
+    350,
+    351,
+    352,
+    353,
+    354,
+    355,
+    356,
+    357,
+    358,
+    359,
+    360,
+    361,
+    362,
+    363,
+    364,
+    365,
+    366,
+    367,
+    368,
+    369,
+    370,
+    371,
+    372,
+    373,
+    374,
+    375,
+    376,
+    377,
+    378
+  ],
+  "gap_stats": {
+    "count": 2,
+    "max_frames": 155,
+    "total_lost_frames": 226
+  },
+  "pose_step_stats": {
+    "consecutive_step_xyz_mm": {
+      "count": 152,
+      "mean": 1.5743,
+      "median": 1.1311,
+      "p50": 1.1311,
+      "p95": 4.1417,
+      "p99": 7.7587,
+      "max": 13.0027,
+      "min": 0.151
+    },
+    "consecutive_step_rot_deg": {
+      "count": 152,
+      "mean": 0.9138,
+      "median": 0.5807,
+      "p50": 0.5807,
+      "p95": 2.4225,
+      "p99": 6.4851,
+      "max": 16.9025,
+      "min": 0.0558
+    }
+  },
+  "review_required_frames": [
+    0,
+    1,
+    2,
+    38,
+    155,
+    157
+  ],
+  "interpolation_policy": "NONE: missing observations remain NaN",
+  "reference_frame_id": 158,
+  "valid_pose_frames": 153,
+  "valid_pose_coverage_source": 0.40369393139841686,
+  "valid_pose_coverage_processed": 0.40369393139841686,
+  "accepted_intrinsic_coverage_source": 0.39841688654353563,
+  "numerical_pose_coverage_source": 0.40369393139841686,
+  "active_loop_elapsed_s": 86.88267870002892,
+  "shutdown_timings_ms": {
+    "plot_ms": 2689.56,
+    "verify_overlay_ms": 0.08,
+    "writer_drain_ms": 2.76,
+    "total_shutdown_before_save_ms": 18099.17
+  },
+  "source_sha256_after": "3f9a3ea7ff78cc3f53e624644e01999298d75be706185de29db60d6b6aed130f",
+  "source_unchanged": true,
+  "wall_elapsed_s": 107.3322829999961,
+  "software": {
+    "opencv": "5.1.0",
+    "numpy": "2.5.5",
+    "pyav": "19.0.2"
+  },
+  "performance": {
+    "processed_fps_wall": 3.5310904548635547,
+    "active_loop_fps": 4.362204361913554,
+    "startup_ms": {
+      "sha256": 663.97,
+      "video_loader": 41.2,
+      "proc_init": 20.95,
+      "total": 1788.49
+    },
+    "shutdown_ms": {
+      "plot_ms": 2689.56,
+      "verify_overlay_ms": 0.08,
+      "writer_drain_ms": 2.76,
+      "total_shutdown_before_save_ms": 18099.17,
+      "save_csv_and_hash_ms": 460.81
+    },
+    "writer": {
+      "poses_produced": 379,
+      "poses_written": 379,
+      "poses_unwritten": 0,
+      "pose_queue_maxsize": 8,
+      "max_queue_depth": 0,
+      "put_wait_ms": {
+        "count": 0,
+        "mean": null,
+        "median": null,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null,
+        "min": null
+      },
+      "drain_elapsed_ms": 2.76,
+      "peak_rss_mb": 253.69,
+      "writer_stalled": false,
+      "writer_error": null,
+      "overlay_produced": 0,
+      "overlay_written": 0,
+      "overlay_dropped": 0,
+      "overlay_queue_maxsize": 0,
+      "max_overlay_q_depth": 0,
+      "overlay_error": null,
+      "preview_emitted": 127,
+      "preview_dropped": 0,
+      "preview_errors": 0
+    },
+    "stage_timings_ms": {
+      "decode_read": {
+        "count": 379,
+        "mean": 2.1411,
+        "median": 1.789,
+        "p50": 1.789,
+        "p95": 3.1151,
+        "p99": 4.0529,
+        "max": 90.941,
+        "min": 0.906
+      },
+      "detect_total": {
+        "count": 379,
+        "mean": 151.2244,
+        "median": 228.714,
+        "p50": 228.714,
+        "p95": 296.1826,
+        "p99": 324.9841,
+        "max": 358.246,
+        "min": 5.053
+      },
+      "native_full": {
+        "count": 379,
+        "mean": 12.3589,
+        "median": 16.7995,
+        "p50": 16.7995,
+        "p95": 23.7549,
+        "p99": 25.7155,
+        "max": 31.5148,
+        "min": 0.0
+      },
+      "dynamic_roi": {
+        "count": 379,
+        "mean": 1.5807,
+        "median": 0.0,
+        "p50": 0.0,
+        "p95": 4.9675,
+        "p99": 5.718,
+        "max": 6.7647,
+        "min": 0.0
+      },
+      "roi_crop": {
+        "count": 379,
+        "mean": 0.0125,
+        "median": 0.0082,
+        "p50": 0.0082,
+        "p95": 0.0455,
+        "p99": 0.0598,
+        "max": 0.0876,
+        "min": 0.0
+      },
+      "clahe": {
+        "count": 379,
+        "mean": 6.4462,
+        "median": 8.9269,
+        "p50": 8.9269,
+        "p95": 14.9672,
+        "p99": 16.2182,
+        "max": 17.9195,
+        "min": 0.0
+      },
+      "upscale": {
+        "count": 379,
+        "mean": 2.4731,
+        "median": 3.0156,
+        "p50": 3.0156,
+        "p95": 5.7638,
+        "p99": 7.0827,
+        "max": 8.2316,
+        "min": 0.0
+      },
+      "clahe_detect": {
+        "count": 379,
+        "mean": 36.6784,
+        "median": 55.723,
+        "p50": 55.723,
+        "p95": 76.726,
+        "p99": 84.43,
+        "max": 96.4782,
+        "min": 0.0
+      },
+      "soft_fallback": {
+        "count": 379,
+        "mean": 88.6258,
+        "median": 138.1764,
+        "p50": 138.1764,
+        "p95": 182.1209,
+        "p99": 198.1644,
+        "max": 238.1718,
+        "min": 0.0
+      },
+      "pattern_val": {
+        "count": 379,
+        "mean": 0.9947,
+        "median": 0.0,
+        "p50": 0.0,
+        "p95": 3.4903,
+        "p99": 4.2624,
+        "max": 5.6984,
+        "min": 0.0
+      },
+      "flow": {
+        "count": 379,
+        "mean": 0.0209,
+        "median": 0.0,
+        "p50": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "max": 3.417,
+        "min": 0.0
+      },
+      "pnp_pure": {
+        "count": 379,
+        "mean": 0.4254,
+        "median": 0.057,
+        "p50": 0.057,
+        "p95": 1.3931,
+        "p99": 2.1472,
+        "max": 3.066,
+        "min": 0.017
+      },
+      "pnp_plus_flow": {
+        "count": 379,
+        "mean": 0.9491,
+        "median": 0.266,
+        "p50": 0.266,
+        "p95": 2.7396,
+        "p99": 4.3765,
+        "max": 7.628,
+        "min": 0.116
+      },
+      "export_overhead": {
+        "count": 379,
+        "mean": 44.1459,
+        "median": 44.0436,
+        "p50": 44.0436,
+        "p95": 53.9186,
+        "p99": 57.2643,
+        "max": 62.142,
+        "min": 30.557
+      },
+      "jsonl_flush": {
+        "count": 379,
+        "mean": 30.3023,
+        "median": 0.3113,
+        "p50": 0.3113,
+        "p95": 0.9702,
+        "p99": 655.1945,
+        "max": 2417.1543,
+        "min": 0.1713
+      },
+      "obs_async_or_sync": {
+        "count": 0,
+        "mean": null,
+        "median": null,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null,
+        "min": null
+      },
+      "overlay_draw": {
+        "count": 127,
+        "mean": 3.5373,
+        "median": 3.4068,
+        "p50": 3.4068,
+        "p95": 4.736,
+        "p99": 5.7658,
+        "max": 11.02,
+        "min": 1.9243
+      },
+      "overlay_x264_enc": {
+        "count": 0,
+        "mean": null,
+        "median": null,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null,
+        "min": null
+      },
+      "ui_preview_resize": {
+        "count": 127,
+        "mean": 1.8235,
+        "median": 1.766,
+        "p50": 1.766,
+        "p95": 2.932,
+        "p99": 3.0371,
+        "max": 3.5223,
+        "min": 0.8266
+      }
+    },
+    "processing_wall_ms": {
+      "count": 379,
+      "mean": 196.3825,
+      "median": 266.2652,
+      "p50": 266.2652,
+      "p95": 339.958,
+      "p99": 377.8552,
+      "max": 408.4842,
+      "min": 43.1686
+    },
+    "result_age_ms": {
+      "count": 379,
+      "mean": 196.7243,
+      "median": 266.792,
+      "p50": 266.792,
+      "p95": 341.0651,
+      "p99": 378.3192,
+      "max": 409.5279,
+      "min": 43.497
+    }
+  },
+  "xlsx_export": {
+    "path": "outputs\\DAU_SAC\\mau_001\\video_dau_sắc_3f9a3ea7_20261207_143623_9870d1\\trajectory.xlsx",
+    "rows": 379,
+    "accepted_rows": 151,
+    "status": "COMPLETE"
+  },
+  "stroke_analysis": {
+    "status": "COMPLETE",
+    "stages": {
+      "se3_rts": {
+        "ok": true,
+        "elapsed_s": 3.01
+      },
+      "ink": {
+        "ok": true,
+        "elapsed_s": 26.66
+      },
+      "nib": {
+        "ok": true,
+        "elapsed_s": 15.52
+      },
+      "stroke": {
+        "ok": true,
+        "elapsed_s": 34.18,
+        "xlsx": "outputs\\DAU_SAC\\mau_001\\run_20261207_143623_9870\\stroke_reconstruction\\stroke_trajectory.xlsx",
+        "metrics": {
+          "paper_plane_reproj_px": 0.306,
+          "paper_plane_quality": "OK",
+          "contact_frames": 123,
+          "contact_segments": 2,
+          "axis_point_to_letter_path_mm": {
+            "n": 123,
+            "med": 5.968,
+            "p90": 7.338
+          },
+          "observed_bristle_edge_to_letter_path_mm": {
+            "n": 123,
+            "med": 6.072,
+            "p90": 7.236
+          },
+          "nib_bend_mm": {
+            "n": 123,
+            "med": 5.947,
+            "p90": 8.014
+          },
+          "nib_bend_raw_minus_smoothed_mm": {
+            "n": 123,
+            "med": 0.252,
+            "p90": 1.026
+          },
+          "footprint_associated_pct": 100.0,
+          "letter_path_covered_by_footprint_3mm_pct": 73.03,
+          "letter_path_covered_by_axis_3mm_pct": 0.0,
+          "stroke_width_mm": {
+            "n": 425,
+            "med": 14.138,
+            "p90": 21.848
+          },
+          "stroke_width_source": "RECTIFIED_TOP_DOWN_MASK_DISTANCE_TRANSFORM",
+          "tcp_height_contact_mm": {
+            "n": 123,
+            "med": 8.309,
+            "p90": 19.046
+          },
+          "pen_tilt_contact_deg": {
+            "n": 123,
+            "med": 11.708,
+            "p90": 28.007
+          },
+          "letter_strokes": 2
+        }
+      },
+      "robot_d1": {
+        "ok": true,
+        "elapsed_s": 2.81,
+        "files": {
+          "chay_quy_dao_robot.xlsx": {
+            "rows": 56,
+            "duration_s": 7.305,
+            "ik": "IK_OK"
+          }
+        },
+        "placement_status": "PLACEMENT_SPECIFIED_BY_USER_NOT_MEASURED"
+      }
+    },
+    "stroke_xlsx": "outputs\\DAU_SAC\\mau_001\\run_20261207_143623_9870\\stroke_reconstruction\\stroke_trajectory.xlsx",
+    "robot_d1_dir": "outputs\\DAU_SAC\\mau_001\\run_20261207_143623_9870\\robot_chay_quy_dao"
+  }
+}

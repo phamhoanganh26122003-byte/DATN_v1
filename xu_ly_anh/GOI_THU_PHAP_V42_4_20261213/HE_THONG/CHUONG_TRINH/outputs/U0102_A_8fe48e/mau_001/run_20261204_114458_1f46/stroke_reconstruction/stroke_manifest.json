@@ -1,0 +1,477 @@
+{
+ "label": "DERIVED_STROKE_ON_MEASURED_PAPER_PLANE",
+ "run_dir": "outputs\\U0102_A_8fe48e\\mau_001\\run_20261204_114458_1f46",
+ "video": "E:\\roll_p_y\\video_chu_ă.MP4",
+ "pose_source": "trajectory_se3_rts.csv",
+ "sheet_size_mm_assumed": [
+  210.0,
+  297.0
+ ],
+ "paper_plane": {
+  "reproj_px": 1.0741036757141642,
+  "orientation": "TL_TR_is_short_side",
+  "sheet_mm": [
+   210.0,
+   297.0
+  ],
+  "corners_px": [
+   [
+    608.2537976945916,
+    287.6874905981456
+   ],
+   [
+    1191.2383601190445,
+    309.47960679501114
+   ],
+   [
+    1375.5991765922547,
+    1030.8035605922544
+   ],
+   [
+    432.191407192821,
+    1023.349222589861
+   ]
+  ],
+  "quads_used": 139,
+  "corner_spread_px": 0.0,
+  "label": "PAPER_PLANE_FROM_SHEET_EDGES_ROBUST_ASSUMED_SIZE",
+  "quality": "OK",
+  "quad_source": "POOLED_ROBUST",
+  "corner_inlier_frac_min": 0.978,
+  "writing_vs_ink_frames_corner_shift_px": 1.4,
+  "early_late_corner_shift_px": 1.4,
+  "quads_detected": 279,
+  "quads_valid": 170,
+  "quad_rms_floor_px": 5.071,
+  "corner_method": "CONTOUR_VERTEX_SUBPIX",
+  "quad_rms_p20_contour_px": 5.071,
+  "quad_rms_p20_edge_lines_px": null,
+  "window_corner_px": {
+   "WRITING_WINDOW": [
+    [
+     607.39,
+     288.45
+    ],
+    [
+     1192.99,
+     306.79
+    ],
+    [
+     1377.77,
+     1035.17
+    ],
+    [
+     430.44,
+     1011.57
+    ]
+   ],
+   "BEFORE_WRITING": [
+    [
+     607.77,
+     288.27
+    ],
+    [
+     1193.23,
+     306.44
+    ],
+    [
+     1377.76,
+     1034.99
+    ],
+    [
+     430.27,
+     1010.78
+    ]
+   ],
+   "AFTER_WRITING": [
+    [
+     607.98,
+     288.57
+    ],
+    [
+     1194.02,
+     307.99
+    ],
+    [
+     1377.8,
+     1037.23
+    ],
+    [
+     429.59,
+     1013.08
+    ]
+   ],
+   "INK_FRAMES": [
+    [
+     607.24,
+     288.7
+    ],
+    [
+     1193.2,
+     307.59
+    ],
+    [
+     1377.83,
+     1036.26
+    ],
+    [
+     430.03,
+     1012.9
+    ]
+   ],
+   "POOLED": [
+    [
+     607.47,
+     288.51
+    ],
+    [
+     1193.12,
+     306.96
+    ],
+    [
+     1377.77,
+     1035.47
+    ],
+    [
+     430.32,
+     1011.78
+    ]
+   ]
+  },
+  "corner_reproj_px_before_edge_refit": 4.652,
+  "edge_refit": {
+   "inlier_rms_px": 1.0741036757141642,
+   "inlier_frac": 0.9008771929824562,
+   "n_points": 7980,
+   "outlier_frac_by_side": [
+    0.086,
+    0.133,
+    0.251,
+    0.002
+   ],
+   "frames": 12
+  },
+  "T_cam_paper": [
+   [
+    0.997000714,
+    0.037805187,
+    -0.067530315,
+    -128.347304314
+   ],
+   [
+    0.026787974,
+    0.650059636,
+    0.759410873,
+    -89.83073265
+   ],
+   [
+    0.072608402,
+    -0.758942184,
+    0.647097197,
+    566.43284017
+   ],
+   [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  ]
+ },
+ "reference_frame_id": 45,
+ "intrinsics_source": "SESSION_FOCAL_FROM_SHEET_ASSUMED_SIZE",
+ "calibration_status": "PROVISIONAL_CALIBRATION",
+ "bristle_length_mm_from_mechanics": 38.0,
+ "reveal_window_frames": [
+  -5,
+  45
+ ],
+ "segments": [
+  {
+   "segment": 1,
+   "frames": 9,
+   "t0": 4.671333333,
+   "t1": 4.938266667,
+   "fitted": true,
+   "noise_sigma_mm": 0.15,
+   "max_dev_mm": 0.1853,
+   "rms_dev_mm": 0.1077,
+   "footprint_fitted": true
+  },
+  {
+   "segment": 2,
+   "frames": 158,
+   "t0": 5.6056,
+   "t1": 10.844166667,
+   "fitted": true,
+   "noise_sigma_mm": 0.3513,
+   "max_dev_mm": 0.8853,
+   "rms_dev_mm": 0.4303,
+   "footprint_fitted": true
+  },
+  {
+   "segment": 3,
+   "frames": 43,
+   "t0": 10.977633333,
+   "t1": 12.379033333,
+   "fitted": true,
+   "noise_sigma_mm": 0.2198,
+   "max_dev_mm": 0.7834,
+   "rms_dev_mm": 0.3807,
+   "footprint_fitted": true
+  },
+  {
+   "segment": 4,
+   "frames": 4,
+   "t0": 12.645966667,
+   "t1": 12.746066667,
+   "fitted": false
+  },
+  {
+   "segment": 5,
+   "frames": 20,
+   "t0": 12.879533333,
+   "t1": 13.5135,
+   "fitted": true,
+   "noise_sigma_mm": 0.15,
+   "max_dev_mm": 0.29,
+   "rms_dev_mm": 0.1843,
+   "footprint_fitted": true
+  },
+  {
+   "segment": 6,
+   "frames": 30,
+   "t0": 14.481133333,
+   "t1": 15.448766667,
+   "fitted": true,
+   "noise_sigma_mm": 0.2429,
+   "max_dev_mm": 0.769,
+   "rms_dev_mm": 0.415,
+   "footprint_fitted": true
+  },
+  {
+   "segment": 7,
+   "frames": 6,
+   "t0": 15.6156,
+   "t1": 15.782433333,
+   "fitted": false
+  },
+  {
+   "segment": 8,
+   "frames": 27,
+   "t0": 16.9169,
+   "t1": 17.784433333,
+   "fitted": true,
+   "noise_sigma_mm": 0.1592,
+   "max_dev_mm": 0.4345,
+   "rms_dev_mm": 0.2757,
+   "footprint_fitted": true
+  },
+  {
+   "segment": 9,
+   "frames": 59,
+   "t0": 19.285933333,
+   "t1": 21.2212,
+   "fitted": true,
+   "noise_sigma_mm": 0.2271,
+   "max_dev_mm": 0.8127,
+   "rms_dev_mm": 0.3933,
+   "footprint_fitted": true
+  }
+ ],
+ "letter_strokes": [
+  {
+   "stroke_id": 1,
+   "length_mm": 18.87,
+   "max_dev_mm": 0.0,
+   "width_mm_med": 35.773
+  },
+  {
+   "stroke_id": 2,
+   "length_mm": 18.45,
+   "max_dev_mm": 0.01,
+   "width_mm_med": 41.843
+  },
+  {
+   "stroke_id": 3,
+   "length_mm": 63.92,
+   "max_dev_mm": 0.376,
+   "width_mm_med": 30.242
+  },
+  {
+   "stroke_id": 4,
+   "length_mm": 3.82,
+   "max_dev_mm": 0.002,
+   "width_mm_med": 26.242
+  },
+  {
+   "stroke_id": 5,
+   "length_mm": 5.97,
+   "max_dev_mm": 0.002,
+   "width_mm_med": 26.447
+  },
+  {
+   "stroke_id": 6,
+   "length_mm": 2.68,
+   "max_dev_mm": 0.001,
+   "width_mm_med": 26.339
+  },
+  {
+   "stroke_id": 7,
+   "length_mm": 5.08,
+   "max_dev_mm": 0.002,
+   "width_mm_med": 26.014
+  },
+  {
+   "stroke_id": 8,
+   "length_mm": 2.37,
+   "max_dev_mm": 0.0,
+   "width_mm_med": 26.014
+  },
+  {
+   "stroke_id": 9,
+   "length_mm": 157.01,
+   "max_dev_mm": 0.43,
+   "width_mm_med": 19.931
+  },
+  {
+   "stroke_id": 10,
+   "length_mm": 2.57,
+   "max_dev_mm": 0.0,
+   "width_mm_med": 19.834
+  },
+  {
+   "stroke_id": 11,
+   "length_mm": 6.27,
+   "max_dev_mm": 0.009,
+   "width_mm_med": 18.784
+  },
+  {
+   "stroke_id": 12,
+   "length_mm": 67.1,
+   "max_dev_mm": 0.471,
+   "width_mm_med": 19.194
+  },
+  {
+   "stroke_id": 13,
+   "length_mm": 6.77,
+   "max_dev_mm": 0.0,
+   "width_mm_med": 30.087
+  },
+  {
+   "stroke_id": 14,
+   "length_mm": 16.59,
+   "max_dev_mm": 0.002,
+   "width_mm_med": 28.53
+  },
+  {
+   "stroke_id": 15,
+   "length_mm": 75.52,
+   "max_dev_mm": 0.381,
+   "width_mm_med": 23.383
+  },
+  {
+   "stroke_id": 16,
+   "length_mm": 4.02,
+   "max_dev_mm": 0.001,
+   "width_mm_med": 25.219
+  },
+  {
+   "stroke_id": 17,
+   "length_mm": 4.31,
+   "max_dev_mm": 0.003,
+   "width_mm_med": 7.644
+  },
+  {
+   "stroke_id": 18,
+   "length_mm": 7.9,
+   "max_dev_mm": 0.008,
+   "width_mm_med": 6.144
+  },
+  {
+   "stroke_id": 19,
+   "length_mm": 4.17,
+   "max_dev_mm": 0.002,
+   "width_mm_med": 5.242
+  },
+  {
+   "stroke_id": 20,
+   "length_mm": 2.49,
+   "max_dev_mm": 0.002,
+   "width_mm_med": 4.644
+  },
+  {
+   "stroke_id": 21,
+   "length_mm": 13.07,
+   "max_dev_mm": 0.0,
+   "width_mm_med": 3.397
+  },
+  {
+   "stroke_id": 22,
+   "length_mm": 49.42,
+   "max_dev_mm": 0.096,
+   "width_mm_med": 18.424
+  }
+ ],
+ "metrics": {
+  "paper_plane_reproj_px": 1.074,
+  "paper_plane_quality": "OK",
+  "contact_frames": 356,
+  "contact_segments": 9,
+  "axis_point_to_letter_path_mm": {
+   "n": 356,
+   "med": 8.763,
+   "p90": 16.713
+  },
+  "observed_bristle_edge_to_letter_path_mm": {
+   "n": 356,
+   "med": 7.19,
+   "p90": 15.5
+  },
+  "nib_bend_mm": {
+   "n": 345,
+   "med": 11.726,
+   "p90": 26.209
+  },
+  "nib_bend_raw_minus_smoothed_mm": {
+   "n": 345,
+   "med": 1.055,
+   "p90": 4.534
+  },
+  "footprint_associated_pct": 96.91,
+  "letter_path_covered_by_footprint_3mm_pct": 84.31,
+  "letter_path_covered_by_axis_3mm_pct": 20.94,
+  "stroke_width_mm": {
+   "n": 3181,
+   "med": 24.228,
+   "p90": 30.931
+  },
+  "stroke_width_source": "RECTIFIED_TOP_DOWN_MASK_DISTANCE_TRANSFORM",
+  "tcp_height_contact_mm": {
+   "n": 356,
+   "med": 19.244,
+   "p90": 28.62
+  },
+  "pen_tilt_contact_deg": {
+   "n": 356,
+   "med": 23.532,
+   "p90": 31.418
+  },
+  "letter_strokes": 22
+ },
+ "max_curve_dev_mm": 1.0,
+ "ink_topdown": {
+  "skeleton_length_mm": 607.1,
+  "ink_area_mm2": 12096.6,
+  "pieces": 15,
+  "frames_blank": 36,
+  "frames_late": 24,
+  "px_per_mm": 4.0
+ },
+ "notes": [
+  "Pen path = measured pose; never moved onto the ink.",
+  "Footprint = axis point + time-smoothed bend vector associated with ink laid in the reveal window (DERIVED from ink + pose).",
+  "Letter path and width come from the ink only; width measured on a rectified top-down mask.",
+  "Paper plane assumes the declared sheet size."
+ ]
+}

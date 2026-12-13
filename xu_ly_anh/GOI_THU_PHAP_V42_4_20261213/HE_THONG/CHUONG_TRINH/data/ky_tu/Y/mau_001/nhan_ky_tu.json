@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0",
+  "category": "KY_TU",
+  "char_label": "Y",
+  "folder_slug": "Y",
+  "mau_id": "mau_001",
+  "confirmation_status": "DA_XAC_NHAN",
+  "proposed_candidates": [],
+  "evidence_note": "Viet chu 'y' thu phap (co net manh dinh huong ban dau, buong but ro o cuoi clip).",
+  "preexisting_ink_note": "Co net manh dinh huong hinh chu y o f0.",
+  "history": [
+    {
+      "timestamp": "2026-12-03T13:09:08.572254+07:00",
+      "action": "CREATED",
+      "category": "KY_TU",
+      "char_label": "Y",
+      "confirmation_status": "DA_XAC_NHAN",
+      "note": "Viet chu 'y' thu phap (co net manh dinh huong ban dau, buong but ro o cuoi clip)."
+    }
+  ]
+}
