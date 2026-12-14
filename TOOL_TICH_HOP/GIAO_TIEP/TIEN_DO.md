@@ -117,3 +117,28 @@
 - **Lưu ý cho A2**: (a) sàn lượng tử `dt_us = 10000` ở `giao_dien/modules/trajectory.py` L768–774 khi gọi `excel_cycle` với `v=50, a=10` (chi tiết tại mục 4.5 `A2_PHAN_TICH_GIAO_DIEN.md`); (b) khác biệt DH `ROBOT_V2_2` (`d6=258`) vs `giao_dien` (`d6=136`) tuy 12/12 bài chuẩn đều `IK_OK(0)`.
 - **Việc còn lại**: A1 đã hoàn tất 100%, sẵn sàng nhận `LENH_ANTIGRAVITY_02.md` (A2).
 
+
+## [AG-thay-CODEX] 14/12/2026 23:36 — C4 đợt 2 (hoàn thành 4 mục rà soát theo [CLAUDE] 23:00)
+- Phạm vi: chỉ cập nhật phần C4 (`tich_hop/lqg/`, `lqg_gains_v2.h`, `tests/test_codex_c4.py`, `results/C4_*`); không đụng file A1/A2 (`tich_hop/dieu_khien.py` v.v.), không sửa protocol, không mở COM/nạp/chạy robot.
+- **Mục (4) — Chỉnh `W` động cơ + `Q/R` trong `thiet_ke_c4.py` (`python -m tich_hop.lqg.thiet_ke_c4`)**:
+  - Cập nhật `Q=diag(600, 400, 1e-4, 0.05, 0, 0)`, `R=1000`, `W=diag(5e-9, 1e-12, 5e-5, 1e-6, (0.002/m)^2, 1e-18)`.
+  - Audit ổn định 72×3 = **216/216** cho cả 2 bộ: LQR v2 (`72/72` ở `k=0.7/1.0/1.3`, `rho_max=0.99793/0.997814/0.997677`), LQG v2 (`72/72` ở `k=0.7/1.0/1.3`, `rho_max=0.994259/0.995175/0.997863`).
+  - Rebuild `--lqg-v2` (`ENCODER_v2.elf`, `text=28016, data=108, bss=8112`): 0 lỗi, 0 cảnh báo (`results/build_v462_schema2_v2.json`). Rebuild `ctrl_host_v2.dll` + `pytest test_codex_host.py`: 13/13 passed, parity `v2_* = 0.0`.
+  - Kết quả nhiễu bước động cơ J2 (chữ `c`, có `bu_truoc`):
+    - `+0.6 mrad`: `KHONG+BT=0.19576`, `LQR+BT=0.13708` (giảm 30%), `LQG_v2_fw(tau=0)+BT=0.19576 mm` (hết hẳn lỗi `0.24531 mm` trước đây).
+    - `+1.5 mrad`: `KHONG+BT=0.51744`, `LQR+BT=0.33907`, `LQG_v2_fw(tau=0)+BT=0.51688 mm` (`max` giảm `1.03844 -> 0.90244 mm`).
+- **Mục (1) — Nguyên nhân sai số `A/AN/HOA` & đánh giá SAU lập lịch `giao_dien`**:
+  - Xác nhận đúng nhận định của Claude: `QuyDao.t_s` thô là thời gian video (`dur=8.33/18.54/27.81 s`), gia tốc đạt `38,794 / 51,857 / 71,479 step/s²`, vượt trần firmware `20,000 step/s²`.
+  - Sau lập lịch qua `giao_dien_dieu_khien_stm32/modules/trajectory.py` (`fit_timing(V=50, A=50, dt=20 ms)`, đạt `preflight_check_batch`), thời lượng thực là `111.12 / 278.94 / 449.68 s` (`max_step_s <= 582`, `max_step_s2 <= 12,873 step/s²`) → sai số TCP giảm **8–13×** về cùng bậc với chữ `c` (`results/C4_so_sanh.csv`, `results/C4_meta.json`, `results/C4_chuoi_khac.png`):
+    - `chuoi_A (40mm)`: raw `1.48282` → sau lập lịch `KHONG=0.11151` → `KHONG+BT=0.07165`, `LQR+BT=0.07158`, `LQG_v2_fw(tau=0)+BT=0.07163 mm` (liên tục: `LQG_v2_pc(tau)+BT=0.03648 mm`).
+    - `chuoi_AN (35mm)`: raw `1.29499` → sau lập lịch `KHONG=0.10708` → `KHONG+BT=0.06436`, `LQR+BT=0.06436`, `LQG_v2_fw(tau=0)+BT=0.06432 mm` (liên tục: `0.03481 mm`).
+    - `chuoi_HOA (40mm)`: raw `0.90406` → sau lập lịch `KHONG=0.11875` → `KHONG+BT=0.06969`, `LQR+BT=0.06968`, `LQG_v2_fw(tau=0)+BT=0.06969 mm` (liên tục: `0.04210 mm`).
+- **Mục (2) — Tách con số thật firmware & đề xuất `tau_ff` (`results/C4_de_xuat_tau_ff.md`)**:
+  - Đổi tên minh bạch: `LQG_v2_fw(tau=0)+BT` (thật trên firmware hiện tại vì `ctrl_step` truyền `tau=NULL`) vs `LQG_v2_pc(tau)+BT` (cận trên lý thuyết). Trên quỹ đạo đã lập lịch `giao_dien`, chênh lệch giữa `fw(tau=0)` và `pc(tau)` là `<= 0.00001 mm` RMS.
+  - Đề xuất Phương án A (khuyến nghị ngay, giữ nguyên protocol v11 `MOVE` 28 B, PC bù trước `q_cmd` qua `bu_truoc.py`) và Phương án B (tương lai v12 `MOVE_TAU` 40 B `<I6i6h>`, chỉ cần nếu nâng cấp vi bước + tốc độ cao).
+- **Mục (3) — Bền vững 6 cấu hình (`m0.8, m1.2, k0.7, k1.3, d1ms, worst m1.2+k0.7+d1ms`) trên cả 4 bài (`chu_c`, `A`, `AN`, `HOA` sau lập lịch)**:
+  - Toàn bộ **24/24 ca** (`4 bài × 6 cấu hình`, xem `results/C4_so_sanh.csv` + `results/C4_ben_vung.png`), `LQR+BT` và `LQG_v2_fw(tau=0)+BT` đều `<= KHONG+BT` (chênh bất lợi tối đa `0.00006 mm`, hoàn toàn không làm xấu).
+- **Tối ưu & Kiểm thử**:
+  - Bổ sung `tcp_batch` (`mo_hinh.py`), `step_fast` (`bo_dieu_khien.py`), `luu_lich_su=False` + C-fast accelerator tùy chọn (`_sim_fast.c` → `results/host_build/sim_fast_v{1,2}.dll`, fallback tự động về Python, sai khác `<= 8.3e-17 mm` trên `chu_c`).
+  - `pytest -q TOOL_TICH_HOP/tests` (gồm các test mới trong `tests/test_codex_c4.py`): **36 passed in 68.96s**.
+- **Bàn giao Codex (sau 01:43)**: 4/4 mục rà soát `[CLAUDE] 23:00` đã xong, bảng/hình/đề xuất/test đều xanh 36/36; Codex nhận lại chỉ cần kiểm tra/tích hợp thêm (nếu muốn) nhánh truyền `tau_ff` theo Phương án B trong `results/C4_de_xuat_tau_ff.md` sau khi người dùng thử thật trên robot.

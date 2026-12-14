@@ -11,6 +11,17 @@ class BoDieuKhien:
   elif lqr_gains is not None:self.lqr_g=lqr_gains
   elif DEFAULT_LQR_HEADER.exists():self.lqr_g=doc_he_so_lqr()
   else:self.lqr_g=None
+  g=self.g
+  self._step_lim=(g['RATE']*g['TS']).astype(np.float32)
+  self._umax=g['UMAX'].astype(np.float32)
+  self._dqstep=g['DQ_STEP'].astype(np.float32)
+  self._A=g['A'].astype(np.float32)
+  self._B=g['B'].astype(np.float32)
+  self._C=g['C'].astype(np.float32)
+  self._K=g['K'].astype(np.float32)
+  self._L=g['L'].astype(np.float32)
+  self._E=g['E'].astype(np.float32) if g.get('E') is not None else None
+  self._has_tau=bool(g.get('HAS_TAU_INPUT') and self._E is not None)
   self.reset();self.set_mode(mode,ap_dung)
  def reset(self):
   self.x=np.zeros((6,6),np.float32);self.u=np.zeros(6,np.float32);self.u_kf=self.u.copy();self.yq_d=self.u.copy();self.yw_d=self.u.copy();self.e_q=self.u.copy();self.hold=np.zeros(6,np.int32)
@@ -27,7 +38,7 @@ class BoDieuKhien:
   else:
    tau_arr=None
   g=self.g;lg=self.lqr_g;apply=self.ap_dung if apply is None else int(bool(apply))
-  has_tau=bool(g.get('HAS_TAU_INPUT') and g.get('E') is not None and tau_arr is not None)
+  has_tau=bool(self._has_tau and tau_arr is not None)
   for j in range(6):
    xn=np.zeros(6,np.float32);v=f(0)
    if self.mode==2:
@@ -66,3 +77,55 @@ class BoDieuKhien:
    if self.mode==0:self.hold[j]=0
    self.yq_d[j]=yq[j];self.yw_d[j]=yw[j]
   return {'u':self.u.copy(),'x_hat':self.x.copy(),'innovation_q':self.e_q.copy(),'xung_bu':self.hold.copy(),'mode':self.mode,'ap_dung':apply}
+
+ def step_fast(self,yq,yw,dqref=None,*,apply=None,tau=None):
+  """Vectorized float32 controller step for fast long-trajectory simulation."""
+  self._step_fast_inplace(yq,yw,dqref,apply=apply,tau=tau)
+  return {'u':self.u.copy(),'x_hat':self.x.copy(),'innovation_q':self.e_q.copy(),'xung_bu':self.hold.copy(),'mode':self.mode,'ap_dung':self.ap_dung if apply is None else int(bool(apply))}
+
+ def _step_fast_inplace(self,yq,yw,dqref=None,*,apply=None,tau=None):
+  yq=np.asarray(yq,dtype=np.float32);yw=np.asarray(yw,dtype=np.float32)
+  g=self.g;lg=self.lqr_g;apply=self.ap_dung if apply is None else int(bool(apply))
+  if self.mode==0:
+   self.x.fill(0);self.u.fill(0);self.u_kf.fill(0);self.e_q.fill(0);self.hold.fill(0)
+   self.yq_d[:]=yq;self.yw_d[:]=yw
+   return
+  if self.mode==2:
+   v0=(self._C[:,0,:]*self.x).sum(axis=1,dtype=np.float32)
+   v1=(self._C[:,1,:]*self.x).sum(axis=1,dtype=np.float32)
+   e0=(self.yq_d-v0).astype(np.float32);e1=(self.yw_d-v1).astype(np.float32)
+   self.e_q[:]=e0
+   xp=(self.x+self._L[:,:,0]*e0[:,None]+self._L[:,:,1]*e1[:,None]).astype(np.float32)
+   xn=(self._B*self.u_kf[:,None]+np.matmul(self._A,xp[:,:,None])[:,:,0]).astype(np.float32)
+   if self._has_tau and tau is not None:
+    xn=(xn+self._E*np.asarray(tau,dtype=np.float32)[:,None]).astype(np.float32)
+   self.x[:]=xn
+   if g['FF_ON']:
+    dqr=np.zeros(6,np.float32) if dqref is None else np.asarray(dqref,dtype=np.float32)
+    uff=(g['FF']*np.tanh(dqr/g['FF_EPS'])).astype(np.float32)
+    xs=np.zeros((6,6),np.float32);xs[:,0]=uff;xs[:,1]=uff;xs[:,5]=uff
+    v=(uff-(self._K*(xn-xs).astype(np.float32)).sum(axis=1,dtype=np.float32)).astype(np.float32)
+   else:
+    v=(-(self._K*xn).sum(axis=1,dtype=np.float32)).astype(np.float32)
+  else:
+   self.x.fill(0);self.e_q.fill(0)
+   if lg is not None:
+    self.x[:,0]=self.yq_d;self.x[:,2]=self.yw_d;self.x[:,5]=self.u_kf
+    dz=(lg['DEADZONE_STEPS']*self._dqstep).astype(np.float32)
+    eq=self.yq_d
+    inactive=(np.abs(eq)<dz)&(self.hold==0)
+    eq_eff=np.where(eq>dz,eq-dz,np.where(eq<-dz,eq+dz,np.float32(0.0))).astype(np.float32)
+    v=np.where(inactive,np.float32(0.0),-(lg['K'][:,0]*eq_eff+lg['K'][:,1]*self.yw_d+lg['K'][:,2]*self.u_kf)).astype(np.float32)
+   else:
+    self.x[:,0]=self.yq_d;self.x[:,1]=self.yq_d;self.x[:,2]=self.yw_d;self.x[:,3]=self.yw_d;self.x[:,5]=self.u_kf
+    v=(-(self._K*self.x).sum(axis=1,dtype=np.float32)).astype(np.float32)
+  du=np.clip((v-self.u).astype(np.float32),-self._step_lim,self._step_lim).astype(np.float32)
+  un=np.clip((self.u+du).astype(np.float32),-self._umax,self._umax).astype(np.float32)
+  self.u[:]=un;self.u_kf[:]=un if apply else np.float32(0.0)
+  target=(un/self._dqstep).astype(np.float32)
+  hyst=lg['HYST'] if (self.mode==1 and lg is not None) else g['HYST']
+  ch=np.abs(target-self.hold.astype(np.float32))>hyst
+  if ch.any():
+   tc=target[ch].astype(np.float64)
+   self.hold[ch]=np.where(tc>=0.0,np.floor(tc+0.5),np.ceil(tc-0.5)).astype(np.int32)
+  self.yq_d[:]=yq;self.yw_d[:]=yw

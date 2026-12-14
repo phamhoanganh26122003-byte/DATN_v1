@@ -3,12 +3,56 @@ Reference in joint rad. Encoder is derived from counts, never Gaussian by defaul
 Actuator 0.48ms is exact split-ZOH; this is NOT the nonlinear Simscape LOSS model.
 Sensor model: encoder-only (no IMU). Vibration metric uses PSD of e_v in 1-100 Hz.
 """
+import ctypes
+import hashlib
+from pathlib import Path
 import numpy as np
 from scipy.signal import welch
-from .gains import doc_he_so
+from .gains import DEFAULT_HEADER, DEFAULT_LQG_V2_HEADER, DEFAULT_LQR_HEADER, doc_he_so
 from .bo_dieu_khien import BoDieuKhien, CHE_DO
 from .bu_truoc import bu_truoc_bien_dang
-from .mo_hinh import discrete, tcp, bl, kk
+from .mo_hinh import discrete, tcp_batch, bl, kk
+
+_HOST_DIR = Path(__file__).resolve().parents[2] / 'results' / 'host_build'
+_SIM_DLL_CACHE = {}
+
+
+def _get_sim_dll(g: dict, lqr_gains):
+ if lqr_gains is False:
+  return None
+ if lqr_gains is not None and DEFAULT_LQR_HEADER.exists():
+  lqr_sha = hashlib.sha256(DEFAULT_LQR_HEADER.read_bytes()).hexdigest()
+  if lqr_gains.get('sha256') != lqr_sha:
+   return None
+ elif lqr_gains is not None:
+  return None
+ v1_sha = hashlib.sha256(DEFAULT_HEADER.read_bytes()).hexdigest() if DEFAULT_HEADER.exists() else None
+ v2_sha = hashlib.sha256(DEFAULT_LQG_V2_HEADER.read_bytes()).hexdigest() if DEFAULT_LQG_V2_HEADER.exists() else None
+ lqr_mtime = DEFAULT_LQR_HEADER.stat().st_mtime if DEFAULT_LQR_HEADER.exists() else 0.0
+ if g.get('sha256') == v1_sha:
+  dll_path = _HOST_DIR / 'sim_fast_v1.dll'
+  hdr_mtime = max(DEFAULT_HEADER.stat().st_mtime, lqr_mtime)
+ elif g.get('sha256') == v2_sha:
+  dll_path = _HOST_DIR / 'sim_fast_v2.dll'
+  hdr_mtime = max(DEFAULT_LQG_V2_HEADER.stat().st_mtime, lqr_mtime)
+ else:
+  return None
+ if not dll_path.exists() or dll_path.stat().st_mtime < hdr_mtime:
+  return None
+ key = (str(dll_path), dll_path.stat().st_mtime)
+ if key not in _SIM_DLL_CACHE:
+  d = ctypes.CDLL(str(dll_path))
+  ci, cd, cp = ctypes.c_int, ctypes.c_double, ctypes.c_void_p
+  d.sim_run_mode.argtypes = [
+   ci, ci, ci, ci, ci, ci, ci, ci, cd,
+   cp, cp, cp, cp, cp, cp, cp, cp, cp, cp, cp, cp, cp,
+   cp, cp, cp, cp, cp,
+   cp, cp, cp, cp, cp, cp,
+   cp, cp, cp, cp, cp, cp, cp, cp,
+  ]
+  d.sim_run_mode.restype = None
+  _SIM_DLL_CACHE[key] = d
+ return _SIM_DLL_CACHE[key]
 
 
 def _quantize_hyst(u_cont: np.ndarray, dqstep: np.ndarray, hyst: float = 0.75) -> np.ndarray:
@@ -41,6 +85,17 @@ def _psd_ev_metrics(e_v_pd: np.ndarray, fs: float = 1000.0):
  return peaks.tolist(), band_rms.tolist()
 
 
+def _tcp_err_norm_chunked(load: np.ndarray, qr: np.ndarray, pd: np.ndarray, chunk: int = 16384) -> np.ndarray:
+ """Compute ||tcp(load) - tcp(qr)||_mm on pen-down indices in bounded memory."""
+ idx = np.flatnonzero(pd)
+ out = np.empty(len(idx), dtype=float)
+ for s in range(0, len(idx), chunk):
+  sl = idx[s:s + chunk]
+  diff = 1000.0 * (tcp_batch(load[sl]) - tcp_batch(qr[sl]))
+  out[s:s + len(sl)] = np.linalg.norm(diff, axis=1)
+ return out
+
+
 def mo_phong_3_che_do(
  q_ref_t,
  t,
@@ -56,6 +111,8 @@ def mo_phong_3_che_do(
  use_tau_lqg=True,
  quantize=True,
  motor_disturb_rad=None,
+ luu_lich_su=True,
+ use_c_fast=True,
 ):
  g = gains or doc_he_so()
  q = np.asarray(q_ref_t, float)
@@ -64,28 +121,29 @@ def mo_phong_3_che_do(
   raise ValueError('q_ref_t must be Nx6 finite joint radians; t strictly increasing seconds')
  ts = round(float(g['TS']), 9)
  grid = tt[0] + np.arange(int(np.floor((tt[-1] - tt[0]) / ts + 1e-7)) + 1) * ts
- qr = np.column_stack([np.interp(grid, tt, q[:, j]) for j in range(6)])
- vr = np.gradient(qr, ts, axis=0)
+ qr = np.ascontiguousarray(np.column_stack([np.interp(grid, tt, q[:, j]) for j in range(6)]), dtype=np.float64)
+ vr = np.ascontiguousarray(np.gradient(qr, ts, axis=0), dtype=np.float64)
  ar = np.gradient(vr, ts, axis=0)
  A, Bnew, Bold, E, M, G = discrete(qr[len(qr) // 2], delay_s, mass_scale, ts, k_scale=k_scale)
  n = len(grid)
- qinit = qr[0]
- rel = qr - qinit
- phase = np.array([.13, .57, .29, .81, .44, .66]) if seed is None else np.random.default_rng(seed).uniform(0, 1, 6)
- delta = g['DELTA_ENC'].astype(float)
- dqstep = g['DQ_STEP'].astype(float)
- sg = g['ENC_SIGN'].astype(float)
+ qinit = np.ascontiguousarray(qr[0], dtype=np.float64)
+ rel = np.ascontiguousarray(qr - qinit, dtype=np.float64)
+ phase = np.ascontiguousarray(np.array([.13, .57, .29, .81, .44, .66]) if seed is None else np.random.default_rng(seed).uniform(0, 1, 6), dtype=np.float64)
+ delta = np.ascontiguousarray(g['DELTA_ENC'], dtype=np.float64)
+ dqstep = np.ascontiguousarray(g['DQ_STEP'], dtype=np.float64)
+ sg = np.ascontiguousarray(g['ENC_SIGN'], dtype=np.float64)
 
  if bu_truoc:
-  _, du_ff = bu_truoc_bien_dang(qr, grid)
-  u_ff_q = _quantize_hyst(du_ff, dqstep, float(g['HYST'])) if quantize else du_ff.copy()
-  v_ff = np.gradient(du_ff, ts, axis=0)
-  tau_ff = du_ff * np.asarray(kk, dtype=float)
+  buoc_mau = max(0.01, float(grid[-1] - grid[0]) / 4000.0)
+  _, du_ff = bu_truoc_bien_dang(qr, grid, buoc_mau_s=buoc_mau)
+  u_ff_q = np.ascontiguousarray(_quantize_hyst(du_ff, dqstep, float(g['HYST'])) if quantize else du_ff, dtype=np.float64)
+  v_ff = np.ascontiguousarray(np.gradient(du_ff, ts, axis=0), dtype=np.float64)
+  tau_ff = np.ascontiguousarray(du_ff * np.asarray(kk, dtype=float), dtype=np.float64)
  else:
-  du_ff = np.zeros_like(qr)
-  u_ff_q = np.zeros_like(qr)
-  v_ff = np.zeros_like(qr)
-  tau_ff = np.zeros_like(qr)
+  du_ff = None
+  u_ff_q = None
+  v_ff = None
+  tau_ff = None
 
  if motor_disturb_rad is not None:
   dist = np.asarray(motor_disturb_rad, dtype=float)
@@ -95,98 +153,234 @@ def mo_phong_3_che_do(
    dist = np.column_stack([np.interp(grid, tt, dist[:, j]) for j in range(6)])
   elif dist.shape != (n, 6):
    raise ValueError('motor_disturb_rad must be (6,) or match grid/t length')
+  dist = np.ascontiguousarray(dist, dtype=np.float64)
  else:
-  dist = np.zeros_like(qr)
+  dist = None
 
- forcing = -(ar @ M.T + vr * np.asarray(bl) + rel @ G.T)
- pref = np.array([tcp(v) for v in qr])
+ forcing = np.ascontiguousarray(-(ar @ M.T + vr * np.asarray(bl) + rel @ G.T), dtype=np.float64)
  pd = np.ones(n, bool) if but_xuong is None else np.interp(grid, tt, np.asarray(but_xuong, float)) > .5
+ pd_u8 = np.ascontiguousarray(pd, dtype=np.uint8)
+ pd_count = int(pd.sum())
+ pref = tcp_batch(qr) if luu_lich_su else None
+ sim_dll = _get_sim_dll(g, lqr_gains) if use_c_fast else None
+
+ A_c = np.ascontiguousarray(A, dtype=np.float64)
+ Bn_c = np.ascontiguousarray(Bnew, dtype=np.float64)
+ Bo_c = np.ascontiguousarray(Bold, dtype=np.float64)
+ E_c = np.ascontiguousarray(E, dtype=np.float64)
+ M_sys = np.ascontiguousarray(np.hstack([A, Bnew, Bold]))
+ ds = delta * sg
+ inv_ds = 1.0 / ds
+ vel_scale = ds / ts
  out = {}
+ zero6 = np.zeros(6, dtype=float)
+ chunk_ef = 8192
+ null_p = ctypes.c_void_p(0)
 
  for mode, name in CHE_DO.items():
   c = BoDieuKhien(mode, 1 if mode else 0, g, lqr_gains=lqr_gains)
-  x = np.zeros(24)
-  up = np.zeros(6)
-  prev = np.floor(phase)
-  counts0 = prev.copy()
-  enc = np.zeros((n, 6))
-  vel = enc.copy()
-  U = enc.copy()
-  holds = np.zeros((n, 6), np.int32)
-  load = enc.copy()
-  X = np.zeros((n, 6, 6), np.float32)
-  q_plan = qr + u_ff_q
-  v_plan = vr + v_ff
-  for k in range(n):
-   counts = np.floor((rel[k] + x[:6]) / (delta * sg) + phase)
-   yq = (counts - counts0) * delta * sg
-   yw = (counts - prev) * delta / ts * sg
-   prev = counts
-   eq_in = (yq - rel[k]) - u_ff_q[k]
-   ew_in = (yw - vr[k]) - v_ff[k]
-   tau_k = tau_ff[k] if (use_tau_lqg and bu_truoc) else None
-   signal = c.step(eq_in, ew_in, v_plan[k], tau=tau_k)
-   u_fb = (signal['xung_bu'] * dqstep if quantize else signal['u'].astype(float)) if mode else np.zeros(6)
-   u_tot = u_ff_q[k] + u_fb + dist[k]
-   enc[k] = yq + qinit
-   vel[k] = yw
-   U[k] = signal['u']
-   holds[k] = signal['xung_bu']
-   load[k] = qr[k] + x[6:12]
-   X[k] = signal['x_hat']
-   x = A @ x + Bnew @ u_tot + Bold @ up + E @ forcing[k]
-   up = u_tot
-  actual = np.array([tcp(v) for v in load])
-  err_mm = 1000.0 * (actual - pref)
-  en = np.linalg.norm(err_mm, axis=1)
-  e_q = q_plan - enc
-  e_v = v_plan - vel
-  if pd.any():
-   psd_peak, psd_rms = _psd_ev_metrics(e_v[pd], fs=1.0 / ts)
-   metrics = {
-    'TCP_RMS_mm': float(np.sqrt(np.mean(en[pd] ** 2))),
-    'TCP_max_mm': float(en[pd].max()),
-    'e_q_RMS_rad': np.sqrt(np.mean(e_q[pd] ** 2, axis=0)).tolist(),
-    'e_q_max_rad': np.max(np.abs(e_q[pd]), axis=0).tolist(),
-    'e_v_RMS_rad_s': np.sqrt(np.mean(e_v[pd] ** 2, axis=0)).tolist(),
-    'e_v_max_rad_s': np.max(np.abs(e_v[pd]), axis=0).tolist(),
-    'e_v_psd_peak_hz': psd_peak,
-    'e_v_psd_band_rms': psd_rms,
-    'u_RMS_rad': np.sqrt(np.mean(U ** 2, axis=0)).tolist(),
-    'extra_STEP_per_s': (np.sum(abs(np.diff(holds, axis=0)), axis=0) / (grid[-1] - grid[0])).tolist(),
+  use_tau = bool(use_tau_lqg and bu_truoc and tau_ff is not None)
+
+  if luu_lich_su:
+   enc = np.zeros((n, 6), dtype=np.float64)
+   vel = np.zeros((n, 6), dtype=np.float64)
+   U = np.zeros((n, 6), dtype=np.float64)
+   holds = np.zeros((n, 6), dtype=np.int32)
+   load = np.zeros((n, 6), dtype=np.float64)
+   X = np.zeros((n, 6, 6), dtype=np.float32)
+  else:
+   load_pd = np.empty((pd_count, 6), dtype=np.float64)
+   ev_pd = np.empty((pd_count, 6), dtype=np.float64)
+   eq_sq_sum = np.zeros(6, dtype=np.float64)
+   eq_max = np.zeros(6, dtype=np.float64)
+   ev_sq_sum = np.zeros(6, dtype=np.float64)
+   ev_max = np.zeros(6, dtype=np.float64)
+   u_sq_sum = np.zeros(6, dtype=np.float64)
+   extra_step_sum = np.zeros(6, dtype=np.int64)
+
+  if sim_dll is not None:
+   sim_dll.sim_run_mode(
+    int(n), int(mode), 1 if mode else 0, 1 if quantize else 0, 1 if use_tau else 0,
+    1 if bu_truoc else 0, 1 if dist is not None else 0, 1 if luu_lich_su else 0, float(ts),
+    A_c.ctypes.data, Bn_c.ctypes.data, Bo_c.ctypes.data, E_c.ctypes.data,
+    forcing.ctypes.data, rel.ctypes.data, qr.ctypes.data, vr.ctypes.data,
+    u_ff_q.ctypes.data if u_ff_q is not None else null_p,
+    v_ff.ctypes.data if v_ff is not None else null_p,
+    tau_ff.ctypes.data if tau_ff is not None else null_p,
+    dist.ctypes.data if dist is not None else null_p,
+    pd_u8.ctypes.data, phase.ctypes.data, delta.ctypes.data, dqstep.ctypes.data, sg.ctypes.data, qinit.ctypes.data,
+    enc.ctypes.data if luu_lich_su else null_p,
+    vel.ctypes.data if luu_lich_su else null_p,
+    U.ctypes.data if luu_lich_su else null_p,
+    holds.ctypes.data if luu_lich_su else null_p,
+    load.ctypes.data if luu_lich_su else null_p,
+    X.ctypes.data if luu_lich_su else null_p,
+    load_pd.ctypes.data if not luu_lich_su else null_p,
+    ev_pd.ctypes.data if not luu_lich_su else null_p,
+    eq_sq_sum.ctypes.data if not luu_lich_su else null_p,
+    eq_max.ctypes.data if not luu_lich_su else null_p,
+    ev_sq_sum.ctypes.data if not luu_lich_su else null_p,
+    ev_max.ctypes.data if not luu_lich_su else null_p,
+    u_sq_sum.ctypes.data if not luu_lich_su else null_p,
+    extra_step_sum.ctypes.data if not luu_lich_su else null_p,
+   )
+  else:
+   xup = np.zeros(36, dtype=float)
+   x = xup[:24]
+   u_tot_view = xup[24:30]
+   up_view = xup[30:36]
+   prev = np.floor(phase)
+   counts0 = prev.copy()
+   hold_zero = np.zeros(6, dtype=np.int32)
+   hold_prev = np.zeros(6, dtype=np.int32)
+   pd_i = 0
+
+   for s0 in range(0, n, chunk_ef):
+    s1 = min(n, s0 + chunk_ef)
+    ef_chunk = forcing[s0:s1] @ E.T
+    for idx_c, k in enumerate(range(s0, s1)):
+     uf = u_ff_q[k] if u_ff_q is not None else zero6
+     vf = v_ff[k] if v_ff is not None else zero6
+     dk = dist[k] if dist is not None else zero6
+
+     counts = np.floor((rel[k] + x[:6]) * inv_ds + phase)
+     yq = (counts - counts0) * ds
+     yw = (counts - prev) * vel_scale
+     prev = counts
+
+     if mode == 0:
+      u_fb = zero6
+      u_sig = zero6
+      hold_k = hold_zero
+     else:
+      eq_in = (yq - rel[k]) - uf
+      ew_in = (yw - vr[k]) - vf
+      tau_k = tau_ff[k] if use_tau else None
+      c._step_fast_inplace(eq_in, ew_in, vr[k] + vf, tau=tau_k)
+      u_sig = c.u
+      hold_k = c.hold
+      u_fb = hold_k * dqstep if quantize else u_sig.astype(float)
+
+     u_tot_view[:] = uf + u_fb + dk
+     load_k = qr[k] + x[6:12]
+
+     if luu_lich_su:
+      enc[k] = yq + qinit
+      vel[k] = yw
+      U[k] = u_sig
+      holds[k] = hold_k
+      load[k] = load_k
+      if mode != 0:
+       X[k] = c.x
+     else:
+      if mode != 0:
+       u_sq_sum += u_sig.astype(float) ** 2
+       if k > 0:
+        extra_step_sum += np.abs(hold_k - hold_prev)
+       hold_prev[:] = hold_k
+      if pd[k]:
+       eq_k = (rel[k] + uf) - yq
+       ev_k = (vr[k] + vf) - yw
+       load_pd[pd_i] = load_k
+       ev_pd[pd_i] = ev_k
+       eq_sq_sum += eq_k ** 2
+       eq_max = np.maximum(eq_max, np.abs(eq_k))
+       ev_sq_sum += ev_k ** 2
+       ev_max = np.maximum(ev_max, np.abs(ev_k))
+       pd_i += 1
+
+     x_next = M_sys @ xup + ef_chunk[idx_c]
+     up_view[:] = u_tot_view
+     x[:] = x_next
+
+  dur = float(grid[-1] - grid[0])
+  if luu_lich_su:
+   actual = tcp_batch(load)
+   err_mm = 1000.0 * (actual - pref)
+   en = np.linalg.norm(err_mm, axis=1)
+   q_plan = qr + (u_ff_q if u_ff_q is not None else 0.0)
+   v_plan = vr + (v_ff if v_ff is not None else 0.0)
+   e_q = q_plan - enc
+   e_v = v_plan - vel
+   if pd.any():
+    psd_peak, psd_rms = _psd_ev_metrics(e_v[pd], fs=1.0 / ts)
+    metrics = {
+     'TCP_RMS_mm': float(np.sqrt(np.mean(en[pd] ** 2))),
+     'TCP_max_mm': float(en[pd].max()),
+     'e_q_RMS_rad': np.sqrt(np.mean(e_q[pd] ** 2, axis=0)).tolist(),
+     'e_q_max_rad': np.max(np.abs(e_q[pd]), axis=0).tolist(),
+     'e_v_RMS_rad_s': np.sqrt(np.mean(e_v[pd] ** 2, axis=0)).tolist(),
+     'e_v_max_rad_s': np.max(np.abs(e_v[pd]), axis=0).tolist(),
+     'e_v_psd_peak_hz': psd_peak,
+     'e_v_psd_band_rms': psd_rms,
+     'u_RMS_rad': np.sqrt(np.mean(U ** 2, axis=0)).tolist(),
+     'extra_STEP_per_s': (np.sum(abs(np.diff(holds, axis=0)), axis=0) / dur).tolist(),
+    }
+   else:
+    metrics = {
+     'TCP_RMS_mm': None,
+     'TCP_max_mm': None,
+     'e_q_RMS_rad': None,
+     'e_q_max_rad': None,
+     'e_v_RMS_rad_s': None,
+     'e_v_max_rad_s': None,
+     'e_v_psd_peak_hz': None,
+     'e_v_psd_band_rms': None,
+     'u_RMS_rad': np.sqrt(np.mean(U ** 2, axis=0)).tolist(),
+     'extra_STEP_per_s': (np.sum(abs(np.diff(holds, axis=0)), axis=0) / dur).tolist(),
+    }
+   entry = {
+    't_s': grid.copy(),
+    'q_ref': qr.copy(),
+    'v_ref': vr.copy(),
+    'q_plan': q_plan,
+    'v_plan': v_plan,
+    'q_enc': enc,
+    'v_enc': vel,
+    'e_q': e_q,
+    'e_v': e_v,
+    'q_load_sim': load,
+    'x_hat': X,
+    'u': U,
+    'xung_bu': holds,
+    'sai_lech': load - qr,
+    'tcp_ref_mm': pref * 1000.0,
+    'tcp_mm': actual * 1000.0,
+    'tcp_error_mm': err_mm,
+    'but_xuong': pd.copy(),
    }
   else:
-   metrics = {
-    'TCP_RMS_mm': None,
-    'TCP_max_mm': None,
-    'e_q_RMS_rad': None,
-    'e_q_max_rad': None,
-    'e_v_RMS_rad_s': None,
-    'e_v_max_rad_s': None,
-    'e_v_psd_peak_hz': None,
-    'e_v_psd_band_rms': None,
-    'u_RMS_rad': np.sqrt(np.mean(U ** 2, axis=0)).tolist(),
-    'extra_STEP_per_s': (np.sum(abs(np.diff(holds, axis=0)), axis=0) / (grid[-1] - grid[0])).tolist(),
-   }
-  out[name] = {
-   't_s': grid.copy(),
-   'q_ref': qr.copy(),
-   'v_ref': vr.copy(),
-   'q_plan': q_plan,
-   'v_plan': v_plan,
-   'q_enc': enc,
-   'v_enc': vel,
-   'e_q': e_q,
-   'e_v': e_v,
-   'q_load_sim': load,
-   'x_hat': X,
-   'u': U,
-   'xung_bu': holds,
-   'sai_lech': load - qr,
-   'tcp_ref_mm': pref * 1000.0,
-   'tcp_mm': actual * 1000.0,
-   'tcp_error_mm': err_mm,
-   'but_xuong': pd.copy(),
+   if pd_count > 0:
+    en_pd = _tcp_err_norm_chunked(load_pd, qr[pd], np.ones(pd_count, dtype=bool))
+    psd_peak, psd_rms = _psd_ev_metrics(ev_pd, fs=1.0 / ts)
+    metrics = {
+     'TCP_RMS_mm': float(np.sqrt(np.mean(en_pd ** 2))),
+     'TCP_max_mm': float(en_pd.max()),
+     'e_q_RMS_rad': np.sqrt(eq_sq_sum / pd_count).tolist(),
+     'e_q_max_rad': eq_max.tolist(),
+     'e_v_RMS_rad_s': np.sqrt(ev_sq_sum / pd_count).tolist(),
+     'e_v_max_rad_s': ev_max.tolist(),
+     'e_v_psd_peak_hz': psd_peak,
+     'e_v_psd_band_rms': psd_rms,
+     'u_RMS_rad': np.sqrt(u_sq_sum / n).tolist(),
+     'extra_STEP_per_s': (extra_step_sum / dur).tolist(),
+    }
+   else:
+    metrics = {
+     'TCP_RMS_mm': None,
+     'TCP_max_mm': None,
+     'e_q_RMS_rad': None,
+     'e_q_max_rad': None,
+     'e_v_RMS_rad_s': None,
+     'e_v_max_rad_s': None,
+     'e_v_psd_peak_hz': None,
+     'e_v_psd_band_rms': None,
+     'u_RMS_rad': np.sqrt(u_sq_sum / n).tolist(),
+     'extra_STEP_per_s': (extra_step_sum / dur).tolist(),
+    }
+   entry = {}
+
+  entry.update({
    'mode': mode,
    'ap_dung': int(bool(mode)),
    'metrics': metrics,
@@ -199,8 +393,10 @@ def mo_phong_3_che_do(
     'k_scale': k_scale,
     'bu_truoc': bool(bu_truoc),
     'quantize': bool(quantize),
+    'c_fast_used': bool(sim_dll is not None),
     'gains_sha256': g['sha256'],
     'lqr_sha256': c.lqr_g['sha256'] if c.lqr_g is not None else None,
    },
-  }
+  })
+  out[name] = entry
  return out

@@ -1,4 +1,4 @@
-/* TU DONG SINH boi python -m tich_hop.lqg.thiet_ke_c4 luc 2026-12-14 22:06:25 - KHONG SUA TAY.
+/* TU DONG SINH boi python -m tich_hop.lqg.thiet_ke_c4 luc 2026-12-14 23:11:57 - KHONG SUA TAY.
  * LQR phia dong co 3 trang thai [e_qm, e_wm, u_prev], Ts = 0.001 s, vung chet >= 1.0 xung.
  * Audit 72 truong hop (k_scale 0.7/1.0/1.3): {'0.7': {'stable_count': 72, 'max_rho': 0.99793}, '1.0': {'stable_count': 72, 'max_rho': 0.997814}, '1.3': {'stable_count': 72, 'max_rho': 0.997677}} */
 #ifndef LQR_GAINS_H

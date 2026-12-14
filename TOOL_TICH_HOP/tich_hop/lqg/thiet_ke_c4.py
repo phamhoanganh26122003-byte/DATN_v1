@@ -91,8 +91,8 @@ def thiet_ke_lqg_v2(g0: dict, q_design: np.ndarray, ts: float = TS) -> dict:
     K = np.zeros((6, 6), dtype=float)
     L = np.zeros((6, 6, 2), dtype=float)
 
-    Q = np.diag([20.0, 400.0, 1e-4, 0.05, 0.0, 0.0])
-    R = np.array([[1500.0]])
+    Q = np.diag([600.0, 400.0, 1e-4, 0.05, 0.0, 0.0])
+    R = np.array([[1000.0]])
 
     for j in range(6):
         m = float(M0[j, j])
@@ -130,7 +130,7 @@ def thiet_ke_lqg_v2(g0: dict, q_design: np.ndarray, ts: float = TS) -> dict:
         P_lqr = solve_discrete_are(a, b[:, None], Q, R)
         k = np.linalg.solve(R + b[None, :] @ P_lqr @ b[:, None], b[None, :] @ P_lqr @ a).ravel()
 
-        W = np.diag([1e-12, 1e-12, 1e-7, 1e-6, (0.01 / m) ** 2, 1e-18])
+        W = np.diag([5e-9, 1e-12, 5e-5, 1e-6, (0.002 / m) ** 2, 1e-18])
         V = np.diag([sig_q[j] ** 2, (10.0 * sig_w[j]) ** 2])
         P_kf = solve_discrete_are(a.T, c.T, W, V)
         l = P_kf @ c.T @ np.linalg.inv(c @ P_kf @ c.T + V)
@@ -149,8 +149,10 @@ def thiet_ke_lqg_v2(g0: dict, q_design: np.ndarray, ts: float = TS) -> dict:
         "C": C,
         "K": K,
         "L": L,
-        "Q_diag": [20.0, 400.0, 1e-4, 0.05, 0.0, 0.0],
-        "R": 1500.0,
+        "Q_diag": [600.0, 400.0, 1e-4, 0.05, 0.0, 0.0],
+        "R": 1000.0,
+        "W_motor": [5e-9, 5e-5],
+        "w_d_scale": 0.002,
         "q_design": q_design,
     }
 
@@ -256,7 +258,7 @@ def main() -> dict:
         "lqg_gains_v2_sha256": lqg_sha,
         "q_design_rad": np.asarray(q_design, dtype=float).tolist(),
         "lqr_v2": {"Q_diag": lqr["Q_diag"], "R": lqr["R"], "deadzone_steps": LQR_DEADZONE_STEPS, "audit72_by_k_scale": lqr_audit},
-        "lqg_v2": {"Q_diag": lqg["Q_diag"], "R": lqg["R"], "ff_on": 0, "has_tau_input": 1, "audit72_by_k_scale": lqg_audit},
+        "lqg_v2": {"Q_diag": lqg["Q_diag"], "R": lqg["R"], "W_motor": lqg["W_motor"], "w_d_scale": lqg["w_d_scale"], "ff_on": 0, "has_tau_input": 1, "audit72_by_k_scale": lqg_audit},
     }
     AUDIT_OUT.write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print(json.dumps(summary, indent=2))

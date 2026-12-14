@@ -45,3 +45,19 @@ def tcp(q):
  for j in range(6):
   pj=R@p['joint_points_cad0'][j]+t;aj=R@p['joint_axes_cad0'][j];dr=rot(aj,q[j]-q0[j]);R=dr@R;t=pj+dr@(t-pj)
  return R@vec(p['p_tcp_cad0'])+t
+
+def tcp_batch(Q):
+ """Vectorized forward kinematics matching tcp(q) for Q shape (N, 6)."""
+ Q=np.asarray(Q,dtype=float);n=len(Q)
+ if n==0:return np.zeros((0,3),dtype=float)
+ R=np.broadcast_to(np.eye(3),(n,3,3)).copy();t=np.zeros((n,3),dtype=float)
+ pts0=p['joint_points_cad0'];ax0=p['joint_axes_cad0'];eye=np.eye(3)[None,:,:]
+ for j in range(6):
+  pj=np.einsum('nij,j->ni',R,pts0[j])+t
+  aj=np.einsum('nij,j->ni',R,ax0[j])
+  aj=aj/np.linalg.norm(aj,axis=1,keepdims=True)
+  ang=Q[:,j]-q0[j];s=np.sin(ang)[:,None,None];c=(1.-np.cos(ang))[:,None,None]
+  a,b,d=aj[:,0],aj[:,1],aj[:,2]
+  K=np.zeros((n,3,3),dtype=float);K[:,0,1]=-d;K[:,0,2]=b;K[:,1,0]=d;K[:,1,2]=-a;K[:,2,0]=-b;K[:,2,1]=a
+  dr=eye+s*K+c*(K@K);R=dr@R;t=pj+np.einsum('nij,nj->ni',dr,t-pj)
+ return np.einsum('nij,j->ni',R,vec(p['p_tcp_cad0']))+t
