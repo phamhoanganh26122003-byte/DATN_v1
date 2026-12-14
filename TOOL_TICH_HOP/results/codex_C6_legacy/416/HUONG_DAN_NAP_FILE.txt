@@ -1,0 +1,19 @@
+HƯỚNG DẪN NẠP FILE VÀO V2_2 REALTIME (V32 — CHIA THỜI GIAN THEO TỪNG ĐIỂM (ĐÃ KIỂM Ở TỐC ĐỘ ×1) + GÓC THẬT 100%, k = 1,0)
+
+FIRMWARE YÊU CẦU: tương thích cả firmware 30k cũ lẫn firmware 55k mới (mọi file ≤ 30.000 đoạn; giới hạn đã đặt = 30000).
+PHẦN MỀM NẠP FILE: nạp bằng v2_2 Realtime (ROBOT_V2_2\MO_ROBOT_V2_2.cmd — bản chia thời gian theo từng điểm d1 + hỗ trợ d1=0 giữ nguyên điểm Excel + chạy chuỗi file).
+Chế độ: VIẾT THẬT (giới hạn độ ấn 8.0 mm PROVISIONAL)
+HỆ SỐ TỐC ĐỘ ĐÃ KIỂM: Tốc độ (×) = 1  |  KHOẢNG ĐƯỢC PHÉP CHẠY CHO BỘ FILE NÀY: từ 1 đến 1,0 (mỗi file đều ≤ 29000/30000 đoạn tại ×1; KHÔNG đặt thấp hơn 1 vì có thể vượt giới hạn 30000 đoạn của Arduino!).
+1. Mở v2_2 Realtime và đặt 'Khoảng cách hai điểm d1' = 0 (GIỮ NGUYÊN ĐIỂM EXCEL — bước hỗn hợp 3 mm + chèn cục bộ 1,5 mm tại chỗ cần an toàn Z).
+2. Chọn 'T tự động' và đặt ô 'Tốc độ (×)' = 1 (chỉ được tăng trong khoảng [1; 1,0] nếu muốn chạy nhanh hơn; tuyệt đối KHÔNG giảm xuống dưới 1 trên bộ file này).
+3. Nạp và chạy LẦN LƯỢT 1 file sau (KHÔNG đảo thứ tự, KHÔNG xê dịch tờ giấy giữa các file):
+
+  01. chay_quy_dao_robot.xlsx  —  d1 = 0 (giữ nguyên điểm Excel hỗn hợp 3/1,5 mm), 123 điểm d1, 2459/29000 đoạn (ở ×1), viết ≈ 44.4 s · Δt=0.0498/0.3353/0.9081 s (3)  [⚠ Bước d1 hỗn hợp (v2_2 d1=0): giữ 3 mm chung + chèn cục bộ 18 điểm (min 0.119 mm) tại chỗ cần an toàn Z → B1 Z=1.106 mm, Z_full ov=0.607 mm — đặt d1 = 0 trong v2_2]  (nếu nhập T tay: 3 / 107 / 2 s)
+
+QUY TRÌNH THỬ ROBOT AN TOÀN 3 BƯỚC (bắt buộc trước khi bấm 'Bắt đầu'):
+  LƯU Ý QUAN TRỌNG: v2_2 CHƯA chạy trên robot thật; lần đầu thử PHẢI chạy khô +30 mm bằng bộ file '_CHAY_KHO_x0.5' riêng (được chia & kiểm ở đúng tốc độ 0,5).
+  Bước 1 — Chạy khô trên không (+30 mm) ở tốc độ 0,5: BẤM NÚT 'Xuất bộ chạy khô +30 mm ở tốc độ 0,5' trên tool để tạo bộ file RIÊNG '_CHAY_KHO_x0.5' (tool tự chia số file phù hợp để mỗi file ≤ 29000 đoạn tại ×0,5). KHÔNG dùng bộ file ×1 này để chạy ở tốc độ thấp hơn 1.
+  Bước 2 — Chạm nhẹ 1 chữ: đo mốc chạm giấy thực tế (tools\do_moc_giay.py), đặt giới hạn độ ấn 3 mm, chạy thử 1 chữ (xuất đúng hệ số tốc độ mong muốn).
+  Bước 3 — Bài ghép: khi nét chạm nhẹ đạt yêu cầu, đặt giới hạn độ ấn phù hợp (mặc định ≤ 8 mm) rồi chạy bài ghép đúng hệ số tốc độ đã kiểm.
+
+Mọi file trên đã được kiểm bằng đúng mã v2_2 ở hệ số tốc độ ×1: IK 0/0, D1_KNOTS, ≤ 29000 đoạn, Timer4, gói 16 bit, tốc độ mọi đoạn ≤ 4200 xung/s và ≤ 10 kHz, an toàn Z ≤ press_max + 1,6 mm.

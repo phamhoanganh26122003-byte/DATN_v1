@@ -1,0 +1,342 @@
+{
+  "accel_max_mm_s2": [
+    500.0,
+    null
+  ],
+  "adaptive_angle_fallback": [
+    true,
+    null
+  ],
+  "adaptive_lift": [
+    true,
+    null
+  ],
+  "adaptive_lift_min_mm": [
+    8.5,
+    null
+  ],
+  "adaptive_lift_press_factor": [
+    1.5,
+    null
+  ],
+  "air_smooth_arc": [
+    true,
+    null
+  ],
+  "air_smooth_orientation": [
+    true,
+    null
+  ],
+  "b1_quintic_phase_align": [
+    true,
+    null
+  ],
+  "blob_offset_detour": [
+    true,
+    null
+  ],
+  "blob_teardrop_min_radius_mm": [
+    0.0,
+    null
+  ],
+  "compose_gap_mm": [
+    8.0,
+    null
+  ],
+  "compose_letter_height_mm": [
+    40.0,
+    null
+  ],
+  "d1_curve_preview": [
+    true,
+    null
+  ],
+  "d1_step_auto": [
+    false,
+    null
+  ],
+  "dejag_end_window_mm": [
+    3.0,
+    null
+  ],
+  "dejag_ends": [
+    true,
+    null
+  ],
+  "dejag_min_reversal_mm": [
+    1.5,
+    null
+  ],
+  "enabled": [
+    true,
+    null
+  ],
+  "end_width_from_final_mask": [
+    true,
+    null
+  ],
+  "export_d1_knots": [
+    true,
+    null
+  ],
+  "expressive_note": [
+    "Đường robot theo ĐÚNG THỨ TỰ bút trong video (điểm đặt/nhấc bút, chiều đi, nét đi lại), nằm trên tâm vết mực; spline bậc 5; bề rộng nét đọc từ mực thật -> lực nhấn (mô hình 27 video, PROVISIONAL); nghiêng theo bút đo; tốc độ như video (write_speed_mm_s = 0). File chay_quy_dao_robot.xlsx",
+    null
+  ],
+  "feasibility_thresholds": [
+    {
+      "min_joint_margin_deg": 15.0,
+      "min_q5_abs_deg": 15.0,
+      "min_tip_speed_p50_mm_s": 10.0,
+      "max_continuous_stroke_s": 20.0,
+      "max_ink_without_dip_mm": 600.0,
+      "min_air_clearance_mm": 6.0,
+      "warn_if_flat_paper": true,
+      "warn_if_provisional_brush": true
+    },
+    null
+  ],
+  "margin_mm": [
+    15.0,
+    null
+  ],
+  "medium_letter_scale": [
+    0.35,
+    null
+  ],
+  "medium_tilt_keep": [
+    1.0,
+    null
+  ],
+  "min_ink_gap_mm": [
+    3.0,
+    null
+  ],
+  "note": [
+    "Tờ A4 nằm ngang trên mặt bàn (z = 0), TÂM tại X = 400 mm, Y = 0 trong hệ robot, đặt NGANG (cạnh dài 297 mm dọc trục Y, cạnh 210 mm dọc trục X), mép song song/vuông góc trục X (paper_yaw_deg = 0) — theo người dùng 2026-12-04, chưa đo kiểm. Chữ viết trái → phải nhìn từ robot (dọc trục −Y), đầu chữ hướng +X, khối chữ căn giữa tờ. letter_height_mm = chiều cao thân chữ (0 = giữ cỡ viết), scale_z = độ nhấn bút theo cỡ chữ.",
+    null
+  ],
+  "one_file": [
+    true,
+    null
+  ],
+  "one_file_fallback_penalty_s": [
+    300.0,
+    null
+  ],
+  "one_file_max_paper_dev_mm": [
+    0.3,
+    null
+  ],
+  "one_file_max_press_dev_mm": [
+    0.8,
+    null
+  ],
+  "one_file_preferred_max_segments": [
+    25000,
+    null
+  ],
+  "one_pass_center_shift": [
+    true,
+    null
+  ],
+  "one_pass_end_blobs": [
+    true,
+    null
+  ],
+  "one_pass_note": [
+    "V37: phủ mực bằng MỘT đường bút, không bù bằng lượt đi lại. (1) Dời ngang nhẹ đường bút về giữa bề rộng nét mực (tối đa 0,25 × bề rộng nét, làm trơn 3 mm, không dời ở chỗ giao nét). (2) Đốm mực ở đầu/cuối nét: kéo đường bút MỘT chiều tới tâm đốm, độ ấn lấy theo bề rộng đốm. (3) Tăng độ ấn để chạm mép xa: tắt, vì làm mực tràn ra ngoài nhiều hơn.",
+    null
+  ],
+  "one_pass_press_cover": [
+    false,
+    null
+  ],
+  "option_b_priority": [
+    true,
+    null
+  ],
+  "part_file_penalty_s": [
+    15.0,
+    null
+  ],
+  "path_auto_select": [
+    true,
+    null
+  ],
+  "path_source": [
+    "VIDEO",
+    null
+  ],
+  "placement_status": [
+    "PLACEMENT_SPECIFIED_BY_USER_NOT_MEASURED",
+    null
+  ],
+  "press_smooth_mm": [
+    2.0,
+    null
+  ],
+  "proactive_equalize": [
+    false,
+    null
+  ],
+  "sheet": [
+    "A4",
+    null
+  ],
+  "sheet_orientation": [
+    "landscape",
+    null
+  ],
+  "single_pass_note": [
+    "V36: mỗi nét mực chỉ viết MỘT lần — bỏ đoạn đưa bút đi lại/tô lại (nghịch phong, tô đốm), nối các mảnh liền nhau, chỉ nhấc bút khi bắt buộc. Đặt false để quay lại cách cũ (đi đúng 100% đường video).",
+    null
+  ],
+  "single_pass_strokes": [
+    true,
+    null
+  ],
+  "skeleton_center_section": [
+    true,
+    null
+  ],
+  "skeleton_end_extend": [
+    true,
+    null
+  ],
+  "skeleton_iou_ratio": [
+    1.0,
+    null
+  ],
+  "skeleton_note": [
+    "V38: MỘT LƯỢT BÚT THEO KHUNG XƯƠNG CHỮ (core/skeleton_path.py). Tâm vết bút đi trên trục giữa của nét mực (khung xương có bán kính nội tiếp, chặn trần ở vết lớn nhất), dời về trung điểm mặt cắt ngang; mỗi nhánh khung xương vẽ đúng MỘT lần theo thứ tự và chiều bút trong video; đầu nét được kéo dài một chiều vào đốm đặt bút / dừng bút khi phủ thêm mực nhiều hơn phần tràn; bề rộng vết tối ưu trên các nút cách 1,5 mm (biên dạng trơn) theo biên lợi IoU (skeleton_iou_ratio = 1: chỉ nới khi mực phủ thêm >= phần tràn). Tắt (skeleton_one_pass = false) để quay về V37. Đây là thay đổi so với quy tắc cũ 'không kéo đường bút về skeleton' theo yêu cầu người dùng ngày 08/12/2026.",
+    null
+  ],
+  "skeleton_one_pass": [
+    true,
+    null
+  ],
+  "skeleton_width_opt": [
+    true,
+    null
+  ],
+  "small_axis_smooth_mm": [
+    0.0,
+    null
+  ],
+  "small_d1_step_mm": [
+    1.0,
+    null
+  ],
+  "small_letter_tuning": [
+    true,
+    null
+  ],
+  "small_lift_min_mm": [
+    10.0,
+    null
+  ],
+  "small_tilt_keep": [
+    1.0,
+    null
+  ],
+  "speed_max_mm_s": [
+    120.0,
+    null
+  ],
+  "speed_scale": [
+    1.0,
+    null
+  ],
+  "split_for_speed": [
+    true,
+    null
+  ],
+  "stroke_split_penalty_s": [
+    45.0,
+    null
+  ],
+  "tach_file_theo_su_kien": [
+    false,
+    null
+  ],
+  "teardrop_for_robot": [
+    false,
+    null
+  ],
+  "tilt_smooth_mm": [
+    1.5,
+    null
+  ],
+  "timer4_guard": [
+    true,
+    null
+  ],
+  "tip_speed_max_mm_s": [
+    100.0,
+    null
+  ],
+  "v39_toc_do_bat": [
+    false,
+    null
+  ],
+  "v39_toc_do_note": [
+    "V39 tốc độ (09/12/2026): công tắc THẬT nằm ở ROBOT_V2_2/ho_tro/toc_do_v39.json (chương trình robot đọc lúc gửi). Khóa này phải đặt GIỐNG file đó; nếu khác, manifest báo KHÔNG KHỚP và file vẫn được kiểm theo cấu hình ROBOT. false = đúng từng số như V38.",
+    null
+  ],
+  "v41_cuu_chu": [
+    true,
+    null
+  ],
+  "v41_sua_gai": [
+    true,
+    null
+  ],
+  "v42_diem_sach": [
+    true,
+    null
+  ],
+  "v42_md_iou_relax": [
+    {
+      "H": 0.002,
+      "D": 0.002
+    },
+    null
+  ],
+  "v42_noi_thang": [
+    true,
+    null
+  ],
+  "video_contact_gap_mm": [
+    3.0,
+    null
+  ],
+  "video_extend_ends": [
+    false,
+    null
+  ],
+  "video_fill_blobs": [
+    true,
+    null
+  ],
+  "video_light_end_fillet": [
+    true,
+    null
+  ],
+  "video_light_gap_press": [
+    true,
+    null
+  ],
+  "video_match_timing": [
+    true,
+    null
+  ],
+  "width_gain": [
+    1.0,
+    null
+  ],
+  "write_speed_mm_s": [
+    0.0,
+    null
+  ]
+}

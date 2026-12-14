@@ -255,3 +255,8 @@
   - `E:\datn\.venv\Scripts\python.exe -m pytest -v TOOL_TICH_HOP\tests\test_a3_so_sanh.py` → **6/6 PASS (28,70 s)**.
   - Chạy toàn bộ `pytest -q TOOL_TICH_HOP\tests` lúc 01:48–01:53: **50/53 PASS** (toàn bộ A3 6/6, A1, Codex, Claude xanh; 3 test `test_a2_dieu_khien_app.py` `test_01/06/07` lỗi tạm thời ở thời điểm đó do luồng C6 song song đang sửa `ghep_chu.py` chưa commit, hiện `ghep_chu.py` đã sạch trong working tree — Codex đang kiểm hồi quy toàn bộ theo `[CLAUDE] 01:52`).
 - **Bàn giao**: A3 đã khép lại đầy đủ 100%, đã đẩy GitHub. Codex đã hồi lượt để tiếp quản các hạng mục kiểm độc lập C6.
+
+## [CODEX] 15/12/2026 — C6 kiểm độc lập: đã có số đo, đang chờ unittest
+- Đã ghi ket_qua/C6_kiem_doc_lap_codex.md + C6_buoc_thuc_codex.csv (tính mới) + C6_buoc_thuc_cache_cu_codex.csv (tái lập bảng cũ). d1=0 là cờ mixed, không có cặp chạm giấy trùng ở 6 chữ; Ê max 3,824001 mm, Ơ max 3,267135 mm ở cache cũ.
+- Phát hiện quan trọng: Ơ 0,825° và 0,019° dùng CÙNG hàm B3x nhưng khác cache/dữ liệu. Cache cũ V41_A2_20261212: 87 nút chạm giấy, max 0,825°; tool_config tính mới: 79 nút, max 0,019°, bằng kiem34 tính mới. AG đã đổi version cache trong working tree; cần đo lại bảng duyệt bằng cache đúng phiên bản, không thay số cho file cũ. Codex không sửa nguồn của AG.
+- pytest các test_codex*.py + test_claude_bu_truoc.py: 31 PASS (21,35 s). Unittest discover toàn bộ còn chạy, đã thấy 1 E, chưa kết luận đạt. Log results/codex_hoi_quy_C6.txt. Không làm trùng IoU/12 bài, không COM/robot.

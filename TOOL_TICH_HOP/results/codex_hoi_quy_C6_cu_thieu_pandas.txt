@@ -1,0 +1,18 @@
+COMMAND: E:\Moved_from_C\Programs\Python\Python314\python.exe -m unittest discover -s TOOL_TICH_HOP/tests
+Matplotlib is building the font cache; this may take a moment.
+.............E........
+======================================================================
+ERROR: test_bang_so_sanh_chung_mo_phong_va_log_that (test_a3_so_sanh.TestA3SoSanh.test_bang_so_sanh_chung_mo_phong_va_log_that)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a3_so_sanh.py", line 186, in test_bang_so_sanh_chung_mo_phong_va_log_that
+    self.assertIn(col, df.columns)
+                       ^^^^^^^^^^
+AttributeError: 'list' object has no attribute 'columns'
+
+----------------------------------------------------------------------
+Ran 22 tests in 196.294s
+
+FAILED (errors=1)
+
+EXIT_CODE: 1

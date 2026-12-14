@@ -1,0 +1,5 @@
+COMMAND: E:\Moved_from_C\Programs\Python\Python314\python.exe -m unittest discover -s TOOL_TICH_HOP/tests
+...............................                                          [100%]
+31 passed in 21.35s
+
+EXIT_CODE: 0
