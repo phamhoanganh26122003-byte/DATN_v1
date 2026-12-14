@@ -232,3 +232,26 @@
       - `S`: chèn `6` nút, bước `[1.473, 3.0, 3.0]` mm, `IoU_FK = 0.7131 -> 0.7121`.
       - `U`: chèn `11` nút, bước `[0.724, 3.0, 3.0]` mm, `IoU_FK = 0.7177 -> 0.7269`.
       - `X`: chèn `10` nút, bước `[1.373, 3.0, 3.0]` mm, `IoU_FK = 0.6929 -> 0.6995`.
+
+## [CLAUDE] 15/12/2026 01:52 — Codex hồi lượt
+- Codex (chat E:\datn) nhận KIỂM ĐỘC LẬP C6 phần (2) nghĩa V425_d1_step_mm=0 ở D Ê Ơ S U X + bước thực min/max, (4) Ơ 0,825° vs kiem34 0,019°, (5) hồi quy toàn bộ tests → `ket_qua/C6_kiem_doc_lap_codex.md`, `results/codex_hoi_quy_C6.txt`.
+- AG C6: sửa B7/B11 (B3x=None do actual_curve None), đo IoU, bật v425. AG A2: push + IoU kiểm chéo + test toàn bộ. AG A3: đợt 3 B9..B12.
+- Tất cả theo `LENH_KET_THUC.md`. Claude kiểm lần 7 lúc 02:15.
+
+
+## [AG-thay-CODEX] 15/12/2026 01:55 — Hoàn tất trọn vẹn A3 (`LENH_ANTIGRAVITY_04.md`)
+- **Phạm vi tuân thủ**: chỉ tạo/cập nhật file A3 (`tich_hop/so_sanh.py`, `scripts/chay_so_sanh_12_bai.py`, `results/A3_*`, `CHAY_TOOL_TICH_HOP.cmd`, `HUONG_DAN.md`, `tests/test_a3_so_sanh.py`, nối `GIAO_TIEP/TIEN_DO.md`). Không mở COM, không nạp firmware, không chạy robot, không dùng IMU, không sửa `app.py`/`dieu_khien.py`/`ghep_chu.py`/`quy_dao.py`/ngoài `TOOL_TICH_HOP/`.
+- **Các đầu ra A3 đã hoàn thiện**:
+  1. `TOOL_TICH_HOP/tich_hop/so_sanh.py`: MỘT bộ chỉ số thống nhất cho cả mô phỏng (`tu_mo_phong`) và log thật/giả lập (`doc_log_jsonl` hỗ trợ type 21 schema 1/2, type 20 cũ, loại bỏ hoàn toàn trường IMU): `e_q`, `e_v` RMS/max từng khớp J1..J6; `TCP_enc_RMS_mm`/`max` (FK `dh_thuan` từ `q_enc` lúc bút xuống) và `TCP_load_RMS_mm`/`max` (mô phỏng tải); `u` RMS/max; `xung_bu/s`; PSD `e_v` 1–100 Hz (`"rung ước lượng từ encoder"`). Có `bang_so_sanh(...) -> DataFrame/CSV`, `ve_vao_ra_theo_khop(...)`, `ve_so_sanh_12_bai(...)`.
+  2. `TOOL_TICH_HOP/scripts/chay_so_sanh_12_bai.py` → hoàn tất đủ **12/12 bài chuẩn V42.4 (`B1..B12`)** sau lập lịch thực tế `giao_dien` (`fit_timing`, `V=50 rps`, `A=50 rps²`, `dt=30 ms` cho 10 bài và `40 ms` cho B4/B5, `preflight_ok=True` 12/12, mô phỏng pha viết `d2` theo khối 60 s có đệm hội tụ 1 s — kiểm chứng chia khối `abs_diff_load_mm = 0,004652 < 0,005 mm`).
+     - Đầu ra: `results/A3_so_sanh_12_bai.csv` (12 dòng × 6 cấu hình), `results/A3_so_sanh_12_bai_chi_tiet.csv` (72 dòng = 12×6 theo chuẩn `so_sanh.bang_so_sanh`), `results/A3_meta.json`, `results/A3_so_sanh_12_bai.png`, `results/A3_vao_ra_B12.png` (đã mở xem trực quan cả 2 ảnh, rõ nét, có chú thích *"mô hình tuyến tính, tham số k_nom/khối lượng giả định"*). Đã dọn `results/A3_checkpoint.json` tạm.
+     - **Số liệu thực đo TCP tải RMS lúc bút xuống [mm] (TB 12 bài / max)**:
+       - `KHONG`: **0,09545** (max 0,15023 tại B1) | `LQR v2`: **0,09514** (max 0,14645) | `LQG_v2_fw(tau=0)`: **0,09545** (max 0,15023)
+       - `KHONG + Bù trước`: **0,06441** (max 0,07936) — **giảm TB 30,97% (22,32% – 47,17%)** trên cả 12 bài!
+       - `LQR v2 + Bù trước`: **0,06420** (max 0,07695) | `LQG_v2_fw(tau=0) + Bù trước`: **0,06441** (max 0,07936)
+       - Chi tiết đợt 3 (`B9..B12`): B9 `0,09012 → 0,06881` (−23,65%), B10 `0,06054 → 0,04703` (−22,32%), B11 `0,10039 → 0,06158` (−38,66%), B12 `0,09465 → 0,06943` (−26,65%). Hoàn toàn nhất quán kết luận C4 đợt 2.
+  3. `TOOL_TICH_HOP/CHAY_TOOL_TICH_HOP.cmd` (đặt `OPENBLAS_NUM_THREADS=1`, chọn đúng venv `E:\datn\.venv`, đã kiểm `CHAY_TOOL_TICH_HOP.cmd --no-pause --help` chạy sạch) và `TOOL_TICH_HOP/HUONG_DAN.md` (hướng dẫn 4 tab, CLI, và **quy trình thử thật an toàn 6 bước**: nạp firmware v462 có Verify → baud 460800 kiểm `APP_VERSION=462` → chạy khô bút nhấc cao `mode 0` → `mode 1/2` ở `ap_dung=0` quan sát so sánh log kiểm dấu encoder/bão hòa/ISR → `ap_dung=1` → bật `bu_truoc` sau cùng; giữ nguyên mọi giới hạn an toàn).
+- **Kiểm thử & lệnh tái tạo (với `OPENBLAS_NUM_THREADS=1; OMP_NUM_THREADS=1; MKL_NUM_THREADS=1`, `PYTHONPATH=TOOL_TICH_HOP\results\host_build\deps`)**:
+  - `E:\datn\.venv\Scripts\python.exe -m pytest -v TOOL_TICH_HOP\tests\test_a3_so_sanh.py` → **6/6 PASS (28,70 s)**.
+  - Chạy toàn bộ `pytest -q TOOL_TICH_HOP\tests` lúc 01:48–01:53: **50/53 PASS** (toàn bộ A3 6/6, A1, Codex, Claude xanh; 3 test `test_a2_dieu_khien_app.py` `test_01/06/07` lỗi tạm thời ở thời điểm đó do luồng C6 song song đang sửa `ghep_chu.py` chưa commit, hiện `ghep_chu.py` đã sạch trong working tree — Codex đang kiểm hồi quy toàn bộ theo `[CLAUDE] 01:52`).
+- **Bàn giao**: A3 đã khép lại đầy đủ 100%, đã đẩy GitHub. Codex đã hồi lượt để tiếp quản các hạng mục kiểm độc lập C6.

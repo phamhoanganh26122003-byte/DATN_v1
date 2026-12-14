@@ -19,35 +19,35 @@
     "abs_diff_load_mm": 0.004652,
     "abs_diff_enc_mm": 0.003807
   },
-  "so_bai_da_chay": 8,
-  "tong_thoi_gian_chay_s": 1980.02,
+  "so_bai_da_chay": 12,
+  "tong_thoi_gian_chay_s": 882.56,
   "tom_tat": {
     "KHONG_TCP_RMS_mm": {
-      "mean": 0.09997,
+      "mean": 0.09545,
       "max": 0.15023
     },
     "LQR_v2_TCP_RMS_mm": {
-      "mean": 0.0995,
+      "mean": 0.09514,
       "max": 0.14645
     },
     "LQG_v2_fw_TCP_RMS_mm": {
-      "mean": 0.09997,
+      "mean": 0.09545,
       "max": 0.15023
     },
     "KHONG_BT_TCP_RMS_mm": {
-      "mean": 0.06576,
+      "mean": 0.06441,
       "max": 0.07936
     },
     "LQR_v2_BT_TCP_RMS_mm": {
-      "mean": 0.06546,
+      "mean": 0.0642,
       "max": 0.07695
     },
     "LQG_v2_fw_BT_TCP_RMS_mm": {
-      "mean": 0.06576,
+      "mean": 0.06441,
       "max": 0.07936
     },
     "giam_BT_pct": {
-      "mean": 32.5375,
+      "mean": 30.965,
       "max": 47.17
     }
   }
