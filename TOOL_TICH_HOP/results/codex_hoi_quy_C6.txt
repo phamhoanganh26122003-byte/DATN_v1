@@ -1,0 +1,8 @@
+COMMAND: E:\Moved_from_C\Programs\Python\Python314\python.exe -m unittest discover -s TOOL_TICH_HOP/tests
+......................
+----------------------------------------------------------------------
+Ran 22 tests in 212.270s
+
+OK
+
+EXIT_CODE: 0

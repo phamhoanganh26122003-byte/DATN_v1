@@ -43,10 +43,18 @@ Kết quả tính mới bổ sung (không cache): D/Ê/U chuyển về bước c
 
 ## 3. Hồi quy
 
-Lượt đầu đủ NumPy/SciPy nhưng thiếu pandas: 22 test, 21 qua, 1 lỗi A3 test_bang_so_sanh_chung_mo_phong_va_log_that (tests/test_a3_so_sanh.py:186: list không có columns). so_sanh.py:33–34 chủ động fallback khi thiếu pandas, :709 chỉ trả DataFrame nếu pandas có. Đây là thiếu phụ thuộc môi trường, không thay đổi test để bỏ lỗi. Log nguyên trạng ở results/codex_hoi_quy_C6_cu_thieu_pandas.txt. Đã bổ sung site-packages E:/datn/.venv (pandas 3.0.6) và đang chạy lại.
+Lượt đầu đủ NumPy/SciPy nhưng thiếu pandas: 22 test, 21 qua, 1 lỗi A3 test_bang_so_sanh_chung_mo_phong_va_log_that (tests/test_a3_so_sanh.py:186: list không có columns). so_sanh.py:33–34 chủ động fallback khi thiếu pandas, :709 chỉ trả DataFrame nếu pandas có. Đây là thiếu phụ thuộc môi trường, không thay đổi test để bỏ lỗi. Log nguyên trạng ở results/codex_hoi_quy_C6_cu_thieu_pandas.txt. Đã bổ sung site-packages E:/datn/.venv (pandas 3.0.6) và đã chạy lại thành công.
 
-Pytest bổ sung: **31/31 PASS**, 21,35 s, exit 0. Header COMMAND ở log phụ lần đầu ghi nhầm unittest do lỗi chuỗi log của script Codex; thực tế subprocess chạy pytest như phần kết quả hiển thị, script đã sửa header cho lần tái tạo. Không tính 31 này thành 31 test mới của unittest.
+Pytest bổ sung: **31/31 PASS**, lần chốt 10,03 s, exit 0. Header COMMAND ở log phụ lần đầu ghi nhầm unittest do lỗi chuỗi log của script Codex; thực tế subprocess chạy pytest như phần kết quả hiển thị, script đã sửa header cho lần tái tạo. Không tính 31 này thành 31 test mới của unittest.
+
+**Kết quả chốt:** unittest discover **22/22 PASS**, 212,270 s, exit 0; pytest các test hàm Codex/C4/Claude **31/31 PASS**, 10,03 s, exit 0. Tổng hai cơ chế thu thập là 53 ca kiểm; không tuyên bố unittest tự chạy các hàm pytest.
 
 Log bắt buộc: results/codex_hoi_quy_C6.txt. Chạy thêm pytest cho các test_codex*.py và test_claude_bu_truoc.py vì unittest không thu thập các hàm test kiểu pytest. Log phụ: results/codex_hoi_quy_C6_pytest.txt.
 
 Python venv nguồn không khởi động được do đường dẫn base Python đã chuyển ổ. Dùng Python 3.14 cùng ABI tại E:/Moved_from_C/Programs/Python/Python314/python.exe, PYTHONPATH trỏ Lib/site-packages của venv nguồn và results/host_build/deps. Giữ log lần thiếu deps ở codex_hoi_quy_C6_cu_thieu_deps.txt; không tính lần đó là kết quả sản phẩm.
+
+## 4. Phạm vi ghi file và giới hạn bàn giao
+
+Thư viện stroke_reference.py:52–63 cho phép tự ghi ref_strokes_v39_cache.json dưới outputs của gói nguồn repo (chỉ chặn E:/datn). Lượt tính mới phát sinh thêm cache S ngoài TOOL_TICH_HOP; đã lưu bản phát sinh tại results/codex_C6/_cu_S_cache_tu_sinh.json và phục hồi riêng file cache này về HEAD vì lúc bắt đầu file sạch. Không phục hồi/chạm các sửa đổi nguồn của AG. Script kiểm độc lập đã chặn _save_disk_cache trong bộ nhớ cho lần tái tạo sau. Không thay đổi dữ liệu quỹ đạo nguồn, không xóa cache cũ.
+
+Các HUONG_DAN_NAP_FILE/manifest trong thư mục kiểm chỉ là đầu ra chẩn đoán: script đã chặn write_v21_excel, không có file để nạp robot. NPZ chứa ex/ref dùng kiểm toán. Chỉ Claude/AG tổng hợp quyết định bật V42.5 sau bộ kiểm 34 chữ/12 bài đầy đủ, nhất quán phiên bản cache.

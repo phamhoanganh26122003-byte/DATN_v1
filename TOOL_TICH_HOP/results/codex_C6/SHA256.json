@@ -1,0 +1,17 @@
+{
+  "snapshot_utc": "2026-12-14T19:05:57.545Z",
+  "note": "SHA snapshot sau kiem; working tree AG co the dang thay doi, NPZ/JSON luu bang chung so do.",
+  "files": {
+    "scripts/codex_kiem_doc_lap_c6.py": "b6c54600b6826eb20fcc378457167551240d75a1dcd8ab14caeec50466761082",
+    "scripts/codex_hoi_quy_c6.py": "e68836d814ea9543a1625b3e887ff37757c492f2fcbb16e9a4f6749f0f008a14",
+    "scripts/kiem_34_c6.py": "f0f26f66a1550ac7625857b3b16e70c37f46c0de4f935ec02d462a01186683b2",
+    "xu_ly_anh_v425/core/robot_compose.py": "586604f08bc23a1d4258f9df0ea5607d8ad95cc1554c41ff68a5ed1b0ca98c5c",
+    "xu_ly_anh_v425/core/v21_plan.py": "cd88b27a2c6dabe425d93106ae908374c115f2350d07641b979fb10287ee496d",
+    "xu_ly_anh_v425/core/accuracy_audit.py": "9f1cb7f1366bac061b4050453f10c14ecc6e68573a470ce99fa5517a80117701",
+    "xu_ly_anh_v425/configs/tool_config.json": "c398fbfdea7ae5dc5466daab26de893a317a912ae6f16a1d34fd346820f6b33d",
+    "results/codex_C6/measurements.json": "4ba0c3e86056042bb27fd3c21a16b5a3a7fc3e937ca0f93f6b0ec710570df617",
+    "results/codex_C6_legacy/measurements.json": "08d9bde89dfee11691e8b262180e0c5eee3389187d57252e637a4c9a633f413a",
+    "results/codex_hoi_quy_C6.txt": "1f6f2b085700efcc8f6df826070be10634203f4eb7349f78016c716065b28f07",
+    "results/codex_hoi_quy_C6_pytest.txt": "0602682c7fed0a62d4fa4b0314d0524e7c5b47d8c6ff83f776d641cb11fc5e59"
+  }
+}

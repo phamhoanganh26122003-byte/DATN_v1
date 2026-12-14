@@ -1,5 +1,5 @@
-COMMAND: E:\Moved_from_C\Programs\Python\Python314\python.exe -m unittest discover -s TOOL_TICH_HOP/tests
+COMMAND: E:\Moved_from_C\Programs\Python\Python314\python.exe -m pytest -q E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_c4.py E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_host.py E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_model.py E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_protocol.py E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_claude_bu_truoc.py
 ...............................                                          [100%]
-31 passed in 21.35s
+31 passed in 10.03s
 
 EXIT_CODE: 0

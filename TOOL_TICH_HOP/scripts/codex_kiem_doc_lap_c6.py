@@ -8,6 +8,8 @@ sys.path[:0]=[str(ROOT.parent/'xu_ly_anh'/'GOI_THU_PHAP_V42_4_20261213'/'HE_THON
 import numpy as np
 import kiem_34_c6 as helper
 mods=helper._load_core_from(helper.V425_ROOT)
+import core.stroke_reference as sr
+sr._save_disk_cache=lambda *a,**kw:None  # audit must not write source-run caches
 cfg=helper._load_cfg(mods,helper.V425_ROOT)
 legacy='--legacy-cache' in sys.argv
 cfg['letter_disk_cache']=legacy

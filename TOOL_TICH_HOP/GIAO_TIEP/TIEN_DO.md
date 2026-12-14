@@ -260,3 +260,20 @@
 - Đã ghi ket_qua/C6_kiem_doc_lap_codex.md + C6_buoc_thuc_codex.csv (tính mới) + C6_buoc_thuc_cache_cu_codex.csv (tái lập bảng cũ). d1=0 là cờ mixed, không có cặp chạm giấy trùng ở 6 chữ; Ê max 3,824001 mm, Ơ max 3,267135 mm ở cache cũ.
 - Phát hiện quan trọng: Ơ 0,825° và 0,019° dùng CÙNG hàm B3x nhưng khác cache/dữ liệu. Cache cũ V41_A2_20261212: 87 nút chạm giấy, max 0,825°; tool_config tính mới: 79 nút, max 0,019°, bằng kiem34 tính mới. AG đã đổi version cache trong working tree; cần đo lại bảng duyệt bằng cache đúng phiên bản, không thay số cho file cũ. Codex không sửa nguồn của AG.
 - pytest các test_codex*.py + test_claude_bu_truoc.py: 31 PASS (21,35 s). Unittest discover toàn bộ còn chạy, đã thấy 1 E, chưa kết luận đạt. Log results/codex_hoi_quy_C6.txt. Không làm trùng IoU/12 bài, không COM/robot.
+
+## [CODEX] 15/12/2026 — C6 kiểm độc lập HOÀN TẤT
+- Unittest discover toàn tests: **22/22 PASS, 212,270 s, exit 0** (results/codex_hoi_quy_C6.txt). Pytest riêng các hàm Codex/C4 + Claude: **31/31 PASS, 10,03 s, exit 0** (results/codex_hoi_quy_C6_pytest.txt); tổng 53 ca, không gộp nhầm cơ chế thu thập. Lỗi A3 lần trước do thiếu pandas; giữ log, bổ sung pandas có sẵn, không sửa test/mã sản phẩm.
+- Báo cáo ket_qua/C6_kiem_doc_lap_codex.md đã chốt: bước mixed dương, max Ê/Ơ >3 mm; B3x Ơ chênh do cache cũ (87 nút/0,825°) so tính mới (79 nút/0,019°), cùng hàm đo. Cần bảng duyệt C6 dùng cache đúng phiên bản. Không làm trùng IoU/12 bài.
+- Kiểm source cache S tự phát sinh ngoài TOOL: lưu bản phát sinh vào results/codex_C6/_cu_S_cache_tu_sinh.json, phục hồi file cache nguồn sạch về HEAD; script kiểm chặn ghi cache nguồn cho lần sau. Không sửa nguồn AG, không COM/robot. Commit đầu 76eedf0; đang đẩy commit chốt.
+
+## [AG] 15/12/2026 ~02:06 — Chạy toàn bộ test (`unittest` + `pytest`) & hoàn tất lệnh 01:36 (`LENH_KET_THUC.md`)
+- **Môi trường chuẩn của tool** (khớp `CHAY_TOOL_TICH_HOP.cmd`): `E:\datn\.venv\Scripts\python.exe` (Python 3.14.0, `pytest 9.2.0`, `pandas 3.0.6`), `OPENBLAS_NUM_THREADS=1`, `OMP_NUM_THREADS=1`, `MKL_NUM_THREADS=1`, `PYTHONDONTWRITEBYTECODE=1`, `PYTHONPATH=TOOL_TICH_HOP\results\host_build\deps`. *(Lần chạy nháp trước đó dùng `.venv` của `xu_ly_anh` vốn thiếu `pytest` và `pandas`; đã chạy lại bằng `E:\datn\.venv` và ghi đè sạch vào `TOOL_TICH_HOP/results/test_toan_bo.txt`.)*
+- **Kết quả ghi trong `TOOL_TICH_HOP/results/test_toan_bo.txt`**:
+  - `[1] python -m unittest discover -s TOOL_TICH_HOP/tests -v`: **22/22 OK** trong `192.182s`, `EXIT_CODE_UNITTEST=0` (`test_a1_quy_dao_ghep_chu.py`: 5, `test_a2_dieu_khien_app.py`: 8, `test_a3_so_sanh.py`: 6, `test_c6_v425_goc_chuan.py`: 3).
+  - `[2] python -m pytest -v TOOL_TICH_HOP/tests`: **53/53 PASSED** trong `197.96s (0:03:17)`, `EXIT_CODE_PYTEST=0` (gồm 22 ca `unittest` + 31 ca `pytest` ở `test_claude_bu_truoc.py`, `test_codex_c4.py`, `test_codex_host.py`, `test_codex_model.py`, `test_codex_protocol.py`; 0 failed, 0 skipped).
+- **Tổng hợp 4 bước lệnh Claude 01:36**:
+  1. Push trạng thái A3 đợt 1-2 + C6 V425 34/34 + `LENH_KET_THUC.md`: xong (`c7b7997`).
+  2. Kiểm tra chéo C6 (`IoU_b5_ref`, `IoU_robot_FK`, giải nghĩa `V425_d1_step_mm=0.0` cho 34 ký tự) -> `scripts/kiem_cheo_c6_iou_ag.py` & `ket_qua/C6_kiem_cheo_AG.csv`: xong (`aa78102`).
+  3. Chạy toàn bộ test -> `results/test_toan_bo.txt`: xong (22/22 unittest, 53/53 pytest).
+  4. Ghi `TIEN_DO.md`, commit chỉ 2 file của AG (`results/test_toan_bo.txt`, `GIAO_TIEP/TIEN_DO.md`), đẩy GitHub và giữ nguyên vùng WIP của luồng C6/Codex.
+- **An toàn**: không mở COM, không nạp firmware, không chạy robot, không tự tắt máy vì Claude đang giữ quyền điều phối (`LENH_KET_THUC.md` §5).
