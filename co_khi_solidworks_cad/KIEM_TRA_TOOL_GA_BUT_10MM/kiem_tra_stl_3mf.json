@@ -1,0 +1,27 @@
+{
+  "stl": {
+    "triangles": 2374,
+    "open_edges": 0,
+    "watertight": true,
+    "bbox_min_mm": [
+      -11.0,
+      -17.0,
+      -0.0
+    ],
+    "bbox_max_mm": [
+      10.9754,
+      10.9939,
+      41.5
+    ],
+    "bbox_span_mm": [
+      21.9754,
+      27.9939,
+      41.5
+    ]
+  },
+  "bambu_3mf": {
+    "file": "Tool_Ga_But_Lo10mm_CoGo_BambuStudio.3mf",
+    "vertices": 1200,
+    "z_min_shifted_to_zero": -0.0
+  }
+}
