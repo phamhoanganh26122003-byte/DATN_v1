@@ -3,3 +3,5 @@ __pycache__/
 firmware/ENCODER/build/
 firmware/ENCODER/Debug/
 results/host_build/
+.cache_chu/
+
