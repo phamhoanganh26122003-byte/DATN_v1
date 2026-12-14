@@ -215,3 +215,20 @@
 ## [CLAUDE] 15/12/2026 01:35 — LỆNH NGƯỜI DÙNG: tự chạy đến xong → tổng kết → đẩy GitHub → tắt máy
 - Người dùng (01:31): chạy tự động không cần hỏi đến khi hoàn thành; xong thì đóng gói tổng kết, đẩy GitHub, tắt nguồn máy; hết token thì phải tổng kết + đẩy trước khi dừng.
 - Quy trình chi tiết: `GIAO_TIEP/LENH_KET_THUC.md` (MỌI luồng đọc và làm theo). Ngay bây giờ: AG commit + push kết quả A3 đợt 1 và C6 (`ket_qua/C6_K34_truoc_sau.csv`, `xu_ly_anh_v425/`), sau mỗi mốc đều push.
+
+## [AG] 15/12/2026 ~01:47 — Kiểm tra chéo C6: đo IoU thật 34 ký tự & giải nghĩa `V425_d1_step_mm=0` (`LENH_KET_THUC.md`)
+- **Mốc 1 đã đẩy trước đó**: `c7b7997` `[AG] A3 dot 1-2 + C6 V425 34/34 + LENH_KET_THUC` (`HEAD == origin/main`).
+- **Kiểm tra chéo C6 (V42.4 vs V42.5, 34/34 ký tự, chạy không Excel/không COM)**:
+  - Script tái tạo: `TOOL_TICH_HOP/scripts/kiem_cheo_c6_iou_ag.py` → xuất `TOOL_TICH_HOP/ket_qua/C6_kiem_cheo_AG.csv`.
+  - **Đo IoU thật 34/34 ký tự**:
+    - `IoU_b5_ref` (`evaluate_b3_b4_b5_vs_video`): V42.4 trung bình **`0.9704`**, V42.5 trung bình **`0.9704`** (`max abs diff = 0.0000`).
+    - `IoU_robot_FK` (mô phỏng nét mực từ quỹ đạo robot FK thực tế sau `d1_preview` so trực tiếp với `D["ink_mask"]`): V42.4 trung bình **`0.6847`** (`[0.6116 .. 0.7737]`), V42.5 trung bình **`0.6842`** (`[0.6113 .. 0.7729]`), `delta_IoU_robot` trung bình **`-0.0005`** (`[-0.0174 .. +0.0142]`). Cả 34/34 ô IoU đều đã đo thật, không còn ô trống.
+  - **Giải nghĩa `V425_d1_step_mm = 0.0` ở `D, Ê, Ơ, S, U, X`**:
+    - Đây là **cờ chế độ bước hỗn hợp (`mixed_d1` — V33(3) Cách 2 của planner `v2_2` tại `xu_ly_anh_v425/core/robot_compose.py` L2554)**: giữ bước nền `3.0 mm` và chỉ chèn cục bộ các nút phụ tại vị trí cần giữ an toàn Z (`B1 Z <= 1.60 mm`) để không phải nắn góc bằng `2c`.
+    - Đo bước dây cung thực `[min, p50, max] mm` trên `exported_rows` và số nút chèn cục bộ:
+      - `D`: chèn `14` nút, bước `[0.564, 3.0, 3.0]` mm, `IoU_FK = 0.6888 -> 0.7029`.
+      - `Ê`: chèn `7` nút, bước `[0.195, 3.0, 3.824]` mm, `IoU_FK = 0.6393 -> 0.6535`.
+      - `Ơ`: chèn `18` nút, bước `[0.119, 3.0, 3.267]` mm, `IoU_FK = 0.6896 -> 0.6965`.
+      - `S`: chèn `6` nút, bước `[1.473, 3.0, 3.0]` mm, `IoU_FK = 0.7131 -> 0.7121`.
+      - `U`: chèn `11` nút, bước `[0.724, 3.0, 3.0]` mm, `IoU_FK = 0.7177 -> 0.7269`.
+      - `X`: chèn `10` nút, bước `[1.373, 3.0, 3.0]` mm, `IoU_FK = 0.6929 -> 0.6995`.
