@@ -1,0 +1,12 @@
+{
+  "command": "python -m tich_hop.lqg.danh_gia_c4",
+  "elapsed_s": 663.98,
+  "model_note": "Linear coupled flexible-joint model (no friction/backlash); k_nom, b_load, M2026 assumed.",
+  "quantization_finding": "With 400 STEP/rev (0.080-0.352 mm TCP per step on J1..J5) and bu_truoc feedforward, residual motor error is < 1 step so deadzone >= 1 step keeps LQR_v2 and conservative LQG_v2 at 0 extra steps/s (<= KHONG+BT, no chattering/degradation). In continuous control (without step quantization) or under >1 step motor disturbance, LQR_v2/LQG_v2 actively reduce TCP error below KHONG+BT.",
+  "headers": {
+    "lqg_gains_h_sha256": "4c275d2a43a3bb8be8bbd27009b795f05e3c1b77982e069cc333e917756b879a",
+    "lqr_gains_h_sha256": "8f2d2813289d71901dd7f397058f3bf7e46cc5b76b61ca3706fdac395769bd1c",
+    "lqg_gains_v2_h_sha256": "47bd0289808e672586972da940b2c619d1528a6e2a954606fa3da5cf6f71c30b"
+  },
+  "row_count": 55
+}

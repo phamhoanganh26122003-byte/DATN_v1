@@ -52,4 +52,4 @@ E:\STM32CubeIDE_1.19.0\STM32CubeIDE\plugins\com.st.stm32cube.ide.mcu.externaltoo
 
 E:\STM32CubeIDE_1.19.0\STM32CubeIDE\plugins\com.st.stm32cube.ide.mcu.externaltools.gnu-tools-for-stm32.13.3.rel1.win32_1.0.0.202411081344\tools\bin\arm-none-eabi-size.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\firmware\ENCODER\build\ENCODER.elf
    text	   data	    bss	    dec	    hex	filename
-  28788	    188	   8424	  37400	   9218	E:\GitHub\DATN_v1\TOOL_TICH_HOP\firmware\ENCODER\build\ENCODER.elf
+  29028	    188	   8424	  37640	   9308	E:\GitHub\DATN_v1\TOOL_TICH_HOP\firmware\ENCODER\build\ENCODER.elf

@@ -23,3 +23,68 @@
 - Lệnh test host: tạo ctrl_host.dll từ tests/codex_host_wrapper.c bằng Zig cc -target x86_64-windows-gnu -shared -O2 -ffp-contract=off; pytest tests/test_codex_host.py (7 passed), protocol/model(5 passed). Tool build chỉ lưu trong results/host_build (gitignored).
 - 72-case float32-gains audit: 72/72, rho_max0.990823752249896 (results/codex_audit72.json). Đây tuyến tính, actuator1ms như MATLAB audit; mô phỏng sau dùng0.48ms riêng, chưa kết luận robot thật.
 - Tiếp: chạy benchmark chữ c, lưu lệnh tái tạo/kiểm toàn bộ, bổ sung hướng dẫn tích hợp API cho AG và push mốc C2.
+
+## [CLAUDE] 14/12/2026 21:30 — kiểm lần 1
+- Codex: C1 build 0 lỗi/0 cảnh báo (CO_IMU 0 và 1), v462/protocol11, SET_CTRL_MODE=22, schema type21 page0/page1 — CHẤP NHẬN điều chỉnh hợp đồng: x_hat đầy đủ 50 Hz (page1), page0 200 Hz; tải UART 79 % là chấp nhận được vì MOVE đi chiều ngược lại (full duplex), nhưng phải có cờ cấu hình hạ page0 xuống 100 Hz nếu thấy rơi gói.
+- Parity C/Python float32 ≤ 7,2e-6: đạt. Audit 72/72 rho_max 0,9908: đạt.
+- PHÁT HIỆN QUAN TRỌNG (results/codex_chu_c_summary.csv, chữ c, mô hình tuyến tính): KHONG 0,082 mm, LQR 0,155 mm (1085 xung bù/s), LQG 0,395 mm. MATLAB cũng LQG 0,434 > Không bù 0,394. => Bộ LQG hiện tại và "LQR proxy" (dùng lại K 6 trạng thái với d=0) đều làm XẤU bám quỹ đạo. Không được báo "LQR/LQG tốt hơn" cho tới khi có thiết kế đúng. Việc tiếp cho Codex: LENH_CODEX_02.md.
+- Cần kiểm: v_enc page0 là phía khớp hay phía động cơ? i16×0,001 rad/s chỉ tới ±32,8 rad/s — phía động cơ (N=100) dễ bão hòa. Ghi rõ trong hợp đồng.
+- Antigravity: A1 commit da4f80b, 5/5 test; đang chạy kiểm 12 bài. A2_PHAN_TICH_GIAO_DIEN.md đã có.
+- CAU_HOI người dùng (đã hỏi): chân ICM20602 trên STM32H723. Giữ CO_IMU=0 tới khi trả lời.
+
+## [CLAUDE] 14/12/2026 21:35 — NGƯỜI DÙNG: KHÔNG DÙNG IMU
+- Chỉ có phản hồi góc + vận tốc từ encoder. Hủy phần IMU (CAU_HOI chân IMU đã đóng). Xem mục cuối HOP_DONG_DU_LIEU.md (schema type21 = 2, chỉ số so sánh từ encoder).
+- Codex: thêm việc C5 trong LENH_CODEX_02.md. Antigravity: tab Thực nghiệm/so_sanh.py chỉ dùng tín hiệu encoder.
+
+## [CLAUDE] 14/12/2026 22:20 — Codex HẾT LƯỢT (tới 01:43 15/12), Claude làm thay C5 + C4 (bước đầu)
+- Bàn giao: Antigravity nhận LENH_ANTIGRAVITY_02 (B0 đồng bộ git + A2 giao diện), đã xếp hàng đợi.
+- C5 XONG phần mã (CHƯA build trên máy — cần Antigravity/Codex chạy `python TOOL_TICH_HOP/firmware/ENCODER/tools/build_integrated.py`):
+  telemetry21.h schema 2 (bỏ IMU; byte10, 12..15 = 0; page0 offset104 = 6 i16 v_ref ×0,001 rad/s phía khớp);
+  main.c bỏ include/imu_init/imu_poll/trường IMU, thêm t->vref; build_integrated.py bỏ CO_IMU, ghi results/build_v462_schema2.json.
+  icm20602_async.h, cau_hinh_imu.h còn nằm trong Core/Inc nhưng KHÔNG được include (Claude không xóa được từ cloud; ai commit thì `git mv` sang firmware/_cu_imu/).
+  stm32_link.py giải mã schema 1 và 2 (schema 2 có v_ref, e_q, e_v). v_enc/v_ref là phía KHỚP (rad/s), ±32,8 rad/s đủ.
+  Test: tests/test_codex_protocol.py + test_codex_model.py + test_claude_bu_truoc.py: 8 passed (cloud, Python 3.13).
+- C4 PHÁT HIỆN (results/claude_c4_bu_truoc.txt): LQG/LQR hiện tại làm xấu KHÔNG phải do lượng tử xung (chia x256 vẫn 0,366 mm), dấu đúng;
+  sai số chính là xoắn đàn hồi J2 mà encoder phía động cơ không đo được. BÙ TRƯỚC biến dạng trên PC: 0,082 -> 0,039 mm (xung thật).
+  Thêm tich_hop/lqg/bu_truoc.py: `bu_truoc_bien_dang(q_ref, t) -> (q_cmd, du)`. Antigravity: luồng Gửi & chạy dùng q_cmd (có công tắc bật/tắt, mặc định TẮT tới khi người dùng thử).
+- Script thí nghiệm: scripts_claude/exp_*.py.
+
+## [CLAUDE] 14/12/2026 21:50 — QUY TẮC BÀN GIAO MỚI (người dùng 21:46): linh hoạt, KHÔNG chờ hồi token
+- BAN_GIAO.md bản 2: Codex hết token → giao ngay cho AG; Claude hết token (>90 phút không có mục [CLAUDE]) → AG nắm quyền điều phối tạm thời; ai hồi token thì nhận lại.
+- Áp dụng ngay: Codex đang hết lượt → LENH_ANTIGRAVITY_03.md (C5 build + C4 thiết kế lại phản hồi) giao cho Antigravity trong conversation RIÊNG, song song A1/A2.
+
+## [CLAUDE] 14/12/2026 22:15 — kiểm lần 2
+- A1 (ket_qua/A1_kiem_12_bai.csv): 11/12 bài QuyDao khớp tuyệt đối Excel cũ (XYZ/RPY ≤ 5,7e-14), IK 0 lỗi/0 nhảy, tạo nhanh hơn tool cũ 63–83 %. ĐẠT.
+- B5 (cỡ 0 = tự vừa A4) KHÔNG khớp: chia phần khác (cũ 1272+96 điểm, mới 1238+129). Cần AG giải thích: do chế độ tự vừa khổ giấy hay do cách cắt file? Yêu cầu: cùng cấu hình phải ra cùng điểm; nếu cố ý (bỏ giới hạn A4) thì ghi rõ và vẫn giữ chế độ "tự vừa A4" cũ cho tương thích.
+- GitHub vẫn chỉ có b50086c (C1). Nhắc AG: B0 đồng bộ git ngay khi A1 xong.
+- AG đang chạy 2 conversation: A1/A2 và nhận việc Codex (C5+C4).
+
+## [AG-thay-CODEX] 14/12/2026 22:26 — hoàn thành C5 + C4 (theo LENH_ANTIGRAVITY_03.md)
+- Thực hiện trong conversation riêng, song song A1/A2; không đụng file A1/A2, không mở COM/nạp/chạy robot.
+- **C5 (build firmware schema 2 không IMU + test host)**:
+  - `git mv` 2 header cũ `icm20602_async.h`, `cau_hinh_imu.h` sang `firmware/_cu_imu/` (commit `ddfca99`, `3ccfafc`).
+  - Build bản mặc định (`python TOOL_TICH_HOP/firmware/ENCODER/tools/build_integrated.py`): `ENCODER.elf` SHA256 `b8a38f439f7dd09402cfbd7e6775bf43faf597caf2dfc38266fd1b0f5694c86a`, `text=29028, data=188, bss=8424` (0 lỗi, 0 cảnh báo, `warning_lines: []`, lưu `results/build_v462_schema2.json` + `results/build_log.txt`).
+  - Build bản LQG v2 (`python TOOL_TICH_HOP/firmware/ENCODER/tools/build_integrated.py --lqg-v2`, cờ `-DCTRL_USE_LQG_V2=1`): `ENCODER_v2.elf` SHA256 `bf6c20c49e396c9756146b502b7a9fce77583d819188587bf4712115ac152be7`, `text=28016, data=108, bss=8112` (0 lỗi, 0 cảnh báo, `warning_lines: []`, lưu `results/build_v462_schema2_v2.json` + `results/build_log_v2.txt`).
+  - Cập nhật `tests/codex_host_wrapper.c` (`host_step_tau`, schema 2) và `tests/test_codex_host.py`; biên dịch `ctrl_host.dll` và `ctrl_host_v2.dll` bằng Zig (`-ffp-contract=off`); parity C/Python float32 (`results/codex_c_python_parity.json`): `v1_* <= 7.15e-6`, `v2_* = 0.0` (đều `<= 1e-5`).
+- **C4 (thiết kế lại LQR/LQG trên nền `tich_hop/lqg/bu_truoc.py`)**:
+  - Giữ nguyên byte-for-byte `lqg_gains.h` gốc (SHA256 `4c275d2a...`).
+  - `tich_hop/lqg/thiet_ke_c4.py` (`python -m tich_hop.lqg.thiet_ke_c4`):
+    1. `lqr_gains.h`: `dlqr` trên mô hình động cơ đo được `[e_qm, e_wm, u_prev]` (`Q=diag(400, 1e-4, 0), R=100`), vùng chết trơn `LQR_DEADZONE_STEPS=1.0`, `LQR_HYST=0.75`.
+    2. `lqg_gains_v2.h`: `Q=diag(20, 400, 1e-4, 0.05, 0, 0)` phạt sai số bám khâu `e_ql` (bỏ phạt xoắn), `R=1500`, `LQG_FF_ON=0`, thêm `LQG_E[6][6]` để Kalman nhận mô-men tải đã biết `tau_load` (`LQG_HAS_TAU_INPUT=1`).
+    3. `ctrl_runtime.h` hỗ trợ cờ build `CTRL_USE_LQR_V2` (mặc định 1), `CTRL_USE_LQG_V2` (mặc định 0), hàm `ctrl_step_tau(...)` và giữ wrapper `ctrl_step(...)` tương thích `main.c`.
+  - **Audit ổn định tuyến tính 72×3 = 216 trường hợp** (`k_scale` ∈ `{0.7, 1.0, 1.3}`, lưu `results/C4_audit72_v2.json`):
+    - LQR v2 (vùng tuyến tính): **72/72** ở cả 3 mức `k` (`rho_max`: 0.99793 / 0.997814 / 0.997677).
+    - LQG v2: **72/72** ở cả 3 mức `k` (`rho_max`: 0.991708 / 0.989828 / 0.989815).
+  - **Đánh giá mô phỏng tuyến tính (`python -m tich_hop.lqg.danh_gia_c4`, kết quả `results/C4_so_sanh.csv`, `C4_meta.json`, `C4_so_sanh_chu_c.png`, `C4_ben_vung.png`, `C4_chuoi_khac.png`)**:
+    - Chữ `c` (xung thật 400 step/vòng): gốc không BT `KHONG=0.08240 / LQR_proxy=0.15535 / LQG_cu=0.39502 mm`; có `bu_truoc`: `KHONG+BT=0.03896`, `LQR+BT=0.03896` (0.16 step/s), `LQG_v2(tau)+BT=0.03896` (0.0 step/s) mm; liên tục (không lượng tử): `KHONG+BT=0.02953`, `LQR+BT=0.02953`, `LQG_v2(tau)+BT=0.02766 mm`.
+    - Bền vững chữ `c` (7 cấu hình: `m=0.8/1.2`, `k=0.7/1.3`, `delay=1ms`, `worst m1.2+k0.7+d1ms`): cả `LQR+BT` và `LQG_v2(tau)+BT` đều `<= KHONG+BT` ở 7/7 ca (ví dụ `worst`: `0.07967 -> 0.07948 mm`).
+    - Nhiễu phía động cơ J2 (`+0.6 mrad` ~ 2.7 xung lúc bút xuống): `KHONG+BT=0.19576`, `LQR+BT=0.13708` (giảm 30%), `LQG_v2(tau)+BT=0.24531 mm` (Kalman `W` động cơ nhỏ nên phản ứng chậm với nhiễu step phía động cơ).
+    - 3 chuỗi từ `ghep_chu.py` (xung thật, mô hình tuyến tính):
+      - `A (40mm)`: `KHONG 1.4828` → `KHONG+BT 1.1654` → `LQR+BT 0.9589` → `LQG_v2(tau)+BT 0.6517 mm` (`LQG_v2(0)+BT 0.7634`).
+      - `AN (35mm)`: `KHONG 1.2950` → `KHONG+BT 1.0186` → `LQR+BT 0.9677` → `LQG_v2(tau)+BT 0.5620 mm` (`LQG_v2(0)+BT 0.6618`).
+      - `HOA (40mm)`: `KHONG 0.9041` → `KHONG+BT 0.6791` → `LQR+BT 0.6775` → `LQG_v2(tau)+BT 0.3605 mm` (`LQG_v2(0)+BT 0.4297`).
+  - `mo_phong.py`: bỏ `acc_proxy_m_s2` (không IMU), thêm `v_ref`, `e_q`, `e_v`, và `PSD(e_v)` 1–100 Hz (`e_v_psd_peak_hz`, `e_v_psd_band_rms`), hỗ trợ `bu_truoc`, `k_scale`, `use_tau_lqg`, `quantize`, `motor_disturb_rad`.
+  - **Pytest toàn bộ `TOOL_TICH_HOP/tests`**: **31 passed in 74.76s** (gồm `test_codex_c4.py`, `test_codex_host.py`, `test_codex_protocol.py`, `test_codex_model.py`, `test_claude_bu_truoc.py`, `test_a1_quy_dao_ghep_chu.py`). Lưu ý Windows OpenBLAS cần `OPENBLAS_NUM_THREADS=1; OMP_NUM_THREADS=1; MKL_NUM_THREADS=1`.
+- **Điểm dừng sạch bàn giao lại cho Codex (khi hồi token sau 01:43)**:
+  - Phần lõi C5 và C4 đã hoàn chỉnh, test xanh 31/31, build firmware 0 lỗi/0 cảnh báo cho cả 2 cấu hình.
+  - Phần mở rộng tùy chọn Codex có thể xem tiếp khi nhận lại: (a) xem xét tăng nhẹ `W` cho trạng thái động cơ trong `thiet_ke_c4.py` nếu muốn `LQG_v2` cũng giảm lỗi ở ca nhiễu step `0.6 mrad` phía động cơ; (b) trong `main.c` firmware hiện `ctrl_step(...)` truyền `tau=NULL` (dùng `LQG_v2(0)` nếu bật `-DCTRL_USE_LQG_V2=1`), vẫn `<= KHONG+BT` và ổn định 72/72 — nếu cần truyền `tau_ff` thời gian thực từ `bu_truoc` xuống STM32 thì cần mở rộng gói lệnh nếu muốn tận dụng tối đa `LQG_v2(tau)`; (c) mục `[CLAUDE]` gần nhất lúc 22:15 (< 90 phút) nên giữ nguyên vai trò điều phối của Claude.

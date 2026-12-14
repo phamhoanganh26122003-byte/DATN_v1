@@ -1,0 +1,66 @@
+{
+  "command": "python -m tich_hop.lqg.thiet_ke_c4",
+  "lqg_gains_orig_sha256": "4c275d2a43a3bb8be8bbd27009b795f05e3c1b77982e069cc333e917756b879a",
+  "lqr_gains_h": "E:\\GitHub\\DATN_v1\\TOOL_TICH_HOP\\firmware\\ENCODER\\Core\\Inc\\lqr_gains.h",
+  "lqr_gains_sha256": "8f2d2813289d71901dd7f397058f3bf7e46cc5b76b61ca3706fdac395769bd1c",
+  "lqg_gains_v2_h": "E:\\GitHub\\DATN_v1\\TOOL_TICH_HOP\\firmware\\ENCODER\\Core\\Inc\\lqg_gains_v2.h",
+  "lqg_gains_v2_sha256": "47bd0289808e672586972da940b2c619d1528a6e2a954606fa3da5cf6f71c30b",
+  "q_design_rad": [
+    -0.03778264651063487,
+    1.529386518417406,
+    -0.37215649439818355,
+    0.0,
+    -1.1572300274598404,
+    -0.03778264651063487
+  ],
+  "lqr_v2": {
+    "Q_diag": [
+      400.0,
+      0.0001,
+      0.0
+    ],
+    "R": 100.0,
+    "deadzone_steps": 1.0,
+    "audit72_by_k_scale": {
+      "0.7": {
+        "stable_count": 72,
+        "max_rho": 0.99793
+      },
+      "1.0": {
+        "stable_count": 72,
+        "max_rho": 0.997814
+      },
+      "1.3": {
+        "stable_count": 72,
+        "max_rho": 0.997677
+      }
+    }
+  },
+  "lqg_v2": {
+    "Q_diag": [
+      20.0,
+      400.0,
+      0.0001,
+      0.05,
+      0.0,
+      0.0
+    ],
+    "R": 1500.0,
+    "ff_on": 0,
+    "has_tau_input": 1,
+    "audit72_by_k_scale": {
+      "0.7": {
+        "stable_count": 72,
+        "max_rho": 0.991708
+      },
+      "1.0": {
+        "stable_count": 72,
+        "max_rho": 0.989828
+      },
+      "1.3": {
+        "stable_count": 72,
+        "max_rho": 0.989815
+      }
+    }
+  }
+}
