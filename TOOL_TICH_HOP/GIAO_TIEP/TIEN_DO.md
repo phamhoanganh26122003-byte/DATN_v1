@@ -142,3 +142,24 @@
   - Bổ sung `tcp_batch` (`mo_hinh.py`), `step_fast` (`bo_dieu_khien.py`), `luu_lich_su=False` + C-fast accelerator tùy chọn (`_sim_fast.c` → `results/host_build/sim_fast_v{1,2}.dll`, fallback tự động về Python, sai khác `<= 8.3e-17 mm` trên `chu_c`).
   - `pytest -q TOOL_TICH_HOP/tests` (gồm các test mới trong `tests/test_codex_c4.py`): **36 passed in 68.96s**.
 - **Bàn giao Codex (sau 01:43)**: 4/4 mục rà soát `[CLAUDE] 23:00` đã xong, bảng/hình/đề xuất/test đều xanh 36/36; Codex nhận lại chỉ cần kiểm tra/tích hợp thêm (nếu muốn) nhánh truyền `tau_ff` theo Phương án B trong `results/C4_de_xuat_tau_ff.md` sau khi người dùng thử thật trên robot.
+
+
+## [AG] 14/12/2026 ~23:50 — Hoàn thành B0 (đồng bộ git) + A2 giao diện tích hợp (LENH_ANTIGRAVITY_02.md)
+- **B0 — Đồng bộ git hộ trước khi làm A2**:
+  - `c1b9cf7` `[CODEX] C2/C3 WIP (commit ho boi AG do Codex het luot)` (15 file: `results/codex_*`, `tests/test_codex_model.py`, `tich_hop/lqg/benchmark_chu_c.py`, `tich_hop/lqg/requirements.txt`).
+  - `aa21278` `[CLAUDE] C4 bu_truoc_bien_dang va script thi nghiem (commit ho boi AG)` (7 file: `tich_hop/lqg/bu_truoc.py`, `tests/test_claude_bu_truoc.py`, `results/claude_c4_bu_truoc.txt`, `scripts_claude/*`).
+  - Đã push lên `origin/main` trước khi bắt đầu A2; không đụng vào file đang làm việc của phiên song song.
+- **A2 — Đã làm (`tich_hop/dieu_khien.py` + `app.py`)**:
+  - `tich_hop/dieu_khien.py`: lớp điều khiển không giao diện (headless) nạp chỉ-đọc `giao_dien_dieu_khien_stm32/modules/{thong_so_robot,dh_thuan,dh_nghich,protocol,telemetry_capture,trajectory_legacy,trajectory}` dưới namespace cô lập (`D_MM[5] = 136.0 mm`).
+    - `kiem_tra_quy_dao(qd, ...)` gọi `trajectory.excel_cycle(..., raw_data=qd.to_raw_d2())`, `list(to_segments(...))`, `segments_array_to_move_payloads`, `preflight_check_batch` và kiểm tra an toàn nâng cao trực tiếp trên `QuyDao` trong RAM — **0 bước đọc/ghi Excel**.
+    - Hỗ trợ tùy chọn `bu_truoc_bien_dang` (`tich_hop.lqg.bu_truoc`, **mặc định TẮT**).
+    - `DieuKhienSTM32`: mặc định `gia_lap=True` (không mở cổng COM), kiểm chứng giải mã tròn từng khung `ARM` + `MOVE` qua `protocol.Decoder` (0 lỗi CRC), xuất log giả lập chuẩn `type 21 schema 2` (chỉ encoder, không IMU); khóa chặn `SET_CTRL_MODE (=22)` khi `running`/`firmware_moving`/`queue_estimate > 0`; `pyserial` là tùy chọn.
+    - `doc_log_thuc_nghiem` & `so_sanh_nhieu_log`: hỗ trợ `type 21 schema 1/2` + `type 20` cũ, tự bỏ qua dòng JSON hỏng và trường IMU, tính đủ chỉ số bám encoder (`TCP_RMS_mm`, `TCP_max_mm`, `e_q_RMS_rad`, `e_v_RMS_rad_s`, `PSD(e_v)` 1–100 Hz, `u_RMS_rad`, `extra_STEP_per_s`).
+  - `app.py`: giao diện Tk 4 tab (`1. Ghép chữ`, `2. Điều khiển`, `3. LQR/LQG`, `4. Thực nghiệm`) + CLI `--capture-screenshots` dùng Win32 `PrintWindow` xuất 4 ảnh `ket_qua/A2_tab_ghep_chu.png`, `A2_tab_dieu_khien.png`, `A2_tab_lqr_lqg.png`, `A2_tab_thuc_nghiem.png`. Ghi rõ chỉ dùng encoder (không IMU) và mặc định `LQG_v2(0)` khớp firmware `tau=NULL`.
+  - `tests/test_a2_dieu_khien_app.py`: 5 test (chặn `openpyxl.Workbook`/`load_workbook` chứng minh 0 Excel trong luồng điều khiển, công tắc `bu_truoc`, khóa `SET_CTRL_MODE=22`, đọc so sánh schema 1/2 + type 20, khởi tạo GUI 4 tab + `on_tao_va_xem`).
+- **Lệnh kiểm tra tái tạo (với `OPENBLAS_NUM_THREADS=1; OMP_NUM_THREADS=1; MKL_NUM_THREADS=1`)**:
+  - Chụp ảnh 4 tab: `E:\GitHub\DATN_v1\xu_ly_anh\GOI_THU_PHAP_V42_4_20261213\HE_THONG\CHUONG_TRINH\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\app.py --capture-screenshots E:\GitHub\DATN_v1\TOOL_TICH_HOP\ket_qua` → xuất đủ 4 file `ket_qua/A2_tab_*.png` (đã mở xem kiểm chứng cả 4 ảnh rõ ràng, không cắt khuất bảng số).
+  - Test A2: `...\.venv\Scripts\python.exe -m unittest discover -s E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests -p "test_a2_*.py" -v` → **5/5 PASS (41.120 s)**.
+  - Test A1 hồi quy: `...\.venv\Scripts\python.exe -m unittest discover -s E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests -p "test_a1_*.py" -v` → **5/5 PASS (56.843 s)**.
+- **Việc còn lại**:
+  - Sẵn sàng tích hợp A3 (chạy kiểm thử đối chứng thực nghiệm trên robot thật do người dùng thực hiện khi kết nối STM32) và đồng bộ bổ sung nếu Claude cần tinh chỉnh.
