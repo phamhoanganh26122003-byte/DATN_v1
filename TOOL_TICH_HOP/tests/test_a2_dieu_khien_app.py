@@ -1,4 +1,10 @@
-"""Kiểm thử A2 (không COM, không Excel): chuỗi -> QuyDao -> kiểm tra -> MOVE giả lập -> log -> GUI 4 tab."""
+"""Kiểm thử A2 (không COM, không Excel):
+- Luồng chuỗi -> QuyDao -> kiểm tra khả thi -> MOVE giả lập -> log -> GUI 4 tab
+- Mặc định giao_dien (Baud 460800 8N1, V=50 rps, A=10 rps², trần 125/50 rps)
+- Tách thời gian viết vs di chuyển & đối chiếu fit_timing vs excel_cycle
+- Hiển thị hướng đọc, đường đã xử lý dày + robot + nút chỉnh 2a/2c + B1/B3x
+- Tab LQR/LQG dùng lqg_gains_v2.h + lqr_gains.h khớp results/C4_so_sanh.csv
+"""
 from __future__ import annotations
 
 import os
@@ -11,7 +17,7 @@ import sys
 
 sys.dont_write_bytecode = True
 
-import json
+import csv
 from pathlib import Path
 import struct
 import tempfile
@@ -25,15 +31,27 @@ if str(TOOL_ROOT) not in sys.path:
     sys.path.insert(0, str(TOOL_ROOT))
 
 from tich_hop.dieu_khien import (
+    CAP_AMAX_RPS2,
+    CAP_MAX_ACCEL,
+    CAP_MAX_RATE,
+    CAP_VMAX_RPS,
+    DEFAULT_AMAX_RPS2,
+    DEFAULT_BAUDRATE,
+    DEFAULT_MAX_ACCEL,
+    DEFAULT_MAX_RATE,
+    DEFAULT_VMAX_RPS,
     DieuKhienSTM32,
+    SERIAL_FORMAT,
     _load_giao_dien_modules,
+    chuyen_sang_huong_doc,
     doc_log_thuc_nghiem,
     dong_goi_khung_move,
     kiem_tra_quy_dao,
     so_sanh_nhieu_log,
+    tao_quy_dao_kem_hien_thi,
 )
 from tich_hop.ghep_chu import tao_quy_dao
-from tich_hop.lqg.gains import doc_he_so
+from tich_hop.lqg.gains import DEFAULT_LQG_V2_HEADER, DEFAULT_LQR_HEADER, doc_he_so, doc_he_so_lqr
 from tich_hop.stm32_link import SET_CTRL_MODE, TELEM_CTRL, TelemetryLog
 
 
@@ -42,6 +60,29 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.qd = tao_quy_dao("A", co_chu_mm=40.0)
         cls.kh = kiem_tra_quy_dao(cls.qd, bu_truoc=False)
+
+    def tearDown(self) -> None:
+        import gc
+        import matplotlib.pyplot as plt
+
+        plt.close("all")
+        gc.collect()
+
+    def test_00_mac_dinh_va_tran_lay_tu_giao_dien(self) -> None:
+        self.assertEqual(DEFAULT_BAUDRATE, 460800)
+        self.assertEqual(SERIAL_FORMAT, "8N1")
+        self.assertAlmostEqual(DEFAULT_VMAX_RPS, 50.0)
+        self.assertAlmostEqual(DEFAULT_AMAX_RPS2, 10.0)
+        self.assertEqual(DEFAULT_MAX_RATE, 20000)
+        self.assertEqual(DEFAULT_MAX_ACCEL, 4000)
+        self.assertAlmostEqual(CAP_VMAX_RPS, 125.0)
+        self.assertAlmostEqual(CAP_AMAX_RPS2, 50.0)
+        self.assertEqual(CAP_MAX_RATE, 50000)
+        self.assertEqual(CAP_MAX_ACCEL, 20000)
+
+        kh_vuot = kiem_tra_quy_dao(self.qd, v_max_rps=130.0, a_max_rps2=55.0)
+        self.assertFalse(kh_vuot.ok)
+        self.assertTrue(any("vượt trần firmware" in iss for iss in kh_vuot.issues))
 
     def test_01_luong_chuoi_quydao_kiemtra_move_gialap_khong_excel(self) -> None:
         """Chặn toàn bộ openpyxl.Workbook / load_workbook để chứng minh không đọc/ghi Excel."""
@@ -57,10 +98,19 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
             qd = tao_quy_dao("A", co_chu_mm=40.0)
             kh = kiem_tra_quy_dao(qd, bu_truoc=False)
             self.assertTrue(kh.ok, f"Kế hoạch thất bại: {kh.issues}")
-            self.assertGreater(kh.n_points, 10)
-            self.assertGreater(kh.n_segments, 10)
+            self.assertEqual(kh.che_do_lap_lich, "fit_timing")
+            self.assertEqual(kh.dt_us_thuc_te, 20000)
+            self.assertGreater(kh.thoi_gian_viet_s, 10.0)
+            self.assertGreater(kh.thoi_gian_di_chuyen_s, 1.0)
+            self.assertAlmostEqual(
+                kh.thoi_gian_viet_s + kh.thoi_gian_di_chuyen_s, kh.duration_s, delta=0.05
+            )
             self.assertEqual(len(kh.prepacked_payloads), kh.n_segments)
             self.assertTrue(all(len(p) == 28 for p in kh.prepacked_payloads))
+
+            kh_c4 = kiem_tra_quy_dao(qd, v_max_rps=50.0, a_max_rps2=50.0, bu_truoc=False)
+            self.assertTrue(kh_c4.ok)
+            self.assertAlmostEqual(kh_c4.phase_durations_s[1], 111.12, delta=0.05)
 
             ctl = DieuKhienSTM32(gia_lap=True)
             ctl.ket_noi_gia_lap()
@@ -77,7 +127,6 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
                 self.assertTrue(np.allclose(ctl.q_enc_deg, kh.points[-1, 1:7], atol=1e-2))
                 self.assertTrue(log_path.is_file())
 
-                # Kiểm chứng từng khung MOVE giải mã tròn qua protocol.Decoder
                 proto = _load_giao_dien_modules()["protocol"]
                 frames = dong_goi_khung_move(kh, start_seq=0)
                 dec = proto.Decoder()
@@ -86,7 +135,6 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
                 self.assertEqual(len(decoded), min(200, len(frames)))
                 self.assertTrue(all(item[0] == proto.MOVE and len(item[2]) == 28 for item in decoded))
 
-                # Đọc lại file telemetry schema 2
                 parsed = doc_log_thuc_nghiem(log_path, label="Giả lập KHONG")
                 self.assertEqual(parsed["schema"], 2)
                 self.assertEqual(parsed["cam_bien"], "chi_encoder_khong_IMU")
@@ -132,14 +180,13 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
 
     def test_04_doc_va_so_sanh_log_schema2_schema1_va_type20(self) -> None:
         proto = _load_giao_dien_modules()["protocol"]
-        gains = doc_he_so()
+        gains = doc_he_so(DEFAULT_LQG_V2_HEADER)
         with tempfile.TemporaryDirectory() as tmp:
             tdir = Path(tmp)
             p_s2 = tdir / "run_schema2_lqg.jsonl"
             p_s1 = tdir / "run_schema1_lqr.jsonl"
             p_t20 = tdir / "run_type20_khong.jsonl"
 
-            # 1) Schema 2 (chỉ encoder + dòng hỏng giữa file)
             tlog2 = TelemetryLog(p_s2, gains=gains)
             n = 120
             for k in range(n):
@@ -147,7 +194,12 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
                 struct.pack_into("<BBHIBBBBII", p, 0, 0, 2, k, k * 4000, 2, 1, 0, 0, 0, 300)
                 q_ref = 0.05 * np.sin(2 * np.pi * 0.5 * (k * 0.004))
                 struct.pack_into("<6i", p, 20, *[int(round(q_ref / gains["DQ_STEP"][j])) for j in range(6)])
-                struct.pack_into("<6i", p, 44, *[int(round((q_ref - 2e-4) / (gains["DELTA_ENC"][j] * gains["ENC_SIGN"][j]))) for j in range(6)])
+                struct.pack_into(
+                    "<6i",
+                    p,
+                    44,
+                    *[int(round((q_ref - 2e-4) / (gains["DELTA_ENC"][j] * gains["ENC_SIGN"][j]))) for j in range(6)],
+                )
                 struct.pack_into("<6h", p, 68, *([15] * 6))
                 struct.pack_into("<6h", p, 80, *([250] * 6))
                 struct.pack_into("<6h", p, 92, *([k % 3] * 6))
@@ -156,7 +208,6 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
             with p_s2.open("a", encoding="utf-8") as fh:
                 fh.write("{corrupted_json_line\n")
 
-            # 2) Schema 1 cũ (nhét giá trị IMU giả lớn ở offset 104..116, xác nhận bị bỏ qua)
             tlog1 = TelemetryLog(p_s1, gains=gains)
             for k in range(80):
                 p = bytearray(116)
@@ -166,7 +217,6 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
                 struct.pack_into("<6h", p, 104, 16384, -16384, 16384, 500, -500, 500)
                 tlog1.feed(proto.frame(TELEM_CTRL, k & 0xFF, bytes(p)))
 
-            # 3) Legacy type 20
             tlog20 = TelemetryLog(p_t20, gains=gains)
             for k in range(60):
                 p20 = struct.pack("<IHBB24f6h", k * 10, k, 0, 0, *([0.0] * 24), *([0] * 6))
@@ -203,6 +253,12 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
             self.assertFalse(ui.var_bu_truoc.get())
             self.assertEqual(ui.var_ctrl_mode.get(), 0)
             self.assertEqual(ui.var_ctrl_ap_dung.get(), 0)
+            self.assertEqual(ui.var_baud.get(), "460800")
+            self.assertEqual(ui.var_vmax_rps.get(), "50")
+            self.assertEqual(ui.var_amax_rps2.get(), "10")
+            self.assertEqual(ui.var_gains_profile.get(), ui.GAINS_V2_LABEL)
+            self.assertEqual(ui.var_view_frame.get(), "reading")
+            self.assertIn("lqg_gains_v2.h", ui.var_gains_info.get())
 
             ui.var_chuoi.set("A")
             ui.var_co_chu.set("40")
@@ -210,12 +266,103 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
             self.assertIsNotNone(qd_ui)
             assert qd_ui is not None
             self.assertGreater(len(qd_ui), 10)
-
-            ui.ke_hoach = self.kh
-            ui._draw_ghep_chu_plot()
-            ui._update_ghep_info_box()
-            ui._refresh_status_views()
+            self.assertIsNotNone(ui.hien_thi)
             root.update_idletasks()
+        finally:
+            root.destroy()
+
+    def test_06_hien_thi_huong_doc_da_xu_ly_day_va_b1_b3x(self) -> None:
+        import openpyxl
+
+        def _cam_excel(*_args, **_kwargs):
+            raise AssertionError("CẤM đọc/ghi Excel trong tao_quy_dao_kem_hien_thi!")
+
+        with (
+            patch.object(openpyxl, "Workbook", side_effect=_cam_excel),
+            patch.object(openpyxl, "load_workbook", side_effect=_cam_excel),
+        ):
+            qd, ht = tao_quy_dao_kem_hien_thi("A", co_chu_mm=40.0)
+
+        ptd = ht["processed_true_dense"]
+        self.assertGreater(len(ptd), len(qd))
+        self.assertGreater(len(ht["robot_curve_xyz"]), len(qd))
+        self.assertEqual(len(ht["s_ref_mm"]), len(ptd))
+        self.assertEqual(len(ht["s_nodes_mm"]), len(qd))
+        self.assertGreater(int(np.sum(ht["adj_mask_nodes"])), 0)
+
+        b1 = ht["b1"]
+        b3x = ht["b3x"]
+        self.assertEqual(b1.get("status"), "OK")
+        self.assertEqual(b3x.get("status"), "OK")
+        self.assertLessEqual(float(b3x["p95"]), 0.1)
+        self.assertTrue(bool(b3x["meets_v31_target"]))
+
+        rd = chuyen_sang_huong_doc(ptd[:, :3], ht["T_robot_paper"])
+        self.assertGreater(float(np.ptp(rd[:, 0])), 30.0)
+        self.assertGreater(float(np.ptp(rd[:, 1])), 30.0)
+
+    def test_07_tab_lqr_v2_khop_c4_so_sanh_csv(self) -> None:
+        import gc
+        import tkinter as tk
+        from app import AppTichHop
+        from tich_hop import ghep_chu as gc_mod
+
+        xla = gc_mod._XLA_CACHE or {}
+        vp = xla.get("v21_plan")
+        if vp is not None:
+            getattr(vp, "_PLAN_CACHE", {}).clear()
+            getattr(vp, "_IK_CACHE", {}).clear()
+        gc.collect()
+
+        c4_csv = TOOL_ROOT / "results" / "C4_so_sanh.csv"
+        self.assertTrue(c4_csv.is_file(), f"Thiếu {c4_csv}")
+        with c4_csv.open("r", encoding="utf-8") as fh:
+            rows = list(csv.DictReader(fh))
+
+        def _find_c4(kich_ban: str, mode: str) -> tuple[float, float]:
+            for r in rows:
+                if r["bai_test"] == "chuoi_A" and r["kich_ban"] == kich_ban and r["mode"] == mode:
+                    return float(r["TCP_RMS_mm"]), float(r["TCP_max_mm"])
+            raise AssertionError(f"Không thấy chuoi_A/{kich_ban}/{mode} trong C4_so_sanh.csv")
+
+        try:
+            root = tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest(f"Môi trường không có display Tk: {exc}")
+            return
+        root.withdraw()
+        try:
+            ui = AppTichHop(root, raise_errors=True)
+            ui.quy_dao = self.qd
+            ui.ke_hoach = kiem_tra_quy_dao(self.qd, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02, bu_truoc=False)
+            self.assertTrue(ui.ke_hoach.ok)
+
+            # 1) Không bù trước: KHONG phải khớp sau_lap_lich_gd_khong_bt
+            ui.var_sim_dung_lich.set(True)
+            ui.var_sim_bu_truoc.set(False)
+            ui.var_sim_tau_lqg.set(False)
+            res_nobt = ui.on_mo_phong_3_che_do()
+            assert res_nobt is not None
+            exp_khong_rms, exp_khong_max = _find_c4("sau_lap_lich_gd_khong_bt", "KHONG")
+            self.assertAlmostEqual(res_nobt["KHONG"]["metrics"]["TCP_RMS_mm"], exp_khong_rms, delta=1e-4)
+            self.assertAlmostEqual(res_nobt["KHONG"]["metrics"]["TCP_max_mm"], exp_khong_max, delta=1e-4)
+            # Xác nhận dùng đúng SHA256 lqg_gains_v2.h & lqr_gains.h
+            self.assertEqual(res_nobt["LQG"]["meta"]["gains_sha256"], doc_he_so(DEFAULT_LQG_V2_HEADER)["sha256"])
+            self.assertEqual(res_nobt["LQR"]["meta"]["lqr_sha256"], doc_he_so_lqr(DEFAULT_LQR_HEADER)["sha256"])
+
+            # 2) Có bù trước + use_tau_lqg=False: khớp hoàn toàn KHONG+BT, LQR+BT, LQG_v2_fw(tau=0)+BT
+            import gc
+            del res_nobt
+            ui.sim_plot_results = None
+            ui.sim_metrics = None
+            gc.collect()
+            ui.var_sim_bu_truoc.set(True)
+            res_bt = ui.on_mo_phong_3_che_do()
+            assert res_bt is not None
+            for gui_k, c4_mode in [("KHONG", "KHONG+BT"), ("LQR", "LQR+BT"), ("LQG", "LQG_v2_fw(tau=0)+BT")]:
+                exp_rms, exp_max = _find_c4("sau_lap_lich_gd_xung_that", c4_mode)
+                self.assertAlmostEqual(res_bt[gui_k]["metrics"]["TCP_RMS_mm"], exp_rms, delta=1e-4)
+                self.assertAlmostEqual(res_bt[gui_k]["metrics"]["TCP_max_mm"], exp_max, delta=1e-4)
         finally:
             root.destroy()
 

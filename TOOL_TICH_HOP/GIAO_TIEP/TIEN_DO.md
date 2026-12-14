@@ -163,3 +163,34 @@
   - Test A1 hồi quy: `...\.venv\Scripts\python.exe -m unittest discover -s E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests -p "test_a1_*.py" -v` → **5/5 PASS (56.843 s)**.
 - **Việc còn lại**:
   - Sẵn sàng tích hợp A3 (chạy kiểm thử đối chứng thực nghiệm trên robot thật do người dùng thực hiện khi kết nối STM32) và đồng bộ bổ sung nếu Claude cần tinh chỉnh.
+
+## [CLAUDE] 15/12/2026 00:00 — kiểm lần 4 (Claude vẫn giữ điều phối)
+- A1 12/12 + C4 đợt 2 CHẤP NHẬN. Kết luận C4 với lịch giao_dien thật: KHÔNG ~0,11 mm → bù trước ~0,07 mm; LQR/LQG v2 không làm xấu (24/24 ca) nhưng gần như không cải thiện thêm trong điều kiện danh nghĩa; LQR giảm ~30 % khi có nhiễu bước phía động cơ (trượt bước). 216/216 ổn định.
+- A2 (ảnh ket_qua/A2_tab_*.png) — đã giao sửa cho conversation A2:
+  1) Tab LQR/LQG hiện LQG_v2(0) 0,18 mm >> KHÔNG 0,022 mm: mâu thuẫn C4 — nghi GUI nạp lqg_gains.h gốc hoặc gọi mo_phong sai tham số; phải khớp results/C4_so_sanh.csv.
+  2) Baud mặc định 115200 sai (firmware 460800).
+  3) V max 50000 / A max 20000 phải lấy từ giao_dien/firmware.
+  4) Khả thi 'A' 683,9 s / 68389 MOVE vs C4 111 s — giải thích.
+- A3 đã giao cho conversation 'Điều Phối Tạm Thời Thay Codex' (LENH_ANTIGRAVITY_04.md).
+
+## [AG] 15/12/2026 ~00:24 — Sửa 4 mục rà soát A2 (`[CLAUDE] 00:00`) + hiển thị `GHI_CHU_A2_HIEN_THI.md`
+- **Phạm vi**: chỉ sửa file A2 (`tich_hop/dieu_khien.py`, `app.py`, `tests/test_a2_dieu_khien_app.py`, 4 ảnh `ket_qua/A2_tab_*.png`, ghi nối `TIEN_DO.md`); không đụng `tich_hop/so_sanh.py` hay file A3/C4/ngoài `TOOL_TICH_HOP/`.
+- **Mục (1) — Tab LQR/LQG khớp `results/C4_so_sanh.csv`**:
+  - Nguyên nhân lỗi cũ (`0.18 mm` vs `0.022 mm`): `app.py` trước đó gọi `mo_phong_3_che_do` không truyền `gains`/`lqr_gains`, khiến `mo_phong.py` nạp mặc định `lqg_gains.h` **v1 gốc** + `LQR proxy` thay vì bộ C4 v2, và cắt 25 giây đầu pha viết.
+  - Đã sửa `app.py` mặc định nạp `lqg_gains_v2.h` (`SHA=c263ea3fade4...`) + `lqr_gains.h` (`SHA=77e9775f5fae...`), hiển thị rõ tên file + SHA trên giao diện và nhãn bảng (`KHONG`, `LQR`, `LQG_v2_fw(tau=0)`, có tùy chọn đổi sang `v1 gốc` để đối chiếu).
+  - Bảng chỉ số tính trên toàn pha viết `d2` (`luu_lich_su=False`, nhẹ RAM); đồ thị vẽ tối đa 20 s đại diện có bút xuống (`luu_lich_su=True`, downsample vẽ `<= 3000` điểm). Đã khóa bằng `test_07_tab_lqr_v2_khop_c4_so_sanh_csv`: chữ `'A'` mức C4 (`50/50, dt=20 ms`) khớp `results/C4_so_sanh.csv` tới `<= 1e-4 mm` (`0.11151 mm` không BT; `0.07165 / 0.07158 / 0.07163 mm` có BT + `tau=0`). Ở mức mặc định GD (`50/10, dt=20 ms`): `KHONG = LQR = LQG_v2_fw(tau=0) = 0.10904 mm` RMS / `0.16474 mm` max (trên mẫu 120 s).
+- **Mục (2) — Baud UART Tab Điều khiển**:
+  - Sửa `DEFAULT_BAUDRATE` đọc trực tiếp từ `giao_dien_dieu_khien_stm32/realtime.py` (L926, L1812) thành **`460800 8N1`**, Combobox chọn `115200 / 230400 / 460800 / 921600`, hiển thị rõ nguồn trên Tab Điều khiển.
+- **Mục (3) — Giới hạn Vmax / Amax Tab Ghép chữ**:
+  - Đọc trực tiếp từ `realtime.py` L426–427 (`DEFAULT_TRAJ_VMAX_RPS = 50`, `DEFAULT_TRAJ_AMAX_RPS2 = 10`, quy đổi 400 step/vòng thành `20000 step/s` và `4000 step/s²`) và trần Firmware v31 từ `modules/trajectory.py` L78–83 (`125 vòng/s = 50000 step/s`, `PLANNING_ACCEL_LIMIT = 50 vòng/s² = 20000 step/s²`), hiển thị nhãn quy đổi động + nguồn + nút preset `Mặc định GD (50/10)` và `Mức C4 (50/50)`. Khi bật `bu_truoc=True` ở mức gia tốc thấp (`A=10 rps²`), tự giãn nhẹ qua `fit_timing` để vẫn thỏa giới hạn bước phần cứng.
+- **Mục (4) — Giải thích chênh lệch thời gian `683.9 s` vs `111.12 s` & tách thời gian viết / di chuyển**:
+  - Hỗ trợ 2 bộ lập lịch trong `dieu_khien.py`: `fit_timing` (mặc định, `dt=20 ms`, ghép `_quintic_transition` `d1/d3` về Home) và `excel_cycle` (tùy chọn đối chiếu).
+  - Nguyên nhân `excel_cycle` ra `683.9 s / 68389 MOVE`: `excel_cycle` chia lại lưới `spacing_mm=2 mm` + spline C2 và tự hạ `dt_us = 10000 µs` tại góc nhọn khi `rates >= 15000` (`trajectory.py` L768–774), còn `C4` dùng `fit_timing` trực tiếp trên 106 điểm `qd.q_deg` với `dt = 20 ms` và `A = 50 rps²` ra `111.12 s` (`d1+d2+d3 = 112.80 s`; ở `50/10` ra `363.72 s`).
+  - `KeHoachChay` và UI tách rõ: `thoi_gian_viet_s` (bút xuống `261.32 s`) vs `thoi_gian_di_chuyen_s` (`102.40 s` = nhấc bút `98.40 s` + nối Home `d1/d3` `4.00 s`).
+- **Mục bổ sung (`GHI_CHU_A2_HIEN_THI.md`) — Sửa hiển thị Tab Ghép chữ**:
+  - Thêm `tao_quy_dao_kem_hien_thi` & `chuyen_sang_huong_doc` trong `dieu_khien.py` (không Excel).
+  - Tab Ghép chữ mặc định vẽ theo **Hướng đọc trên giấy** (có nút chọn lại `Hệ robot`), chồng: bề rộng nét mực mô phỏng + **đường ĐÃ XỬ LÝ dày (`processed_true_dense`, k=1,0)** + **đường robot (`spline v2_1`)** + **nút d1** + **tô đỏ nút chỉnh 2a/2c**; thêm 3 đồ thị **Roll Rx / Pitch Ry / Yaw Rz (°)** theo cung `s (mm)` (đã xử lý vs xuất nút d1 + tô nút chỉnh 2a/2c); và bảng kiểm toán **B1 / B3x** (`B1 xy 0.338/1.048 mm`, `B1 trục 1.332/5.155°`, `B3x p95=0.001°, max=1.373°, max k-chỉnh=0.004°, nút chỉnh=3, ĐẠT V31`).
+- **Kiểm chứng & Ảnh chụp mới**:
+  - Chụp lại 4 ảnh: `...\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\app.py --capture-screenshots E:\GitHub\DATN_v1\TOOL_TICH_HOP\ket_qua` → đã mở xem cả 4 file `ket_qua/A2_tab_*.png`.
+  - Test A2: `...\.venv\Scripts\python.exe -m unittest discover -s E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests -p "test_a2_*.py" -v` → **8/8 PASS (41.368 s)** (ghi chú: `.venv` hiện chưa cài `pytest` nên chạy bằng `unittest` với toàn bộ 8 test A2).
+  - Test A1 hồi quy: `...\.venv\Scripts\python.exe -m unittest discover -s E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests -p "test_a1_*.py" -v` → **5/5 PASS (51.114 s)**.

@@ -1,7 +1,13 @@
-"""Giao diện tích hợp TOOL_TICH_HOP (A2): Ghép chữ -> Điều khiển -> LQR/LQG -> Thực nghiệm.
+"""Giao diện tích hợp TOOL_TICH_HOP (A2): Ghép chữ · Điều khiển · LQR/LQG · Thực nghiệm.
 
-Chạy hoàn toàn trong RAM giữa các bước ghép chữ - kiểm tra khả thi - đóng gói MOVE (không Excel trung gian).
-Mặc định bật chế độ GIẢ LẬP (không mở cổng COM), chế độ điều khiển 0 (KHONG), bù trước TẮT, KHÔNG dùng IMU.
+Đặc điểm bắt buộc:
+- Không đọc/ghi Excel trong luồng ghép chữ -> kiểm tra khả thi -> đóng gói MOVE.
+- Mặc định GIẢ LẬP (không mở cổng COM), baud UART mặc định lấy từ giao_dien/firmware (460800 8N1).
+- Giới hạn Vmax/Amax mặc định & trần lấy trực tiếp từ giao_dien_dieu_khien_stm32 (50/10 vòng/s, trần 125/50 vòng/s).
+- Tab Ghép chữ mặc định vẽ theo hướng đọc trên giấy, chồng đường ĐÃ XỬ LÝ dày + robot + nút d1 + tô nút chỉnh 2a/2c,
+  kèm đồ thị Roll/Pitch/Yaw theo cung và bảng B1/B3x.
+- Tab LQR/LQG mặc định dùng bộ gains C4 v2 (lqg_gains_v2.h + lqr_gains.h) và hiển thị rõ tên file + SHA.
+- KHÔNG dùng IMU — chỉ tín hiệu encoder (schema 2, PSD e_v 1-100 Hz).
 """
 from __future__ import annotations
 
@@ -16,16 +22,18 @@ import sys
 sys.dont_write_bytecode = True
 
 import argparse
+import gc
 from pathlib import Path
 import tempfile
 import tkinter as tk
 from tkinter import filedialog, messagebox, scrolledtext, ttk
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import matplotlib
 
 matplotlib.use("TkAgg")
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+from matplotlib.collections import LineCollection
 from matplotlib.figure import Figure
 import numpy as np
 
@@ -34,17 +42,37 @@ if str(TOOL_ROOT) not in sys.path:
     sys.path.insert(0, str(TOOL_ROOT))
 
 from tich_hop.dieu_khien import (
+    BAUDRATE_CHOICES,
+    BAUDRATE_SOURCE,
+    CAP_AMAX_RPS2,
+    CAP_MAX_ACCEL,
+    CAP_MAX_RATE,
+    CAP_VMAX_RPS,
+    DEFAULT_AMAX_RPS2,
+    DEFAULT_BAUDRATE,
     DEFAULT_MAX_ACCEL,
     DEFAULT_MAX_RATE,
     DEFAULT_SPACING_MM,
+    DEFAULT_VMAX_RPS,
     DieuKhienSTM32,
     KeHoachChay,
+    LIMITS_SOURCE,
+    MOTOR_STEP_PULSES_PER_REV,
+    SERIAL_FORMAT,
+    chuyen_sang_huong_doc,
     doc_log_thuc_nghiem,
     kiem_tra_quy_dao,
     liet_ke_cong_com,
     so_sanh_nhieu_log,
+    tao_quy_dao_kem_hien_thi,
 )
-from tich_hop.ghep_chu import tao_quy_dao
+from tich_hop.lqg.gains import (
+    DEFAULT_HEADER,
+    DEFAULT_LQG_V2_HEADER,
+    DEFAULT_LQR_HEADER,
+    doc_he_so,
+    doc_he_so_lqr,
+)
 from tich_hop.quy_dao import QuyDao
 from tich_hop.stm32_link import CHE_DO
 
@@ -59,33 +87,41 @@ def _parse_float(text: str, label: str, default: Optional[float] = None) -> Opti
         raise ValueError(f"{label} phải là số thực hợp lệ (nhận '{text}')") from exc
 
 
-def _parse_int(text: str, label: str) -> int:
-    raw = text.strip()
-    try:
-        return int(round(float(raw)))
-    except ValueError as exc:
-        raise ValueError(f"{label} phải là số nguyên hợp lệ (nhận '{text}')") from exc
-
-
 class AppTichHop:
     """Cửa sổ chính 4 tab của TOOL_TICH_HOP."""
+
+    GAINS_V2_LABEL = "v2 (lqg_gains_v2.h + lqr_gains.h — C4)"
+    GAINS_V1_LABEL = "v1 gốc (lqg_gains.h — đối chiếu)"
+    PLAN_FIT_LABEL = "fit_timing (d1+d2+d3, dt=20ms — khớp C4)"
+    PLAN_EXCEL_LABEL = "excel_cycle (spline C2, dt tự hạ 10ms)"
 
     def __init__(self, root: Optional[tk.Tk] = None, *, raise_errors: bool = False) -> None:
         self.root = root or tk.Tk()
         self._raise_errors: bool = bool(raise_errors)
-        self.root.title("TOOL TÍCH HỢP 6-DOF — Ghép chữ · Điều khiển · LQR/LQG · Thực nghiệm (Không Excel · Không IMU)")
-        self.root.geometry("1320x840")
-        self.root.minsize(1100, 720)
+        self.root.title(
+            "TOOL TÍCH HỢP 6-DOF — Ghép chữ · Điều khiển · LQR/LQG (v2) · Thực nghiệm (Không Excel · Không IMU)"
+        )
+        self.root.geometry("1420x880")
+        self.root.minsize(1160, 740)
 
         self.ctl = DieuKhienSTM32(gia_lap=True)
         self.quy_dao: Optional[QuyDao] = None
+        self.hien_thi: Optional[Dict[str, Any]] = None
         self.ke_hoach: Optional[KeHoachChay] = None
-        self.sim_results: Optional[Dict[str, Any]] = None
-        self.sim_time_range: Optional[tuple[float, float]] = None
+
+        self.sim_metrics: Optional[Dict[str, Any]] = None
+        self.sim_plot_results: Optional[Dict[str, Any]] = None
+        self.sim_meta_info: Dict[str, Any] = {}
         self.exp_runs: List[Dict[str, Any]] = []
+
+        self._gains_v2 = doc_he_so(DEFAULT_LQG_V2_HEADER)
+        self._lqr_v2 = doc_he_so_lqr(DEFAULT_LQR_HEADER)
+        self._gains_v1 = doc_he_so(DEFAULT_HEADER)
 
         self._init_vars()
         self._build_ui()
+        self._update_limits_hint()
+        self._update_gains_hint()
         self._refresh_status_views()
 
     def _show_error(self, title: str, exc: Exception) -> None:
@@ -103,19 +139,25 @@ class AppTichHop:
         self.var_giay_y = tk.StringVar(value="")
         self.var_giay_z = tk.StringVar(value="")
         self.var_kho_giay = tk.StringVar(value="FREE")
-        self.var_spacing = tk.StringVar(value=f"{DEFAULT_SPACING_MM:.1f}")
-        self.var_vmax = tk.StringVar(value=str(DEFAULT_MAX_RATE))
-        self.var_amax = tk.StringVar(value=str(DEFAULT_MAX_ACCEL))
-        self.var_bu_truoc = tk.BooleanVar(value=False)
 
-        # Tab Điều khiển
+        self.var_spacing = tk.StringVar(value=f"{DEFAULT_SPACING_MM:.1f}")
+        self.var_vmax_rps = tk.StringVar(value=f"{DEFAULT_VMAX_RPS:g}")
+        self.var_amax_rps2 = tk.StringVar(value=f"{DEFAULT_AMAX_RPS2:g}")
+        self.var_limits_hint = tk.StringVar(value="")
+        self.var_plan_mode = tk.StringVar(value=self.PLAN_FIT_LABEL)
+        self.var_bu_truoc = tk.BooleanVar(value=False)
+        self.var_view_frame = tk.StringVar(value="reading")
+
+        # Tab Điều khiển (460800 8N1 lấy từ giao_dien / firmware)
         self.var_gia_lap = tk.BooleanVar(value=True)
         self.var_com_port = tk.StringVar(value="")
-        self.var_baud = tk.StringVar(value="115200")
+        self.var_baud = tk.StringVar(value=str(DEFAULT_BAUDRATE))
 
-        # Tab LQR/LQG
+        # Tab LQR/LQG (mặc định nạp lqg_gains_v2.h + lqr_gains.h)
         self.var_ctrl_mode = tk.IntVar(value=0)
         self.var_ctrl_ap_dung = tk.IntVar(value=0)
+        self.var_gains_profile = tk.StringVar(value=self.GAINS_V2_LABEL)
+        self.var_gains_info = tk.StringVar(value="")
         self.var_sim_dung_lich = tk.BooleanVar(value=True)
         self.var_sim_bu_truoc = tk.BooleanVar(value=False)
         self.var_sim_tau_lqg = tk.BooleanVar(value=False)
@@ -125,7 +167,7 @@ class AppTichHop:
         self.var_exp_joint = tk.StringVar(value="J2")
 
         # Thanh trạng thái trên cùng
-        self.var_banner_conn = tk.StringVar(value="Kết nối: Chưa kết nối (GIẢ LẬP)")
+        self.var_banner_conn = tk.StringVar(value=f"Kết nối: Chưa kết nối (GIẢ LẬP | {DEFAULT_BAUDRATE} {SERIAL_FORMAT})")
         self.var_banner_qd = tk.StringVar(value="Quỹ đạo: Chưa tạo")
         self.var_banner_kh = tk.StringVar(value="Khả thi: Chưa kiểm")
         self.var_banner_mode = tk.StringVar(value="Chế độ: 0 KHONG | Quan sát | Bù trước: TẮT")
@@ -135,7 +177,7 @@ class AppTichHop:
         if "clam" in style.theme_names():
             style.theme_use("clam")
 
-        banner = ttk.Frame(self.root, padding=(10, 6))
+        banner = ttk.Frame(self.root, padding=(10, 5))
         banner.pack(fill=tk.X)
         for var in (
             self.var_banner_conn,
@@ -149,10 +191,10 @@ class AppTichHop:
         self.notebook = ttk.Notebook(self.root)
         self.notebook.pack(fill=tk.BOTH, expand=True, padx=8, pady=(0, 8))
 
-        self.tab_ghep = ttk.Frame(self.notebook, padding=8)
+        self.tab_ghep = ttk.Frame(self.notebook, padding=6)
         self.tab_dieu_khien = ttk.Frame(self.notebook, padding=8)
-        self.tab_lqr = ttk.Frame(self.notebook, padding=8)
-        self.tab_thuc_nghiem = ttk.Frame(self.notebook, padding=8)
+        self.tab_lqr = ttk.Frame(self.notebook, padding=6)
+        self.tab_thuc_nghiem = ttk.Frame(self.notebook, padding=6)
 
         self.notebook.add(self.tab_ghep, text="1. Ghép chữ")
         self.notebook.add(self.tab_dieu_khien, text="2. Điều khiển")
@@ -168,11 +210,11 @@ class AppTichHop:
     # Tab 1: Ghép chữ
     # ------------------------------------------------------------------
     def _build_tab_ghep_chu(self) -> None:
-        left = ttk.Frame(self.tab_ghep, width=390)
+        left = ttk.Frame(self.tab_ghep, width=375)
         left.pack(side=tk.LEFT, fill=tk.Y, padx=(0, 8))
 
-        grp_in = ttk.LabelFrame(left, text="Thông số ghép chữ (RAM, không Excel)", padding=8)
-        grp_in.pack(fill=tk.X, pady=(0, 6))
+        grp_in = ttk.LabelFrame(left, text="Thông số ghép chữ (RAM, không Excel)", padding=6)
+        grp_in.pack(fill=tk.X, pady=(0, 5))
 
         fields = [
             ("Chuỗi ký tự:", self.var_chuoi),
@@ -185,84 +227,330 @@ class AppTichHop:
             ("Khổ giấy (FREE/A4/A3):", self.var_kho_giay),
         ]
         for r, (text, var) in enumerate(fields):
-            ttk.Label(grp_in, text=text).grid(row=r, column=0, sticky=tk.W, pady=2)
-            ttk.Entry(grp_in, textvariable=var, width=18).grid(row=r, column=1, sticky=tk.EW, padx=(6, 0), pady=2)
+            ttk.Label(grp_in, text=text).grid(row=r, column=0, sticky=tk.W, pady=1)
+            ttk.Entry(grp_in, textvariable=var, width=16).grid(row=r, column=1, sticky=tk.EW, padx=(6, 0), pady=1)
         grp_in.columnconfigure(1, weight=1)
 
-        grp_plan = ttk.LabelFrame(left, text="Tham số lập lịch & an toàn", padding=8)
-        grp_plan.pack(fill=tk.X, pady=(0, 6))
-        for r, (text, var) in enumerate([
-            ("Bước d1 (mm):", self.var_spacing),
-            ("V max (step/s):", self.var_vmax),
-            ("A max (step/s²):", self.var_amax),
-        ]):
-            ttk.Label(grp_plan, text=text).grid(row=r, column=0, sticky=tk.W, pady=2)
-            ttk.Entry(grp_plan, textvariable=var, width=16).grid(row=r, column=1, sticky=tk.EW, padx=(6, 0), pady=2)
+        grp_plan = ttk.LabelFrame(left, text="Tham số lập lịch & giới hạn (giao_dien / FW v31)", padding=6)
+        grp_plan.pack(fill=tk.X, pady=(0, 5))
+
+        ttk.Label(grp_plan, text="Bước d1 (mm):").grid(row=0, column=0, sticky=tk.W, pady=1)
+        ttk.Entry(grp_plan, textvariable=self.var_spacing, width=14).grid(row=0, column=1, sticky=tk.EW, padx=(6, 0), pady=1)
+
+        ttk.Label(grp_plan, text="V max (vòng/s):").grid(row=1, column=0, sticky=tk.W, pady=1)
+        e_v = ttk.Entry(grp_plan, textvariable=self.var_vmax_rps, width=14)
+        e_v.grid(row=1, column=1, sticky=tk.EW, padx=(6, 0), pady=1)
+        e_v.bind("<KeyRelease>", lambda _e: self._update_limits_hint())
+
+        ttk.Label(grp_plan, text="A max (vòng/s²):").grid(row=2, column=0, sticky=tk.W, pady=1)
+        e_a = ttk.Entry(grp_plan, textvariable=self.var_amax_rps2, width=14)
+        e_a.grid(row=2, column=1, sticky=tk.EW, padx=(6, 0), pady=1)
+        e_a.bind("<KeyRelease>", lambda _e: self._update_limits_hint())
+
+        ttk.Label(grp_plan, textvariable=self.var_limits_hint, foreground="#1F4E79", wraplength=340).grid(
+            row=3, column=0, columnspan=2, sticky=tk.W, pady=(2, 2)
+        )
+        ttk.Label(
+            grp_plan,
+            text=f"Nguồn: realtime.py L426-427 ({DEFAULT_VMAX_RPS:g}/{DEFAULT_AMAX_RPS2:g}) · FW v31 trần ({CAP_VMAX_RPS:g}/{CAP_AMAX_RPS2:g})",
+            foreground="#444444",
+            font=("TkDefaultFont", 8),
+        ).grid(row=4, column=0, columnspan=2, sticky=tk.W)
+
+        preset_row = ttk.Frame(grp_plan)
+        preset_row.grid(row=5, column=0, columnspan=2, sticky=tk.EW, pady=(3, 2))
+        ttk.Button(preset_row, text="Mặc định GD (50/10)", command=lambda: self._apply_limit_preset(50.0, 10.0)).pack(
+            side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 3)
+        )
+        ttk.Button(preset_row, text="Mức C4 (50/50)", command=lambda: self._apply_limit_preset(50.0, 50.0)).pack(
+            side=tk.LEFT, fill=tk.X, expand=True
+        )
+
+        ttk.Label(grp_plan, text="Bộ lập lịch:").grid(row=6, column=0, sticky=tk.W, pady=2)
+        ttk.Combobox(
+            grp_plan,
+            textvariable=self.var_plan_mode,
+            values=(self.PLAN_FIT_LABEL, self.PLAN_EXCEL_LABEL),
+            state="readonly",
+            width=26,
+        ).grid(row=6, column=1, sticky=tk.EW, padx=(6, 0), pady=2)
+
         ttk.Checkbutton(
             grp_plan,
             text="Bù trước biến dạng đàn hồi (PC, mặc định TẮT)",
             variable=self.var_bu_truoc,
             command=self._refresh_status_views,
-        ).grid(row=3, column=0, columnspan=2, sticky=tk.W, pady=(6, 0))
+        ).grid(row=7, column=0, columnspan=2, sticky=tk.W, pady=(2, 0))
         grp_plan.columnconfigure(1, weight=1)
 
         grp_btn = ttk.Frame(left)
-        grp_btn.pack(fill=tk.X, pady=(0, 6))
-        ttk.Button(grp_btn, text="Tạo & xem", command=self.on_tao_va_xem).pack(fill=tk.X, pady=2)
-        ttk.Button(grp_btn, text="Kiểm tra khả thi", command=self.on_kiem_tra_kha_thi).pack(fill=tk.X, pady=2)
-        ttk.Button(grp_btn, text="Gửi & chạy (Giả lập / COM)", command=self.on_gui_va_chay).pack(fill=tk.X, pady=2)
+        grp_btn.pack(fill=tk.X, pady=(0, 5))
+        ttk.Button(grp_btn, text="Tạo & xem", command=self.on_tao_va_xem).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 3))
+        ttk.Button(grp_btn, text="Kiểm tra khả thi", command=self.on_kiem_tra_kha_thi).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 3))
+        ttk.Button(grp_btn, text="Gửi & chạy", command=self.on_gui_va_chay).pack(side=tk.LEFT, fill=tk.X, expand=True)
 
-        grp_info = ttk.LabelFrame(left, text="Thông tin quỹ đạo & kiểm tra", padding=6)
+        grp_info = ttk.LabelFrame(left, text="Thông tin quỹ đạo & tách thời gian", padding=5)
         grp_info.pack(fill=tk.BOTH, expand=True)
-        self.txt_ghep_info = scrolledtext.ScrolledText(grp_info, height=12, width=42, wrap=tk.WORD)
+        self.txt_ghep_info = scrolledtext.ScrolledText(grp_info, height=11, width=42, wrap=tk.WORD, font=("Consolas", 8))
         self.txt_ghep_info.pack(fill=tk.BOTH, expand=True)
 
-        right = ttk.LabelFrame(self.tab_ghep, text="Mô phỏng đường bút 2D (từ QuyDao trong bộ nhớ)", padding=6)
+        # Cột phải: đường chữ + RPY theo cung + bảng B1/B3x
+        right = ttk.Frame(self.tab_ghep)
         right.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-        self.fig_ghep = Figure(figsize=(7.2, 5.8), dpi=100)
-        self.ax_ghep = self.fig_ghep.add_subplot(111)
-        self.canvas_ghep = FigureCanvasTkAgg(self.fig_ghep, master=right)
+
+        bar_view = ttk.Frame(right)
+        bar_view.pack(fill=tk.X, pady=(0, 3))
+        ttk.Label(bar_view, text="Hệ tọa độ vẽ:", font=("TkDefaultFont", 9, "bold")).pack(side=tk.LEFT)
+        ttk.Radiobutton(
+            bar_view,
+            text="Hướng đọc trên giấy (chuẩn)",
+            value="reading",
+            variable=self.var_view_frame,
+            command=self._draw_ghep_chu_plot,
+        ).pack(side=tk.LEFT, padx=(8, 4))
+        ttk.Radiobutton(
+            bar_view,
+            text="Hệ robot (X, Y)",
+            value="robot",
+            variable=self.var_view_frame,
+            command=self._draw_ghep_chu_plot,
+        ).pack(side=tk.LEFT, padx=4)
+
+        b_frame = ttk.LabelFrame(right, text="Kiểm toán độ chính xác V42.4 (B1 spline vs tham chiếu & B3x góc bút vs đã xử lý)", padding=4)
+        b_frame.pack(side=tk.BOTTOM, fill=tk.X, pady=(4, 0))
+        b_cols = ("b1_xy", "b1_z", "b1_ax", "b3x_p95", "b3x_max", "b3x_unt", "adj_cnt", "target")
+        self.tree_b1_b3x = ttk.Treeview(b_frame, columns=b_cols, show="headings", height=1)
+        for c, h, w in [
+            ("b1_xy", "B1 xy p95/max (mm)", 145),
+            ("b1_z", "B1 z p95/max (mm)", 140),
+            ("b1_ax", "B1 trục p95/max (°)", 145),
+            ("b3x_p95", "B3x p95 (°)", 90),
+            ("b3x_max", "B3x max (°)", 90),
+            ("b3x_unt", "B3x max k-chỉnh (°)", 125),
+            ("adj_cnt", "Nút chỉnh 2a/2c", 110),
+            ("target", "Đạt V31", 80),
+        ]:
+            self.tree_b1_b3x.heading(c, text=h)
+            self.tree_b1_b3x.column(c, width=w, anchor=tk.CENTER)
+        self.tree_b1_b3x.pack(fill=tk.X)
+
+        plot_box = ttk.LabelFrame(right, text="Đường ĐÃ XỬ LÝ dày + đường robot + nút d1 + RPY theo cung", padding=4)
+        plot_box.pack(fill=tk.BOTH, expand=True)
+        self.fig_ghep = Figure(figsize=(8.6, 6.4), dpi=96)
+        gs = self.fig_ghep.add_gridspec(2, 3, height_ratios=[2.15, 1.0], hspace=0.38, wspace=0.28)
+        self.ax_ghep_path = self.fig_ghep.add_subplot(gs[0, :])
+        self.ax_ghep_roll = self.fig_ghep.add_subplot(gs[1, 0])
+        self.ax_ghep_pitch = self.fig_ghep.add_subplot(gs[1, 1])
+        self.ax_ghep_yaw = self.fig_ghep.add_subplot(gs[1, 2])
+        self.canvas_ghep = FigureCanvasTkAgg(self.fig_ghep, master=plot_box)
         self.canvas_ghep.get_tk_widget().pack(fill=tk.BOTH, expand=True)
         self._draw_ghep_chu_plot()
 
+    def _apply_limit_preset(self, v_rps: float, a_rps2: float) -> None:
+        self.var_vmax_rps.set(f"{v_rps:g}")
+        self.var_amax_rps2.set(f"{a_rps2:g}")
+        self._update_limits_hint()
+
+    def _update_limits_hint(self) -> None:
+        try:
+            v_rps = float(_parse_float(self.var_vmax_rps.get(), "V max", DEFAULT_VMAX_RPS) or DEFAULT_VMAX_RPS)
+            a_rps2 = float(_parse_float(self.var_amax_rps2.get(), "A max", DEFAULT_AMAX_RPS2) or DEFAULT_AMAX_RPS2)
+            r_step = int(round(v_rps * MOTOR_STEP_PULSES_PER_REV))
+            a_step = int(round(a_rps2 * MOTOR_STEP_PULSES_PER_REV))
+            over = []
+            if r_step > CAP_MAX_RATE:
+                over.append(f"V>{CAP_VMAX_RPS:g}")
+            if a_step > CAP_MAX_ACCEL:
+                over.append(f"A>{CAP_AMAX_RPS2:g}")
+            warn_s = f" [VƯỢT TRẦN FW: {', '.join(over)}]" if over else ""
+            self.var_limits_hint.set(
+                f"Quy đổi (400 step/vòng): V={r_step} step/s (≤{CAP_MAX_RATE}), A={a_step} step/s² (≤{CAP_MAX_ACCEL}){warn_s}"
+            )
+        except ValueError as exc:
+            self.var_limits_hint.set(str(exc))
+
     def _draw_ghep_chu_plot(self) -> None:
-        ax = self.ax_ghep
-        ax.clear()
-        ax.set_title("Mô phỏng nét chữ (Chưa có quỹ đạo)" if self.quy_dao is None else f"Mô phỏng nét chữ: '{self.quy_dao.meta.get('chuoi', '')}'")
-        ax.set_xlabel("X robot (mm)")
-        ax.set_ylabel("Y robot (mm)")
-        ax.grid(True, linestyle=":", alpha=0.5)
-        if self.quy_dao is not None:
-            xyz = self.quy_dao.xyz_mm
-            pd = self.quy_dao.but_xuong
-            # Vẽ các đoạn nhấc bút nét đứt màu cam
-            n = len(xyz)
-            i = 0
-            labeled_down = False
-            labeled_up = False
-            while i < n:
-                state = bool(pd[i])
-                j = i + 1
-                while j < n and bool(pd[j]) == state:
-                    j += 1
-                seg_start = max(0, i - 1) if not state and i > 0 else i
-                seg = xyz[seg_start:j]
-                if len(seg) >= 2:
-                    if state:
-                        lbl = "Bút xuống (viết)" if not labeled_down else None
-                        ax.plot(seg[:, 0], seg[:, 1], color="#0B5394", linewidth=2.0, label=lbl)
-                        labeled_down = True
-                    else:
-                        lbl = "Nhấc bút (di chuyển)" if not labeled_up else None
-                        ax.plot(seg[:, 0], seg[:, 1], color="#E69138", linewidth=1.0, linestyle="--", alpha=0.8, label=lbl)
-                        labeled_up = True
-                i = j
-            ax.scatter([xyz[0, 0]], [xyz[0, 1]], color="#38761D", s=45, zorder=5, label="Đầu")
-            ax.scatter([xyz[-1, 0]], [xyz[-1, 1]], color="#CC0000", s=45, zorder=5, label="Cuối")
-            ax.set_aspect("equal", adjustable="datalim")
-            ax.legend(loc="best", fontsize=8)
-        self.fig_ghep.tight_layout()
+        ax = self.ax_ghep_path
+        ax_r, ax_p, ax_y = self.ax_ghep_roll, self.ax_ghep_pitch, self.ax_ghep_yaw
+        for a in (ax, ax_r, ax_p, ax_y):
+            a.clear()
+            a.grid(True, linestyle=":", alpha=0.5)
+
+        mode_view = self.var_view_frame.get()
+        is_reading = mode_view == "reading"
+
+        if self.quy_dao is None:
+            ax.set_title("Mô phỏng đường chữ (Chưa có quỹ đạo)")
+            ax_r.set_title("Rx Roll (°)")
+            ax_p.set_title("Ry Pitch (°)")
+            ax_y.set_title("Rz Yaw (°)")
+            self.fig_ghep.subplots_adjust(left=0.07, right=0.82, top=0.93, bottom=0.09, hspace=0.42, wspace=0.26)
+            self.canvas_ghep.draw()
+            return
+
+        ht = self.hien_thi or {}
+        t_rp = ht.get("T_robot_paper")
+        ptd = ht.get("processed_true_dense")
+        bt_ref = ht.get("but_xuong_ref")
+        width_ref = ht.get("width_mm_ref")
+        robot_xyz = ht.get("robot_curve_xyz")
+        adj_nodes = ht.get("adj_mask_nodes")
+
+        def _tx(pts_xyz: np.ndarray) -> np.ndarray:
+            if is_reading:
+                return chuyen_sang_huong_doc(pts_xyz, t_rp)
+            return np.asarray(pts_xyz[:, :3], dtype=np.float64)
+
+        # 1) Bề rộng nét mực mô phỏng + đường ĐÃ XỬ LÝ dày (k=1.0)
+        if ptd is not None and len(ptd) >= 2 and bt_ref is not None:
+            p_ref = _tx(ptd[:, :3])
+            on_seg = bt_ref[:-1] & bt_ref[1:]
+            if np.any(on_seg):
+                segs = np.stack([p_ref[:-1, :2][on_seg], p_ref[1:, :2][on_seg]], axis=1)
+                if width_ref is not None and len(width_ref) == len(ptd):
+                    w_seg = 0.5 * (width_ref[:-1][on_seg] + width_ref[1:][on_seg])
+                    lw_ink = np.clip(w_seg * 1.4, 2.5, 16.0)
+                    lc_ink = LineCollection(segs, colors="#9FC5E8", linewidths=lw_ink, alpha=0.45, zorder=1)
+                    ax.add_collection(lc_ink)
+                lc_ref = LineCollection(segs, colors="#0B5394", linewidths=2.1, alpha=0.95, zorder=2)
+                ax.add_collection(lc_ref)
+                # Dummy line cho legend của LineCollection
+                ax.plot([], [], color="#9FC5E8", linewidth=6.0, alpha=0.5, label="Bề rộng mực mô phỏng")
+                ax.plot([], [], color="#0B5394", linewidth=2.1, label="Đã xử lý dày (k=1,0)")
+
+        # 2) Đường robot (spline v2_1 + FK)
+        if robot_xyz is not None and len(robot_xyz) >= 2:
+            r_xy = _tx(robot_xyz)
+            ax.plot(r_xy[:, 0], r_xy[:, 1], color="#CC4125", linewidth=1.05, alpha=0.88, zorder=3, label="Đường robot v2_1")
+
+        # 3) Nút d1 xuất & nhấc bút + tô nút chỉnh 2a/2c
+        n_xy = _tx(self.quy_dao.xyz_mm)
+        pd_n = np.asarray(self.quy_dao.but_xuong, dtype=bool)
+        if adj_nodes is None or len(adj_nodes) != len(n_xy):
+            adj_nodes = np.zeros(len(n_xy), dtype=bool)
+        else:
+            adj_nodes = np.asarray(adj_nodes, dtype=bool)
+
+        # Vẽ đường nhấc bút mảnh nét đứt giữa các nút khi bút lên
+        n_pts = len(n_xy)
+        idx = 0
+        lbl_air = False
+        while idx < n_pts:
+            st = bool(pd_n[idx])
+            j = idx + 1
+            while j < n_pts and bool(pd_n[j]) == st:
+                j += 1
+            if not st:
+                s0 = max(0, idx - 1)
+                e0 = min(n_pts, j + 1)
+                if e0 - s0 >= 2:
+                    ax.plot(
+                        n_xy[s0:e0, 0],
+                        n_xy[s0:e0, 1],
+                        color="#E69138",
+                        linewidth=0.85,
+                        linestyle="--",
+                        alpha=0.75,
+                        zorder=2,
+                        label="Nhấc bút" if not lbl_air else None,
+                    )
+                    lbl_air = True
+            idx = j
+
+        unt_mask = pd_n & (~adj_nodes)
+        if np.any(unt_mask):
+            ax.scatter(n_xy[unt_mask, 0], n_xy[unt_mask, 1], s=11, color="#3C78D8", zorder=4, label="Nút d1")
+        if np.any(adj_nodes):
+            ax.scatter(
+                n_xy[adj_nodes, 0],
+                n_xy[adj_nodes, 1],
+                s=44,
+                color="#FF2D2D",
+                edgecolors="black",
+                linewidths=0.7,
+                zorder=5,
+                label=f"Nút chỉnh 2a/2c ({int(adj_nodes.sum())})",
+            )
+
+        ax.scatter([n_xy[0, 0]], [n_xy[0, 1]], color="#38761D", s=45, zorder=6, label="Đầu")
+        ax.scatter([n_xy[-1, 0]], [n_xy[-1, 1]], color="#990000", marker="x", s=50, zorder=6, label="Cuối")
+        ax.autoscale_view()
+        ax.set_aspect("equal", adjustable="datalim")
+        if is_reading:
+            ax.invert_yaxis()
+            ax.set_xlabel("X đọc trên giấy (mm)", fontsize=8)
+            ax.set_ylabel("Y trên giấy (mm)", fontsize=8)
+            ax.set_title(f"Chữ '{self.quy_dao.meta.get('chuoi', '')}' — Hướng đọc trên giấy (đã xử lý dày vs robot vs nút d1)", fontsize=9.5)
+        else:
+            ax.set_xlabel("X robot (mm)", fontsize=8)
+            ax.set_ylabel("Y robot (mm)", fontsize=8)
+            ax.set_title(f"Chữ '{self.quy_dao.meta.get('chuoi', '')}' — Hệ tọa độ robot", fontsize=9.5)
+        ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=7.5, borderaxespad=0.0)
+
+        # 4) Đồ thị Roll / Pitch / Yaw theo cung s (mm): đã xử lý vs xuất + tô nút chỉnh 2a/2c
+        s_ref = ht.get("s_ref_mm")
+        s_nodes = ht.get("s_nodes_mm")
+        ord_ref = np.argsort(s_ref) if s_ref is not None and len(s_ref) == len(ptd) else None
+        rpy_labels = [("Roll Rx (°)", 0, ax_r), ("Pitch Ry (°)", 1, ax_p), ("Yaw Rz (°)", 2, ax_y)]
+        for title_r, col_i, axis_r in rpy_labels:
+            axis_r.set_title(title_r, fontsize=8.5)
+            axis_r.set_xlabel("Cung s (mm)", fontsize=7.5)
+            if ptd is not None and s_ref is not None and ord_ref is not None and bt_ref is not None:
+                m_ref = bt_ref
+                axis_r.plot(
+                    s_ref[m_ref],
+                    ptd[m_ref, 3 + col_i],
+                    color="#0B5394",
+                    linewidth=1.3,
+                    label="Đã xử lý" if col_i == 0 else None,
+                )
+            if s_nodes is not None and len(s_nodes) == len(self.quy_dao.rpy_deg):
+                # Chỉ nối nét các điểm bút xuống theo thứ tự điểm để không vạch đường chéo khi nhảy cung
+                axis_r.scatter(
+                    s_nodes[pd_n],
+                    self.quy_dao.rpy_deg[pd_n, col_i],
+                    color="#E69138",
+                    s=12,
+                    alpha=0.9,
+                    zorder=3,
+                    label="Xuất (nút d1)" if col_i == 0 else None,
+                )
+                if np.any(adj_nodes):
+                    axis_r.scatter(
+                        s_nodes[adj_nodes],
+                        self.quy_dao.rpy_deg[adj_nodes, col_i],
+                        color="#FF2D2D",
+                        edgecolors="black",
+                        s=30,
+                        zorder=5,
+                        label="Nút chỉnh 2a/2c" if col_i == 0 else None,
+                    )
+            axis_r.tick_params(labelsize=7.5)
+        ax_r.legend(loc="best", fontsize=7)
+
+        self.fig_ghep.subplots_adjust(left=0.07, right=0.81, top=0.93, bottom=0.09, hspace=0.42, wspace=0.26)
         self.canvas_ghep.draw()
+
+    def _populate_b1_b3x_table(self) -> None:
+        for row_id in self.tree_b1_b3x.get_children():
+            self.tree_b1_b3x.delete(row_id)
+        ht = self.hien_thi or {}
+        b1 = ht.get("b1") or {}
+        b3x = ht.get("b3x") or {}
+        if not b1 and not b3x:
+            return
+        xy = b1.get("xy_mm") or {}
+        zz = b1.get("z_mm") or {}
+        ax = b1.get("axis_deg") or {}
+        xy_txt = f"{xy.get('p95', 0):.3f} / {xy.get('max', 0):.3f}" if xy else "-"
+        z_txt = f"{zz.get('p95', 0):.3f} / {zz.get('max', 0):.3f}" if zz else "-"
+        ax_txt = f"{ax.get('p95', 0):.3f} / {ax.get('max', 0):.3f}" if ax else "-"
+        b3x_p95 = f"{b3x['p95']:.3f}" if b3x.get("p95") is not None else "-"
+        b3x_max = f"{b3x['max']:.3f}" if b3x.get("max") is not None else "-"
+        b3x_unt = f"{b3x['untouched_max']:.3f}" if b3x.get("untouched_max") is not None else "-"
+        adj_cnt = int(b3x.get("adjusted_samples", int(np.sum(ht.get("adj_mask_nodes", [])))))
+        ok_txt = "ĐẠT" if b3x.get("meets_v31_target") else "CẦN XEM"
+        self.tree_b1_b3x.insert("", tk.END, values=(xy_txt, z_txt, ax_txt, b3x_p95, b3x_max, b3x_unt, adj_cnt, ok_txt))
 
     # ------------------------------------------------------------------
     # Tab 2: Điều khiển
@@ -282,13 +570,24 @@ class AppTichHop:
         ).grid(row=0, column=0, columnspan=4, sticky=tk.W, pady=(0, 6))
 
         ttk.Label(grp_conn, text="Cổng COM:").grid(row=1, column=0, sticky=tk.W)
-        self.cmb_com = ttk.Combobox(grp_conn, textvariable=self.var_com_port, width=14, values=liet_ke_cong_com())
+        self.cmb_com = ttk.Combobox(grp_conn, textvariable=self.var_com_port, width=12, values=liet_ke_cong_com())
         self.cmb_com.grid(row=1, column=1, padx=4)
+
         ttk.Label(grp_conn, text="Baud:").grid(row=1, column=2, sticky=tk.W)
-        ttk.Entry(grp_conn, textvariable=self.var_baud, width=9).grid(row=1, column=3, padx=4)
+        self.cmb_baud = ttk.Combobox(
+            grp_conn, textvariable=self.var_baud, width=10, values=BAUDRATE_CHOICES
+        )
+        self.cmb_baud.grid(row=1, column=3, padx=4)
+
+        ttk.Label(
+            grp_conn,
+            text=f"Khung UART: {SERIAL_FORMAT} | Nguồn: {BAUDRATE_SOURCE}",
+            foreground="#1F4E79",
+            font=("TkDefaultFont", 8),
+        ).grid(row=2, column=0, columnspan=4, sticky=tk.W, pady=(4, 2))
 
         btn_row = ttk.Frame(grp_conn)
-        btn_row.grid(row=2, column=0, columnspan=4, sticky=tk.W, pady=(6, 0))
+        btn_row.grid(row=3, column=0, columnspan=4, sticky=tk.W, pady=(4, 0))
         ttk.Button(btn_row, text="Làm mới COM", command=self.on_refresh_com).pack(side=tk.LEFT, padx=2)
         ttk.Button(btn_row, text="Kết nối", command=self.on_ket_noi).pack(side=tk.LEFT, padx=2)
         ttk.Button(btn_row, text="Ngắt", command=self.on_ngat_ket_noi).pack(side=tk.LEFT, padx=2)
@@ -336,7 +635,7 @@ class AppTichHop:
     # ------------------------------------------------------------------
     def _build_tab_lqr_lqg(self) -> None:
         top = ttk.Frame(self.tab_lqr)
-        top.pack(fill=tk.X, pady=(0, 6))
+        top.pack(fill=tk.X, pady=(0, 4))
 
         grp_mode = ttk.LabelFrame(top, text="Chế độ STM32 (SET_CTRL_MODE = 22)", padding=6)
         grp_mode.pack(side=tk.LEFT, fill=tk.Y, padx=(0, 6))
@@ -349,57 +648,75 @@ class AppTichHop:
             row=2, column=0, columnspan=3, sticky=tk.EW, pady=(6, 0)
         )
 
-        grp_sim = ttk.LabelFrame(top, text="Mô phỏng 3 chế độ (tich_hop.lqg.mo_phong)", padding=6)
+        grp_sim = ttk.LabelFrame(top, text="Mô phỏng 3 chế độ (tich_hop.lqg.mo_phong — khớp C4_so_sanh.csv)", padding=6)
         grp_sim.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+
+        ttk.Label(grp_sim, text="Bộ gains:").grid(row=0, column=0, sticky=tk.W)
+        cmb_gains = ttk.Combobox(
+            grp_sim,
+            textvariable=self.var_gains_profile,
+            values=(self.GAINS_V2_LABEL, self.GAINS_V1_LABEL),
+            state="readonly",
+            width=36,
+        )
+        cmb_gains.grid(row=0, column=1, sticky=tk.W, padx=(4, 8))
+        cmb_gains.bind("<<ComboboxSelected>>", lambda _e: self._update_gains_hint())
 
         ttk.Checkbutton(
             grp_sim,
-            text="Dùng quỹ đạo sau lập lịch (pha viết d2, tối đa 25s)",
+            text="Dùng quỹ đạo sau lập lịch (toàn pha d2)",
             variable=self.var_sim_dung_lich,
-        ).grid(row=0, column=0, columnspan=2, sticky=tk.W)
+        ).grid(row=0, column=2, sticky=tk.W)
+
         ttk.Checkbutton(
             grp_sim,
             text="Bật bù trước biến dạng (+BT)",
             variable=self.var_sim_bu_truoc,
-        ).grid(row=0, column=2, sticky=tk.W, padx=6)
+        ).grid(row=1, column=0, sticky=tk.W)
         ttk.Checkbutton(
             grp_sim,
-            text="LQG dùng tau_ff (tắt = LQG_v2(0) khớp firmware)",
+            text="LQG dùng tau_ff (tắt = LQG_v2_fw(tau=0) khớp FW)",
             variable=self.var_sim_tau_lqg,
-        ).grid(row=1, column=0, columnspan=2, sticky=tk.W)
+        ).grid(row=1, column=1, sticky=tk.W, padx=4)
 
-        ttk.Label(grp_sim, text="Khớp vẽ:").grid(row=1, column=2, sticky=tk.W, padx=6)
+        j_box = ttk.Frame(grp_sim)
+        j_box.grid(row=1, column=2, sticky=tk.W)
+        ttk.Label(j_box, text="Khớp vẽ:").pack(side=tk.LEFT)
         cmb_j = ttk.Combobox(
-            grp_sim,
+            j_box,
             textvariable=self.var_sim_joint,
             values=[f"J{i}" for i in range(1, 7)],
-            width=6,
+            width=5,
             state="readonly",
         )
-        cmb_j.grid(row=1, column=3, sticky=tk.W)
+        cmb_j.pack(side=tk.LEFT, padx=4)
         cmb_j.bind("<<ComboboxSelected>>", lambda _e: self._draw_lqr_plots())
+
         ttk.Button(grp_sim, text="Mô phỏng 3 chế độ", command=self.on_mo_phong_3_che_do).grid(
-            row=0, column=4, rowspan=2, padx=(10, 0), sticky=tk.NS
+            row=0, column=3, rowspan=2, padx=(10, 0), sticky=tk.NS
+        )
+        ttk.Label(grp_sim, textvariable=self.var_gains_info, foreground="#1F4E79", font=("Consolas", 8)).grid(
+            row=2, column=0, columnspan=4, sticky=tk.W, pady=(4, 0)
         )
 
         bot = ttk.LabelFrame(
             self.tab_lqr,
-            text="Bảng chỉ số mô phỏng (Chỉ encoder — KHÔNG IMU; thông số cơ học giả định tạm)",
+            text="Bảng chỉ số mô phỏng trên toàn pha viết (Chỉ encoder — KHÔNG IMU; thông số cơ học giả định tạm)",
             padding=4,
         )
-        bot.pack(side=tk.BOTTOM, fill=tk.X, pady=(6, 0))
+        bot.pack(side=tk.BOTTOM, fill=tk.X, pady=(4, 0))
         cols = ("mode", "tcp_rms", "tcp_max", "eq_rms", "ev_rms", "psd_rms", "psd_pk", "u_rms", "xung_s")
         self.tree_sim = ttk.Treeview(bot, columns=cols, show="headings", height=3)
         headers = [
-            ("mode", "Chế độ", 150),
-            ("tcp_rms", "TCP RMS (mm)", 110),
-            ("tcp_max", "TCP max (mm)", 110),
-            ("eq_rms", "e_q RMS max (mrad)", 130),
-            ("ev_rms", "e_v RMS max (rad/s)", 135),
-            ("psd_rms", "PSD e_v 1-100Hz", 125),
-            ("psd_pk", "Đỉnh PSD (Hz)", 110),
-            ("u_rms", "u RMS max (mrad)", 125),
-            ("xung_s", "Tổng xung_bu/s", 115),
+            ("mode", "Chế độ", 175),
+            ("tcp_rms", "TCP RMS (mm)", 105),
+            ("tcp_max", "TCP max (mm)", 105),
+            ("eq_rms", "e_q RMS max (mrad)", 125),
+            ("ev_rms", "e_v RMS max (rad/s)", 130),
+            ("psd_rms", "PSD e_v 1-100Hz", 120),
+            ("psd_pk", "Đỉnh PSD (Hz)", 105),
+            ("u_rms", "u RMS max (mrad)", 120),
+            ("xung_s", "Tổng xung_bu/s", 110),
         ]
         for c, h, w in headers:
             self.tree_sim.heading(c, text=h)
@@ -408,11 +725,26 @@ class AppTichHop:
 
         mid = ttk.Frame(self.tab_lqr)
         mid.pack(fill=tk.BOTH, expand=True)
-        self.fig_lqr = Figure(figsize=(10.5, 3.6), dpi=90)
+        self.fig_lqr = Figure(figsize=(10.5, 3.8), dpi=92)
         self.axes_lqr = self.fig_lqr.subplots(2, 2)
         self.canvas_lqr = FigureCanvasTkAgg(self.fig_lqr, master=mid)
         self.canvas_lqr.get_tk_widget().pack(fill=tk.BOTH, expand=True)
         self._draw_lqr_plots()
+
+    def _selected_gains_pair(self) -> Tuple[Dict[str, Any], Any, str]:
+        if self.var_gains_profile.get() == self.GAINS_V1_LABEL:
+            return self._gains_v1, False, "v1"
+        return self._gains_v2, self._lqr_v2, "v2"
+
+    def _update_gains_hint(self) -> None:
+        g_sel, lqr_sel, tag = self._selected_gains_pair()
+        sha_lqg = str(g_sel.get("sha256", ""))[:12]
+        if tag == "v2":
+            sha_lqr = str(lqr_sel.get("sha256", ""))[:12]
+            txt = f"Bộ gains: LQG v2 (lqg_gains_v2.h, SHA={sha_lqg}) | LQR v2 (lqr_gains.h, SHA={sha_lqr})"
+        else:
+            txt = f"Bộ gains: LQG v1 gốc (lqg_gains.h, SHA={sha_lqg}) | LQR proxy v1 (lqr_gains=False)"
+        self.var_gains_info.set(txt)
 
     def _draw_lqr_plots(self) -> None:
         j_idx = max(0, min(5, int(self.var_sim_joint.get().replace("J", "")) - 1))
@@ -422,24 +754,29 @@ class AppTichHop:
                 axes[r, c].clear()
                 axes[r, c].grid(True, linestyle=":", alpha=0.5)
 
-        axes[0, 0].set_title(f"VÀO vị trí q (rad) — J{j_idx + 1}")
-        axes[0, 1].set_title(f"VÀO vận tốc v (rad/s) — J{j_idx + 1}")
-        axes[1, 0].set_title(f"RA điều khiển u (mrad) & xung bù — J{j_idx + 1}")
-        axes[1, 1].set_title(f"RA sai lệch e_q (mrad) & e_v (rad/s) — J{j_idx + 1}")
+        sfx = ""
+        if self.sim_meta_info.get("plot_window_note"):
+            sfx = f" ({self.sim_meta_info['plot_window_note']})"
+        axes[0, 0].set_title(f"VÀO vị trí q (rad) — J{j_idx + 1}{sfx}", fontsize=9.5)
+        axes[0, 1].set_title(f"VÀO vận tốc v (rad/s) — J{j_idx + 1}", fontsize=9.5)
+        axes[1, 0].set_title(f"RA điều khiển u (mrad) & xung bù — J{j_idx + 1}", fontsize=9.5)
+        axes[1, 1].set_title(f"RA sai lệch e_q (mrad) & e_v (rad/s) — J{j_idx + 1}", fontsize=9.5)
 
-        if self.sim_results:
+        if self.sim_plot_results:
             colors = {"KHONG": "#555555", "LQR": "#1F77B4", "LQG": "#D62728"}
-            first = next(iter(self.sim_results.values()))
+            first = next(iter(self.sim_plot_results.values()))
             t = first["t_s"]
-            axes[0, 0].plot(t, first["q_ref"][:, j_idx], "k--", linewidth=1.2, label="q_ref")
-            axes[0, 1].plot(t, first["v_ref"][:, j_idx], "k--", linewidth=1.2, label="v_ref")
+            stride = max(1, len(t) // 3000)
+            ts = t[::stride]
+            axes[0, 0].plot(ts, first["q_ref"][::stride, j_idx], "k--", linewidth=1.2, label="q_ref")
+            axes[0, 1].plot(ts, first["v_ref"][::stride, j_idx], "k--", linewidth=1.2, label="v_ref")
 
-            for name, entry in self.sim_results.items():
+            for name, entry in self.sim_plot_results.items():
                 col = colors.get(name, "#2CA02C")
-                axes[0, 0].plot(t, entry["q_enc"][:, j_idx], color=col, linewidth=1.1, label=f"q_enc {name}")
-                axes[0, 1].plot(t, entry["v_enc"][:, j_idx], color=col, linewidth=1.1, label=f"v_enc {name}")
-                axes[1, 0].plot(t, entry["u"][:, j_idx] * 1000.0, color=col, linewidth=1.1, label=f"u {name}")
-                axes[1, 1].plot(t, entry["e_q"][:, j_idx] * 1000.0, color=col, linewidth=1.1, label=f"e_q {name}")
+                axes[0, 0].plot(ts, entry["q_enc"][::stride, j_idx], color=col, linewidth=1.1, label=f"q_enc {name}")
+                axes[0, 1].plot(ts, entry["v_enc"][::stride, j_idx], color=col, linewidth=1.1, label=f"v_enc {name}")
+                axes[1, 0].plot(ts, entry["u"][::stride, j_idx] * 1000.0, color=col, linewidth=1.1, label=f"u {name}")
+                axes[1, 1].plot(ts, entry["e_q"][::stride, j_idx] * 1000.0, color=col, linewidth=1.1, label=f"e_q {name}")
 
             for r in range(2):
                 for c in range(2):
@@ -535,18 +872,19 @@ class AppTichHop:
     # Hành động & làm mới trạng thái
     # ------------------------------------------------------------------
     def _refresh_status_views(self) -> None:
+        baud_txt = f"{self.var_baud.get().strip() or DEFAULT_BAUDRATE} {SERIAL_FORMAT}"
         if self.ctl.connected:
-            conn_txt = f"Kết nối: {self.ctl.port_name}"
+            conn_txt = f"Kết nối: {self.ctl.port_name} ({baud_txt})"
         else:
-            conn_txt = "Kết nối: Chưa kết nối (" + ("GIẢ LẬP" if self.ctl.gia_lap else "COM") + ")"
+            conn_txt = f"Kết nối: Chưa kết nối ({'GIẢ LẬP' if self.ctl.gia_lap else 'COM'} | {baud_txt})"
         self.var_banner_conn.set(conn_txt)
 
         if self.quy_dao is None:
             self.var_banner_qd.set("Quỹ đạo: Chưa tạo")
         else:
-            ik_err = int((self.quy_dao.meta.get("ik") or {}).get("n_failed", 0) or 0)
+            ik_err = int((self.quy_dao.meta.get("ik") or {}).get("failed_count", 0) or 0)
             self.var_banner_qd.set(
-                f"Quỹ đạo '{self.quy_dao.meta.get('chuoi', '')}': {len(self.quy_dao)} điểm | IK lỗi: {ik_err}"
+                f"Quỹ đạo '{self.quy_dao.meta.get('chuoi', '')}': {len(self.quy_dao)} nút d1 | IK lỗi: {ik_err}"
             )
 
         if self.ke_hoach is None:
@@ -554,7 +892,7 @@ class AppTichHop:
         else:
             st = "ĐẠT" if self.ke_hoach.ok else "KHÔNG ĐẠT"
             self.var_banner_kh.set(
-                f"Khả thi: {st} ({self.ke_hoach.n_segments} MOVE, {self.ke_hoach.duration_s:.1f}s)"
+                f"Khả thi: {st} ({self.ke_hoach.n_segments} MOVE | viết {self.ke_hoach.thoi_gian_viet_s:.1f}s / tổng {self.ke_hoach.duration_s:.1f}s)"
             )
 
         mode_name = CHE_DO.get(self.ctl.ctrl_mode, str(self.ctl.ctrl_mode))
@@ -567,7 +905,6 @@ class AppTichHop:
             f"| PAUSED={int(self.ctl.paused)} | FAULTS={self.ctl.faults} | QUEUE={self.ctl.queue_estimate}"
         )
 
-        # Cập nhật bảng 6 khớp
         for row_id in self.tree_joints.get_children():
             self.tree_joints.delete(row_id)
         ts = self.ctl._mods["thong_so_robot"]
@@ -583,7 +920,6 @@ class AppTichHop:
                 ),
             )
 
-        # Đồng bộ log điều khiển
         self.txt_ctrl_log.delete("1.0", tk.END)
         if self.ctl.logs:
             self.txt_ctrl_log.insert(tk.END, "\n".join(self.ctl.logs[-100:]) + "\n")
@@ -594,18 +930,24 @@ class AppTichHop:
         if self.quy_dao is not None:
             qd = self.quy_dao
             ik_meta = qd.meta.get("ik") or {}
+            ht = self.hien_thi or {}
+            ptd_len = len(ht["processed_true_dense"]) if ht.get("processed_true_dense") is not None else len(qd)
             lines.append(f"Chuỗi: '{qd.meta.get('chuoi', '')}' | Cỡ chữ: {qd.meta.get('co_chu_mm')} mm")
-            lines.append(f"Số điểm: {len(qd)} | Số phần: {len(qd.tach_cac_phan())}")
-            lines.append(f"Thời lượng video QuyDao: {float(qd.t_s[-1]):.2f} s")
-            lines.append(f"Bút xuống: {int(np.sum(qd.but_xuong))}/{len(qd)} điểm | Điểm lỗi IK: {int(ik_meta.get('n_failed', 0) or 0)}")
-            if qd.q_deg is None:
-                lines.append("CẢNH BÁO: Không giải được IK cho một số điểm!")
+            lines.append(f"Nút d1: {len(qd)} | Đã xử lý dày: {ptd_len} | Số phần: {len(qd.tach_cac_phan())}")
+            lines.append(f"Thời lượng video QuyDao: {float(qd.t_s[-1]):.2f} s | IK lỗi: {int(ik_meta.get('failed_count', 0) or 0)}")
         if self.ke_hoach is not None:
             kh = self.ke_hoach
             lines.append("-" * 38)
-            lines.append(f"Kiểm tra khả thi: {'ĐẠT' if kh.ok else 'KHÔNG ĐẠT'}")
-            lines.append(f"Lập lịch: {kh.n_points} điểm | {kh.n_segments} khung MOVE (28B/khung)")
-            lines.append(f"Thời gian d1/d2/d3: {kh.phase_durations_s[0]:.2f} / {kh.phase_durations_s[1]:.2f} / {kh.phase_durations_s[2]:.2f} s")
+            lines.append(f"Khả thi: {'ĐẠT' if kh.ok else 'KHÔNG ĐẠT'} ({kh.che_do_lap_lich}, dt={kh.dt_us_thuc_te / 1000.0:g} ms)")
+            lines.append(f"Lập lịch: {kh.n_points} điểm | {kh.n_segments} khung MOVE (28B)")
+            lines.append(f"Giới hạn: V={kh.v_max_rps:g} vòng/s ({max(kh.max_rate)} step/s), A={kh.a_max_rps2:g} vòng/s² ({max(kh.max_accel)} step/s²)")
+            lines.append(f"Tổng thời gian: {kh.duration_s:.2f} s")
+            lines.append(f"  - Thời gian viết (bút xuống): {kh.thoi_gian_viet_s:.2f} s")
+            lines.append(
+                f"  - Thời gian di chuyển: {kh.thoi_gian_di_chuyen_s:.2f} s "
+                f"(nhấc bút d2: {kh.thoi_gian_nhac_but_s:.2f} s + nối Home d1/d3: {kh.thoi_gian_noi_home_s:.2f} s)"
+            )
+            lines.append(f"  - Pha d1 / d2 / d3: {kh.phase_durations_s[0]:.2f} / {kh.phase_durations_s[1]:.2f} / {kh.phase_durations_s[2]:.2f} s")
             lines.append(f"Bù trước biến dạng: {'BẬT' if kh.bu_truoc else 'TẮT'}")
             for iss in kh.issues:
                 lines.append(f"[LỖI] {iss}")
@@ -634,7 +976,7 @@ class AppTichHop:
             if vz is not None:
                 vi_tri["z_mm"] = vz
 
-            self.quy_dao = tao_quy_dao(
+            self.quy_dao, self.hien_thi = tao_quy_dao_kem_hien_thi(
                 chuoi,
                 co_chu_mm=co_chu,
                 khoang_chu=kc_chu,
@@ -642,6 +984,7 @@ class AppTichHop:
                 vi_tri_giay=vi_tri,
             )
             self.ke_hoach = None
+            self._populate_b1_b3x_table()
             self._draw_ghep_chu_plot()
             self._update_ghep_info_box()
             self._refresh_status_views()
@@ -657,15 +1000,19 @@ class AppTichHop:
                     return None
             assert self.quy_dao is not None
             spacing = float(_parse_float(self.var_spacing.get(), "Bước d1", DEFAULT_SPACING_MM) or DEFAULT_SPACING_MM)
-            vmax = _parse_int(self.var_vmax.get(), "V max")
-            amax = _parse_int(self.var_amax.get(), "A max")
+            v_rps = float(_parse_float(self.var_vmax_rps.get(), "V max (vòng/s)", DEFAULT_VMAX_RPS) or DEFAULT_VMAX_RPS)
+            a_rps2 = float(_parse_float(self.var_amax_rps2.get(), "A max (vòng/s²)", DEFAULT_AMAX_RPS2) or DEFAULT_AMAX_RPS2)
+            che_do = "excel_cycle" if self.var_plan_mode.get() == self.PLAN_EXCEL_LABEL else "fit_timing"
+
             self.ke_hoach = kiem_tra_quy_dao(
                 self.quy_dao,
                 spacing_mm=spacing,
-                max_rate=vmax,
-                max_accel=amax,
+                v_max_rps=v_rps,
+                a_max_rps2=a_rps2,
                 bu_truoc=bool(self.var_bu_truoc.get()),
+                che_do_lap_lich=che_do,
             )
+            self._update_limits_hint()
             self._update_ghep_info_box()
             self._refresh_status_views()
             return self.ke_hoach
@@ -710,7 +1057,8 @@ class AppTichHop:
             if self.ctl.gia_lap:
                 self.ctl.ket_noi_gia_lap()
             else:
-                self.ctl.ket_noi_com(self.var_com_port.get(), int(self.var_baud.get()))
+                baud = int(round(float(self.var_baud.get().strip() or DEFAULT_BAUDRATE)))
+                self.ctl.ket_noi_com(self.var_com_port.get(), baud)
             self._refresh_status_views()
         except Exception as exc:
             self._show_error("Lỗi kết nối", exc)
@@ -771,22 +1119,11 @@ class AppTichHop:
             use_plan = bool(self.var_sim_dung_lich.get()) and (self.ke_hoach is not None) and self.ke_hoach.ok
             if use_plan and self.ke_hoach is not None:
                 kh = self.ke_hoach
-                bt_idx = np.flatnonzero(kh.but_xuong_planned)
-                if len(bt_idx):
-                    i0 = max(0, int(bt_idx[0]) - 50)
-                    i1 = kh.n_points
-                else:
-                    n1, n2, _ = kh.phase_points
-                    i0 = max(0, int(n1) - 1) if n2 > 0 else 0
-                    i1 = min(kh.n_points, i0 + int(n2)) if n2 > 0 else kh.n_points
+                n1, n2, _ = kh.phase_points
+                i0 = max(0, int(n1) - 1) if n2 > 0 else 0
+                i1 = min(kh.n_points, i0 + int(n2)) if n2 > 0 else kh.n_points
                 pts = kh.points_goc[i0:i1]
                 pd_sub = kh.but_xuong_planned[i0:i1]
-                # Giới hạn 25 giây đầu chứa pha bút xuống để vẽ và tính 1 kHz phản hồi nhanh trên UI
-                t_rel = pts[:, 0] - pts[0, 0]
-                keep = t_rel <= 25.0
-                if np.sum(keep) >= 10:
-                    pts = pts[keep]
-                    pd_sub = pd_sub[keep]
                 t_arr = pts[:, 0] - pts[0, 0]
                 q_rad = np.radians(pts[:, 1:7])
                 pd_arr = pd_sub if np.any(pd_sub) else None
@@ -798,20 +1135,124 @@ class AppTichHop:
                 q_rad = np.radians(self.quy_dao.q_deg)
                 pd_arr = self.quy_dao.but_xuong
 
+            g_sel, lqr_sel, tag = self._selected_gains_pair()
             bu_on = bool(self.var_sim_bu_truoc.get())
             tau_on = bool(self.var_sim_tau_lqg.get())
-            self.sim_time_range = (float(t_arr[0]), float(t_arr[-1]))
-            self.sim_results = mo_phong_3_che_do(
-                q_rad,
-                t_arr,
-                but_xuong=pd_arr,
-                bu_truoc=bu_on,
-                use_tau_lqg=tau_on,
-                luu_lich_su=True,
-            )
+            self._update_gains_hint()
+            self.sim_metrics = None
+            self.sim_plot_results = None
+            gc.collect()
+
+            dur_total = float(t_arr[-1] - t_arr[0])
+            # 1) Tính chỉ số trên toàn pha viết bằng luu_lich_su=False (nếu quá dài >150s hoặc thiếu RAM commit, dùng tối đa 120s đại diện)
+            t_eval, q_eval, pd_eval = t_arr, q_rad, pd_arr
+            metrics_scope = f"toàn pha {dur_total:.1f}s"
+            if dur_total > 150.0:
+                bt_idx_m = np.flatnonzero(pd_arr) if pd_arr is not None else np.array([], dtype=int)
+                m0 = max(0, int(bt_idx_m[0]) - 20) if len(bt_idx_m) else 0
+                t_sub_m = t_arr[m0:] - t_arr[m0]
+                keep_m = t_sub_m <= 120.0
+                t_eval = t_sub_m[keep_m]
+                q_eval = q_rad[m0:][keep_m]
+                pd_eval = pd_arr[m0:][keep_m] if pd_arr is not None else None
+                metrics_scope = f"mẫu {float(t_eval[-1]):.0f}s/{dur_total:.1f}s"
+
+            try:
+                self.sim_metrics = mo_phong_3_che_do(
+                    q_eval,
+                    t_eval,
+                    gains=g_sel,
+                    lqr_gains=lqr_sel,
+                    but_xuong=pd_eval,
+                    bu_truoc=bu_on,
+                    use_tau_lqg=tau_on,
+                    quantize=True,
+                    delay_s=0.00048,
+                    mass_scale=1.0,
+                    k_scale=1.0,
+                    luu_lich_su=False,
+                )
+            except MemoryError:
+                gc.collect()
+                bt_idx_m = np.flatnonzero(pd_eval) if pd_eval is not None else np.array([], dtype=int)
+                m0 = max(0, int(bt_idx_m[0]) - 20) if len(bt_idx_m) else 0
+                t_sub_m = t_eval[m0:] - t_eval[m0]
+                keep_m = t_sub_m <= 60.0
+                t_eval = t_sub_m[keep_m]
+                q_eval = q_eval[m0:][keep_m]
+                pd_eval = pd_eval[m0:][keep_m] if pd_eval is not None else None
+                metrics_scope = f"mẫu {float(t_eval[-1]):.0f}s/{dur_total:.1f}s"
+                self.sim_metrics = mo_phong_3_che_do(
+                    q_eval,
+                    t_eval,
+                    gains=g_sel,
+                    lqr_gains=lqr_sel,
+                    but_xuong=pd_eval,
+                    bu_truoc=bu_on,
+                    use_tau_lqg=tau_on,
+                    quantize=True,
+                    delay_s=0.00048,
+                    mass_scale=1.0,
+                    k_scale=1.0,
+                    luu_lich_su=False,
+                )
+
+            # 2) Lấy đường cong vẽ đồ thị VÀO/RA (cửa sổ tối đa 20s để tiết kiệm RAM X float32)
+            dur_eval = float(t_eval[-1] - t_eval[0])
+            if dur_eval <= 20.0:
+                plot_res = mo_phong_3_che_do(
+                    q_eval,
+                    t_eval,
+                    gains=g_sel,
+                    lqr_gains=lqr_sel,
+                    but_xuong=pd_eval,
+                    bu_truoc=bu_on,
+                    use_tau_lqg=tau_on,
+                    quantize=True,
+                    delay_s=0.00048,
+                    mass_scale=1.0,
+                    k_scale=1.0,
+                    luu_lich_su=True,
+                )
+                win_note = metrics_scope
+            else:
+                bt_idx = np.flatnonzero(pd_eval) if pd_eval is not None else np.array([], dtype=int)
+                p0 = max(0, int(bt_idx[0]) - 20) if len(bt_idx) else 0
+                t_sub = t_eval[p0:] - t_eval[p0]
+                keep = t_sub <= 20.0
+                t_win = t_sub[keep]
+                q_win = q_eval[p0:][keep]
+                pd_win = pd_eval[p0:][keep] if pd_eval is not None else None
+                plot_res = mo_phong_3_che_do(
+                    q_win,
+                    t_win,
+                    gains=g_sel,
+                    lqr_gains=lqr_sel,
+                    but_xuong=pd_win,
+                    bu_truoc=bu_on,
+                    use_tau_lqg=tau_on,
+                    quantize=True,
+                    delay_s=0.00048,
+                    mass_scale=1.0,
+                    k_scale=1.0,
+                    luu_lich_su=True,
+                )
+                win_note = f"vẽ {float(t_win[-1]):.0f}s | bảng {metrics_scope}"
+
+            self.sim_plot_results = plot_res
+            self.sim_meta_info = {
+                "gains_tag": tag,
+                "gains_sha": g_sel.get("sha256"),
+                "lqr_sha": lqr_sel.get("sha256") if isinstance(lqr_sel, dict) else None,
+                "duration_s": dur_total,
+                "plot_window_note": win_note,
+                "bu_truoc": bu_on,
+                "use_tau_lqg": tau_on,
+            }
             self._populate_sim_table()
             self._draw_lqr_plots()
-            return self.sim_results
+            gc.collect()
+            return self.sim_metrics
         except Exception as exc:
             self._show_error("Lỗi mô phỏng 3 chế độ", exc)
             return None
@@ -819,15 +1260,24 @@ class AppTichHop:
     def _populate_sim_table(self) -> None:
         for row_id in self.tree_sim.get_children():
             self.tree_sim.delete(row_id)
-        if not self.sim_results:
+        if not self.sim_metrics:
             return
+        tag = self.sim_meta_info.get("gains_tag", "v2")
         bt_sfx = "+BT" if self.var_sim_bu_truoc.get() else ""
-        tau_lbl = "tau" if (self.var_sim_bu_truoc.get() and self.var_sim_tau_lqg.get()) else "0"
-        for name, entry in self.sim_results.items():
+        tau_on = bool(self.var_sim_bu_truoc.get() and self.var_sim_tau_lqg.get())
+        for name, entry in self.sim_metrics.items():
             m = entry["metrics"]
-            lbl = f"{name}{bt_sfx}" if name != "LQG" else f"LQG_v2({tau_lbl}){bt_sfx}"
-            tcp_rms = f"{m['TCP_RMS_mm']:.4f}" if m["TCP_RMS_mm"] is not None else "-"
-            tcp_max = f"{m['TCP_max_mm']:.4f}" if m["TCP_max_mm"] is not None else "-"
+            if name == "KHONG":
+                lbl = f"KHONG{bt_sfx}"
+            elif name == "LQR":
+                lbl = (f"LQR{bt_sfx}" if tag == "v2" else f"LQR_proxy_v1{bt_sfx}")
+            else:
+                if tag == "v2":
+                    lbl = (f"LQG_v2_pc(tau){bt_sfx}" if tau_on else f"LQG_v2_fw(tau=0){bt_sfx}")
+                else:
+                    lbl = f"LQG_goc_v1{bt_sfx}"
+            tcp_rms = f"{m['TCP_RMS_mm']:.5f}" if m["TCP_RMS_mm"] is not None else "-"
+            tcp_max = f"{m['TCP_max_mm']:.5f}" if m["TCP_max_mm"] is not None else "-"
             eq_rms = f"{float(np.max(m['e_q_RMS_rad'])) * 1000.0:.3f}" if m["e_q_RMS_rad"] is not None else "-"
             ev_rms = f"{float(np.max(m['e_v_RMS_rad_s'])):.4f}" if m["e_v_RMS_rad_s"] is not None else "-"
             psd_rms = f"{float(np.max(m['e_v_psd_band_rms'])):.4f}" if m["e_v_psd_band_rms"] is not None else "-"
@@ -949,7 +1399,7 @@ def _grab_tk_window_win32(root: tk.Tk):
 
 
 def _chup_anh_cac_tab(out_dir: Path) -> List[Path]:
-    """Tự động chạy bài mẫu ở chế độ Giả lập và chụp đủ 4 tab vào out_dir/A2_*.png."""
+    """Tự động chạy bài mẫu ('A' 40 mm) với đúng mặc định thật của GUI/C4 và chụp đủ 4 tab."""
     import ctypes
     import time
 
@@ -963,10 +1413,10 @@ def _chup_anh_cac_tab(out_dir: Path) -> List[Path]:
     app = AppTichHop(root, raise_errors=True)
     app.var_chuoi.set("A")
     app.var_co_chu.set("40")
-    root.geometry("1320x840+40+30")
+    root.geometry("1420x880+30+20")
     root.update()
 
-    # Chuẩn bị đủ dữ liệu thực trên cả 4 tab ở chế độ Giả lập (không COM)
+    # Tạo quỹ đạo + kiểm tra khả thi bằng đúng mặc định giao_dien (50 rps / 10 rps2, fit_timing)
     app.on_tao_va_xem()
     app.on_kiem_tra_kha_thi()
 
@@ -985,7 +1435,11 @@ def _chup_anh_cac_tab(out_dir: Path) -> List[Path]:
 
         app.var_ctrl_mode.set(2)
         app.var_ctrl_ap_dung.set(1)
-        app.on_mo_phong_3_che_do()
+        # Chạy mô phỏng với đúng bộ gains v2 mặc định (lqg_gains_v2.h + lqr_gains.h)
+        sim_m = app.on_mo_phong_3_che_do()
+        assert sim_m is not None
+        assert sim_m["LQG"]["metrics"]["TCP_RMS_mm"] <= sim_m["KHONG"]["metrics"]["TCP_RMS_mm"] + 1e-4
+
         app.nap_cac_log_thuc_nghiem(log_files)
         app._refresh_status_views()
 
@@ -999,7 +1453,7 @@ def _chup_anh_cac_tab(out_dir: Path) -> List[Path]:
             app.notebook.select(tab_idx)
             root.update_idletasks()
             root.update()
-            time.sleep(0.15)
+            time.sleep(0.18)
             root.update()
             img = _grab_tk_window_win32(root)
             dest = out_dir / fname

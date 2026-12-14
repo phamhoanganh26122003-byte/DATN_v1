@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 import importlib.util
 import json
 from pathlib import Path
+import re
 import struct
 import sys
 import threading
@@ -40,14 +41,9 @@ TOOL_ROOT = Path(__file__).resolve().parents[1]
 GIAO_DIEN_ROOT = REPO_ROOT / "giao_dien_dieu_khien_stm32"
 
 RATIOS: Tuple[int, ...] = (18, 70, 100, 33, 21, 1)
-MOTOR_STEP_PULSES_PER_REV: float = 400.0
-SCALES_STEP_PER_DEG: Tuple[float, ...] = tuple(
-    MOTOR_STEP_PULSES_PER_REV * float(r) / 360.0 for r in RATIOS
-)
 DEFAULT_SPACING_MM: float = 2.0
-DEFAULT_DT_S: float = 0.03
-DEFAULT_MAX_RATE: int = 50000
-DEFAULT_MAX_ACCEL: int = 20000
+DEFAULT_DT_S: float = 0.02
+DEFAULT_EXCEL_CYCLE_DT_S: float = 0.03
 
 _GD_LOCK = threading.RLock()
 _GD_MODS: Optional[Dict[str, Any]] = None
@@ -103,6 +99,85 @@ def _load_giao_dien_modules() -> Dict[str, Any]:
             sys.dont_write_bytecode = old_dwb
 
 
+def _doc_mac_dinh_giao_dien() -> Dict[str, Any]:
+    """Đọc baudrate, tỷ lệ step và mặc định/trần Vmax, Amax trực tiếp từ giao_dien_dieu_khien_stm32."""
+    rt_path = GIAO_DIEN_ROOT / "realtime.py"
+    if not rt_path.is_file():
+        raise FileNotFoundError(f"Không tìm thấy realtime.py: {rt_path}")
+    rt_text = rt_path.read_text(encoding="utf-8", errors="replace")
+
+    m_baud = re.search(r'self\.baud_rate\s*=\s*tk\.StringVar\([^)]*value="(\d+)"', rt_text)
+    if not m_baud:
+        m_baud = re.search(r"def open\(self,\s*name,\s*baud=(\d+)\)", rt_text)
+    if not m_baud:
+        raise ValueError("Không đọc được baud mặc định từ giao_dien_dieu_khien_stm32/realtime.py")
+    default_baud = int(m_baud.group(1))
+
+    m_choices = re.search(r"baud_selector\s*=.*?values=\(([^)]+)\)", rt_text, re.S)
+    if m_choices:
+        baud_choices = tuple(re.findall(r'"(\d+)"', m_choices.group(1)))
+    else:
+        baud_choices = ("115200", "230400", "460800", "921600")
+
+    m_vmax = re.search(r"DEFAULT_TRAJ_VMAX_RPS\s*=\s*\(([^)]+)\)", rt_text)
+    m_amax = re.search(r"DEFAULT_TRAJ_AMAX_RPS2\s*=\s*\(([^)]+)\)", rt_text)
+    if not m_vmax or not m_amax:
+        raise ValueError("Không đọc được DEFAULT_TRAJ_VMAX_RPS / AMAX_RPS2 từ realtime.py")
+    default_vmax_rps = float(m_vmax.group(1).split(",")[0].strip())
+    default_amax_rps2 = float(m_amax.group(1).split(",")[0].strip())
+
+    traj = _load_giao_dien_modules()["trajectory"]
+    pulses_per_rev = float(traj.MOTOR_STEP_PULSES_PER_REV)
+    cap_vmax_rps = float(traj.MAX_MOTOR_RPS)
+    cap_amax_rps2 = float(traj.MAX_MOTOR_ACCEL_RPS2)
+    cap_max_rate = int(round(cap_vmax_rps * pulses_per_rev))
+    cap_max_accel = int(round(float(traj.PLANNING_ACCEL_LIMIT)))
+    default_max_rate = int(round(default_vmax_rps * pulses_per_rev))
+    default_max_accel = int(round(default_amax_rps2 * pulses_per_rev))
+
+    return {
+        "baudrate": default_baud,
+        "baud_choices": baud_choices,
+        "serial_format": "8N1",
+        "pulses_per_rev": pulses_per_rev,
+        "default_vmax_rps": default_vmax_rps,
+        "default_amax_rps2": default_amax_rps2,
+        "default_max_rate": default_max_rate,
+        "default_max_accel": default_max_accel,
+        "cap_vmax_rps": cap_vmax_rps,
+        "cap_amax_rps2": cap_amax_rps2,
+        "cap_max_rate": cap_max_rate,
+        "cap_max_accel": cap_max_accel,
+    }
+
+
+_GD_DEFAULTS = _doc_mac_dinh_giao_dien()
+MOTOR_STEP_PULSES_PER_REV: float = float(_GD_DEFAULTS["pulses_per_rev"])
+SCALES_STEP_PER_DEG: Tuple[float, ...] = tuple(
+    MOTOR_STEP_PULSES_PER_REV * float(r) / 360.0 for r in RATIOS
+)
+DEFAULT_BAUDRATE: int = int(_GD_DEFAULTS["baudrate"])
+BAUDRATE_CHOICES: Tuple[str, ...] = tuple(_GD_DEFAULTS["baud_choices"])
+SERIAL_FORMAT: str = str(_GD_DEFAULTS["serial_format"])
+DEFAULT_VMAX_RPS: float = float(_GD_DEFAULTS["default_vmax_rps"])
+DEFAULT_AMAX_RPS2: float = float(_GD_DEFAULTS["default_amax_rps2"])
+DEFAULT_MAX_RATE: int = int(_GD_DEFAULTS["default_max_rate"])
+DEFAULT_MAX_ACCEL: int = int(_GD_DEFAULTS["default_max_accel"])
+CAP_VMAX_RPS: float = float(_GD_DEFAULTS["cap_vmax_rps"])
+CAP_AMAX_RPS2: float = float(_GD_DEFAULTS["cap_amax_rps2"])
+CAP_MAX_RATE: int = int(_GD_DEFAULTS["cap_max_rate"])
+CAP_MAX_ACCEL: int = int(_GD_DEFAULTS["cap_max_accel"])
+BAUDRATE_SOURCE: str = (
+    f"giao_dien_dieu_khien_stm32/realtime.py (L926, L1812) & firmware STM32 ({DEFAULT_BAUDRATE} {SERIAL_FORMAT})"
+)
+LIMITS_SOURCE: str = (
+    f"Mặc định: giao_dien/realtime.py L426-427 ({DEFAULT_VMAX_RPS:g} vòng/s = {DEFAULT_MAX_RATE} step/s, "
+    f"{DEFAULT_AMAX_RPS2:g} vòng/s² = {DEFAULT_MAX_ACCEL} step/s²); "
+    f"Trần: giao_dien/modules/trajectory.py L78-83 Firmware v31 ({CAP_VMAX_RPS:g} vòng/s = {CAP_MAX_RATE} step/s, "
+    f"{CAP_AMAX_RPS2:g} vòng/s² = {CAP_MAX_ACCEL} step/s²)"
+)
+
+
 def _normalize_axis_limits(val: int | Sequence[int], label: str) -> Tuple[int, ...]:
     if isinstance(val, (int, float, np.integer, np.floating)):
         v = int(round(float(val)))
@@ -134,8 +209,16 @@ class KeHoachChay:
     scales: Tuple[float, ...] = SCALES_STEP_PER_DEG
     spacing_mm: float = DEFAULT_SPACING_MM
     dt_s: float = DEFAULT_DT_S
+    dt_us_thuc_te: int = 20000
+    che_do_lap_lich: str = "fit_timing"
+    v_max_rps: float = DEFAULT_VMAX_RPS
+    a_max_rps2: float = DEFAULT_AMAX_RPS2
     max_rate: Tuple[int, ...] = (DEFAULT_MAX_RATE,) * 6
     max_accel: Tuple[int, ...] = (DEFAULT_MAX_ACCEL,) * 6
+    thoi_gian_viet_s: float = 0.0
+    thoi_gian_nhac_but_s: float = 0.0
+    thoi_gian_noi_home_s: float = 0.0
+    thoi_gian_di_chuyen_s: float = 0.0
 
     @property
     def duration_s(self) -> float:
@@ -158,6 +241,7 @@ def _kiem_tra_an_toan_nang_cao(
     scales: Tuple[float, ...],
     rates: Tuple[int, ...],
     accels: Tuple[int, ...],
+    interval_us: int = 20000,
 ) -> Tuple[List[str], List[str]]:
     """Chạy 5 bước kiểm tra an toàn nâng cao khớp realtime.py L6435-6518."""
     issues: List[str] = []
@@ -168,7 +252,7 @@ def _kiem_tra_an_toan_nang_cao(
 
     try:
         jerk_res = traj.preflight_jerk_accel_feasibility_check(
-            checked, scales, max_rate=rates, max_accel=accels, interval_us=30000
+            checked, scales, max_rate=rates, max_accel=accels, interval_us=int(interval_us)
         )
         if not jerk_res.get("feasible", True):
             raw_issues = jerk_res.get("issues", [])
@@ -257,19 +341,65 @@ def _uoc_luong_but_xuong_planned(
     return mask
 
 
+def _tao_ke_hoach_loi(
+    *,
+    issues: List[str],
+    warnings: List[str],
+    info: Dict[str, Any],
+    bu_truoc: bool,
+    spacing_mm: float,
+    dt_s: float,
+    dt_us_thuc_te: int,
+    che_do_lap_lich: str,
+    v_max_rps: float,
+    a_max_rps2: float,
+    rates: Tuple[int, ...],
+    accels: Tuple[int, ...],
+) -> KeHoachChay:
+    return KeHoachChay(
+        ok=False,
+        points=np.empty((0, 7), dtype=np.float64),
+        points_goc=np.empty((0, 7), dtype=np.float64),
+        but_xuong_planned=np.empty((0,), dtype=bool),
+        segments=[],
+        prepacked_payloads=[],
+        phase_durations_s=(0.0, 0.0, 0.0),
+        phase_points=(0, 0, 0),
+        preflight={"is_valid": False, "errors": list(issues)},
+        issues=issues,
+        warnings=warnings,
+        info=info,
+        bu_truoc=bool(bu_truoc),
+        spacing_mm=float(spacing_mm),
+        dt_s=float(dt_s),
+        dt_us_thuc_te=int(dt_us_thuc_te),
+        che_do_lap_lich=str(che_do_lap_lich),
+        v_max_rps=float(v_max_rps),
+        a_max_rps2=float(a_max_rps2),
+        max_rate=rates,
+        max_accel=accels,
+    )
+
+
 def kiem_tra_quy_dao(
     qd: QuyDao,
     *,
     spacing_mm: float = DEFAULT_SPACING_MM,
-    dt_s: float = DEFAULT_DT_S,
-    max_rate: int | Sequence[int] = DEFAULT_MAX_RATE,
-    max_accel: int | Sequence[int] = DEFAULT_MAX_ACCEL,
+    dt_s: Optional[float] = None,
+    v_max_rps: Optional[float] = None,
+    a_max_rps2: Optional[float] = None,
+    max_rate: Optional[int | Sequence[int]] = None,
+    max_accel: Optional[int | Sequence[int]] = None,
     bu_truoc: bool = False,
+    che_do_lap_lich: str = "fit_timing",
     part_index: Optional[int] = None,
 ) -> KeHoachChay:
     """Chạy kiểm tra khả thi và lập lịch của bảng điều khiển trực tiếp từ QuyDao trong RAM.
 
-    Hoàn toàn KHÔNG đọc/ghi Excel.
+    Hỗ trợ 2 bộ lập lịch của giao_dien_dieu_khien_stm32/modules/trajectory.py (KHÔNG qua Excel):
+    - 'fit_timing' (mặc định, dt_s=0.02 s): nối Home (d1) + fit_timing trực tiếp trên q_deg (d2) + về Home (d3).
+      Khớp số liệu đánh giá C4 và tách rành mạch thời gian viết vs di chuyển.
+    - 'excel_cycle' (dt_s=0.03 s): chu trình spline C2 chia bước spacing_mm + tự hạ dt_us=10ms khi góc nhọn.
     """
     qd.validate()
     if part_index is not None:
@@ -279,61 +409,151 @@ def kiem_tra_quy_dao(
     else:
         qd_use = qd
 
+    if che_do_lap_lich not in ("fit_timing", "excel_cycle"):
+        raise ValueError(f"che_do_lap_lich phải là 'fit_timing' hoặc 'excel_cycle', nhận '{che_do_lap_lich}'")
+
     mods = _load_giao_dien_modules()
     traj = mods["trajectory"]
     proto = mods["protocol"]
     ts_mod = mods["thong_so_robot"]
 
-    rates = _normalize_axis_limits(max_rate, "V max STEP/s")
-    accels = _normalize_axis_limits(max_accel, "A max STEP/s²")
+    if max_rate is None:
+        v_rps_eff = float(v_max_rps) if v_max_rps is not None else DEFAULT_VMAX_RPS
+        r_raw, _ = traj.motor_limits_to_steps(v_rps_eff, DEFAULT_AMAX_RPS2)
+        rates = _normalize_axis_limits(r_raw, "V max STEP/s")
+    else:
+        rates = _normalize_axis_limits(max_rate, "V max STEP/s")
+        v_rps_eff = float(max(rates)) / MOTOR_STEP_PULSES_PER_REV
+
+    if max_accel is None:
+        a_rps2_eff = float(a_max_rps2) if a_max_rps2 is not None else DEFAULT_AMAX_RPS2
+        _, a_raw = traj.motor_limits_to_steps(DEFAULT_VMAX_RPS, a_rps2_eff)
+        accels = _normalize_axis_limits(a_raw, "A max STEP/s²")
+    else:
+        accels = _normalize_axis_limits(max_accel, "A max STEP/s²")
+        a_rps2_eff = float(max(accels)) / MOTOR_STEP_PULSES_PER_REV
+
+    dt_use_s = float(dt_s) if dt_s is not None else (DEFAULT_DT_S if che_do_lap_lich == "fit_timing" else DEFAULT_EXCEL_CYCLE_DT_S)
+    dt_us_cfg = int(round(dt_use_s * 1_000_000.0))
+
     issues: List[str] = []
     warnings: List[str] = []
+    info: Dict[str, Any] = {"che_do_lap_lich": che_do_lap_lich, "limits_source": LIMITS_SOURCE}
 
-    if all(r >= 15000 for r in rates) and any(3000 <= a < 10000 for a in accels):
-        warnings.append(
-            "Lưu ý sàn lượng tử dt_us=10000: rates>=15000 kèm 3000<=accel<10000 có thể vượt giới hạn 100000 mẫu."
+    try:
+        traj._check_firmware_caps(rates, accels)
+    except Exception as exc:
+        issues.append(str(exc))
+        return _tao_ke_hoach_loi(
+            issues=issues,
+            warnings=warnings,
+            info=info,
+            bu_truoc=bool(bu_truoc),
+            spacing_mm=float(spacing_mm),
+            dt_s=dt_use_s,
+            dt_us_thuc_te=dt_us_cfg,
+            che_do_lap_lich=che_do_lap_lich,
+            v_max_rps=v_rps_eff,
+            a_max_rps2=a_rps2_eff,
+            rates=rates,
+            accels=accels,
         )
 
     ik_meta = qd_use.meta.get("ik") if isinstance(qd_use.meta, dict) else None
     if isinstance(ik_meta, dict) and int(ik_meta.get("n_failed", 0) or 0) > 0:
         issues.append(f"Quỹ đạo có {ik_meta['n_failed']} điểm lỗi IK ngoài tầm với.")
 
-    raw_d2 = qd_use.to_raw_d2()
-    info: Dict[str, Any] = {}
+    but_xuong_planned: Optional[np.ndarray] = None
     try:
-        checked_raw = traj.excel_cycle(
-            None,
-            spacing_mm=float(spacing_mm),
-            dt_s=float(dt_s),
-            steps_per_degree=SCALES_STEP_PER_DEG,
-            info=info,
-            max_rate=rates,
-            max_accel=accels,
-            raw_data=raw_d2,
-        )
+        if che_do_lap_lich == "fit_timing":
+            if qd_use.q_deg is None:
+                raise ValueError("QuyDao chưa có góc khớp q_deg từ IK để lập lịch fit_timing")
+            home = np.asarray(ts_mod.Q_HOME_DO, dtype=np.float64)
+            t_raw = np.asarray(qd_use.t_s, dtype=np.float64) - float(qd_use.t_s[0])
+            q_d2 = np.asarray(qd_use.q_deg, dtype=np.float64)
+            pts_d2 = np.column_stack([t_raw, q_d2])
+
+            d1_pts, _ = traj._quintic_transition(home, q_d2[0], SCALES_STEP_PER_DEG, rates, accels, dt_us_cfg)
+            d2_pts, _ = traj.fit_timing(
+                pts_d2, SCALES_STEP_PER_DEG, interval_us=dt_us_cfg, max_rate=rates, max_accel=accels
+            )
+            d3_pts, _ = traj._quintic_transition(q_d2[-1], home, SCALES_STEP_PER_DEG, rates, accels, dt_us_cfg)
+
+            d1_arr = np.asarray(d1_pts, dtype=np.float64)
+            d2_arr = np.asarray(d2_pts, dtype=np.float64)
+            d3_arr = np.asarray(d3_pts, dtype=np.float64)
+            off1 = float(d1_arr[-1, 0])
+            off2 = off1 + float(d2_arr[-1, 0])
+            d2_shift = d2_arr[1:].copy()
+            d2_shift[:, 0] += off1
+            d3_shift = d3_arr[1:].copy()
+            d3_shift[:, 0] += off2
+            checked_raw = np.vstack([d1_arr, d2_shift, d3_shift])
+            checked_raw[:, 0] = np.rint(checked_raw[:, 0] * 1_000_000.0) * 1e-6
+
+            phase_durations_s = (float(d1_arr[-1, 0]), float(d2_arr[-1, 0]), float(d3_arr[-1, 0]))
+            phase_points = (int(len(d1_arr)), int(len(d2_arr)), int(len(d3_arr)))
+            info["optimized_durations"] = phase_durations_s
+            info["phase_points"] = phase_points
+
+            # Ánh xạ mặt nạ but_xuong đúng theo công thức C4 (danh_gia_c4.py L91) trên pha d2
+            t_d2 = d2_arr[:, 0]
+            pd_d2 = np.interp(
+                t_d2 * (t_raw[-1] / max(float(t_d2[-1]), 1e-9)),
+                t_raw,
+                np.asarray(qd_use.but_xuong, dtype=np.float64),
+            ) > 0.5
+            but_xuong_planned = np.zeros(len(checked_raw), dtype=bool)
+            i_d2_start = len(d1_arr) - 1
+            but_xuong_planned[i_d2_start : i_d2_start + len(d2_arr)] = pd_d2
+        else:
+            if all(r >= 15000 for r in rates) and any(3000 <= a < 10000 for a in accels):
+                warnings.append(
+                    "excel_cycle tự hạ dt_us=10000 khi rates>=15000, 3000<=accel<10000 có thể vượt giới hạn 100000 mẫu."
+                )
+            raw_d2 = qd_use.to_raw_d2()
+            checked_raw = traj.excel_cycle(
+                None,
+                spacing_mm=float(spacing_mm),
+                dt_s=dt_use_s,
+                steps_per_degree=SCALES_STEP_PER_DEG,
+                info=info,
+                max_rate=rates,
+                max_accel=accels,
+                raw_data=raw_d2,
+            )
+            phase_dur_raw = info.get("optimized_durations", (0.0, float(checked_raw[-1][0]) if len(checked_raw) else 0.0, 0.0))
+            phase_pts_raw = info.get("phase_points", (0, len(checked_raw), 0))
+            phase_durations_s = tuple(float(x) for x in phase_dur_raw[:3])  # type: ignore[assignment]
+            phase_points = tuple(int(x) for x in phase_pts_raw[:3])  # type: ignore[assignment]
     except Exception as exc:
-        issues.append(f"Lỗi lập lịch excel_cycle: {exc}")
-        return KeHoachChay(
-            ok=False,
-            points=np.empty((0, 7), dtype=np.float64),
-            points_goc=np.empty((0, 7), dtype=np.float64),
-            but_xuong_planned=np.empty((0,), dtype=bool),
-            segments=[],
-            prepacked_payloads=[],
-            phase_durations_s=(0.0, 0.0, 0.0),
-            phase_points=(0, 0, 0),
-            preflight={"is_valid": False, "errors": list(issues)},
+        issues.append(f"Lỗi lập lịch ({che_do_lap_lich}): {exc}")
+        return _tao_ke_hoach_loi(
             issues=issues,
             warnings=warnings,
             info=info,
             bu_truoc=bool(bu_truoc),
             spacing_mm=float(spacing_mm),
-            dt_s=float(dt_s),
-            max_rate=rates,
-            max_accel=accels,
+            dt_s=dt_use_s,
+            dt_us_thuc_te=dt_us_cfg,
+            che_do_lap_lich=che_do_lap_lich,
+            v_max_rps=v_rps_eff,
+            a_max_rps2=a_rps2_eff,
+            rates=rates,
+            accels=accels,
         )
 
     points_goc = np.ascontiguousarray(checked_raw, dtype=np.float64)
+    dt_arr = np.diff(points_goc[:, 0])
+    dt_us_thuc_te = int(round(float(np.median(dt_arr)) * 1_000_000.0)) if len(dt_arr) else dt_us_cfg
+    if che_do_lap_lich == "excel_cycle" and dt_us_thuc_te < dt_us_cfg:
+        msg_dt = (
+            f"excel_cycle tự hạ dt_us={dt_us_thuc_te} µs (trajectory.py L768-774 do góc nhọn & rates>=15000) "
+            f"nên pha d2 kéo dài thành {phase_durations_s[1]:.2f} s; dùng fit_timing dt=20ms sẽ gọn hơn."
+        )
+        info["ly_do_chenh_lech"] = msg_dt
+        warnings.append(msg_dt)
+
     du_rad: Optional[np.ndarray] = None
     if bu_truoc:
         from .lqg.bu_truoc import bu_truoc_bien_dang
@@ -344,6 +564,26 @@ def kiem_tra_quy_dao(
         q_cmd_rad, du_rad = bu_truoc_bien_dang(q_rad, t_arr, buoc_mau_s=buoc_mau)
         points = points_goc.copy()
         points[:, 1:7] = np.degrees(q_cmd_rad)
+
+        # Nếu bù trước làm bước gia tốc vượt giới hạn A_max hiện tại (ví dụ A=10 rps² = 4000 step/s²),
+        # dùng fit_timing giãn nhẹ thời gian của points để động cơ không vượt trần tốc độ/gia tốc.
+        pf_bt = traj.preflight_check_batch(points, SCALES_STEP_PER_DEG, max_rate=rates, max_accel=accels)
+        if not bool(pf_bt.get("is_valid", False)):
+            dt_fit_us = max(10000, dt_us_thuc_te)
+            pts_fit, _ = traj.fit_timing(
+                points, SCALES_STEP_PER_DEG, interval_us=dt_fit_us, max_rate=rates, max_accel=accels
+            )
+            points = np.asarray(pts_fit, dtype=np.float64)
+            t_new = points[:, 0]
+            t_scale = float(t_arr[-1]) / max(float(t_new[-1]), 1e-9)
+            points_goc = np.column_stack(
+                [t_new] + [np.interp(t_new * t_scale, t_arr, points_goc[:, j]) for j in range(1, 7)]
+            )
+            du_rad = np.radians(points[:, 1:7] - points_goc[:, 1:7])
+            warnings.append(
+                f"Đã giãn nhẹ thời gian qua fit_timing sau bù trước ({float(t_arr[-1]):.1f}s -> {float(t_new[-1]):.1f}s) để thỏa giới hạn bước."
+            )
+
         q_min = np.asarray(ts_mod.Q_MIN_DO, dtype=np.float64)
         q_max = np.asarray(ts_mod.Q_MAX_DO, dtype=np.float64)
         if np.any(points[:, 1:7] < q_min - 1e-6) or np.any(points[:, 1:7] > q_max + 1e-6):
@@ -368,17 +608,18 @@ def kiem_tra_quy_dao(
             issues.append(str(err))
 
     adv_issues, adv_warnings = _kiem_tra_an_toan_nang_cao(
-        mods, points, SCALES_STEP_PER_DEG, rates, accels
+        mods, points, SCALES_STEP_PER_DEG, rates, accels, interval_us=dt_us_thuc_te
     )
     issues.extend(adv_issues)
     warnings.extend(adv_warnings)
 
-    phase_dur_raw = info.get("optimized_durations", (0.0, float(points[-1, 0]) if len(points) else 0.0, 0.0))
-    phase_pts_raw = info.get("phase_points", (0, len(points), 0))
-    phase_durations_s = tuple(float(x) for x in phase_dur_raw[:3])  # type: ignore[assignment]
-    phase_points = tuple(int(x) for x in phase_pts_raw[:3])  # type: ignore[assignment]
+    if but_xuong_planned is None:
+        but_xuong_planned = _uoc_luong_but_xuong_planned(mods, points_goc, qd_use, phase_points)
 
-    but_xuong_planned = _uoc_luong_but_xuong_planned(mods, points_goc, qd_use, phase_points)
+    thoi_gian_noi_home_s = float(phase_durations_s[0] + phase_durations_s[2])
+    thoi_gian_viet_s = float(np.sum(dt_arr[but_xuong_planned[:-1]])) if len(dt_arr) else 0.0
+    thoi_gian_nhac_but_s = max(0.0, float(phase_durations_s[1]) - thoi_gian_viet_s)
+    thoi_gian_di_chuyen_s = thoi_gian_nhac_but_s + thoi_gian_noi_home_s
     ok = bool(preflight.get("is_valid", False)) and (len(issues) == 0) and (len(segments) > 0)
 
     return KeHoachChay(
@@ -398,9 +639,17 @@ def kiem_tra_quy_dao(
         du_bu_truoc_rad=du_rad,
         scales=SCALES_STEP_PER_DEG,
         spacing_mm=float(spacing_mm),
-        dt_s=float(dt_s),
+        dt_s=dt_use_s,
+        dt_us_thuc_te=dt_us_thuc_te,
+        che_do_lap_lich=che_do_lap_lich,
+        v_max_rps=v_rps_eff,
+        a_max_rps2=a_rps2_eff,
         max_rate=rates,
         max_accel=accels,
+        thoi_gian_viet_s=thoi_gian_viet_s,
+        thoi_gian_nhac_but_s=thoi_gian_nhac_but_s,
+        thoi_gian_noi_home_s=thoi_gian_noi_home_s,
+        thoi_gian_di_chuyen_s=thoi_gian_di_chuyen_s,
     )
 
 
@@ -506,6 +755,7 @@ class DieuKhienSTM32:
         self.commanded_steps: np.ndarray = np.rint(self.q_home_deg * self.scales).astype(np.int64)
         self._seq: int = 0
         self.sent_frames: List[bytes] = []
+        self.sent_frame_count: int = 0
         self.logs: List[str] = []
 
     def _next_seq(self) -> int:
@@ -518,7 +768,10 @@ class DieuKhienSTM32:
         self.logs.append(f"[{stamp}] {msg}")
 
     def _gui_khung(self, raw_frame: bytes) -> None:
+        self.sent_frame_count += 1
         self.sent_frames.append(raw_frame)
+        if len(self.sent_frames) > 2048:
+            del self.sent_frames[: len(self.sent_frames) - 2048]
         if not self.gia_lap and self._serial is not None:
             self._serial.write(raw_frame)
 
@@ -535,7 +788,7 @@ class DieuKhienSTM32:
         self.queue_estimate = 0
         self._ghi_log("Đã kết nối chế độ GIẢ LẬP (không mở cổng COM)")
 
-    def ket_noi_com(self, port: str, baudrate: int = 115200) -> None:
+    def ket_noi_com(self, port: str, baudrate: int = DEFAULT_BAUDRATE) -> None:
         if self.gia_lap:
             raise RuntimeError("Đang bật chế độ GIẢ LẬP — tắt GIẢ LẬP trước khi mở cổng COM thật")
         if not port:
@@ -544,10 +797,12 @@ class DieuKhienSTM32:
             import serial  # type: ignore
         except ImportError as exc:
             raise RuntimeError("Thiếu thư viện pyserial trong môi trường hiện tại") from exc
-        self._serial = serial.Serial(port, int(baudrate), timeout=0.05)
+        self._serial = serial.Serial(
+            port, int(baudrate), bytesize=8, parity="N", stopbits=1, timeout=0.05
+        )
         self.connected = True
         self.port_name = str(port)
-        self._ghi_log(f"Đã mở cổng COM {port} @ {baudrate} baud")
+        self._ghi_log(f"Đã mở cổng COM {port} @ {baudrate} {SERIAL_FORMAT}")
 
     def ngat_ket_noi(self) -> None:
         if self._serial is not None:
@@ -724,7 +979,10 @@ class DieuKhienSTM32:
                 continue
             for _ in range(n_batch):
                 mf = move_frames[sent_idx]
+                self.sent_frame_count += 1
                 self.sent_frames.append(mf)
+                if len(self.sent_frames) > 2048:
+                    del self.sent_frames[: len(self.sent_frames) - 2048]
                 total_bytes += len(mf)
                 decoded = dec.feed(mf)
                 if len(decoded) != 1 or decoded[0][0] != proto.MOVE or dec.crc_errors != 0:
@@ -1088,3 +1346,179 @@ def so_sanh_nhieu_log(entries: Iterable[str | Path | Dict[str, Any]]) -> List[Di
             }
         )
     return rows
+
+
+def chuyen_sang_huong_doc(
+    xyz_mm: np.ndarray,
+    t_robot_paper: Optional[Dict[str, Any]] = None,
+) -> np.ndarray:
+    """Chuyển tọa độ robot (mm) sang hệ hướng đọc trên giấy (X: trái->phải, Y: trên->xuống)."""
+    pts = np.asarray(xyz_mm, dtype=np.float64)
+    if pts.ndim != 2 or pts.shape[1] < 2 or len(pts) == 0:
+        return np.empty((0, 3), dtype=np.float64)
+    pts3 = pts[:, :3] if pts.shape[1] >= 3 else np.column_stack([pts[:, :2], np.zeros(len(pts))])
+    if isinstance(t_robot_paper, dict) and "R" in t_robot_paper and "t_mm" in t_robot_paper:
+        rr = np.asarray(t_robot_paper["R"], dtype=np.float64)
+        tt = np.asarray(t_robot_paper["t_mm"], dtype=np.float64)
+        return (pts3 - tt) @ rr
+    # Mặc định theo quy ước robot_d1_export: hướng đọc = -Y robot, xuống dòng = -X robot
+    rw = np.array([[0.0, -1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, -1.0]], dtype=np.float64)
+    center = np.array([float(np.mean(pts3[:, 0])), float(np.mean(pts3[:, 1])), 0.0], dtype=np.float64)
+    return (pts3 - center) @ rw
+
+
+def tao_quy_dao_kem_hien_thi(
+    chuoi: str,
+    co_chu_mm: float = 40.0,
+    khoang_chu: float = 8.0,
+    khoang_dong: float = 15.0,
+    vi_tri_giay: Optional[Any] = None,
+    cfg: Optional[Dict[str, Any]] = None,
+) -> Tuple[QuyDao, Dict[str, Any]]:
+    """Tạo QuyDao trong bộ nhớ kèm dữ liệu hiển thị hướng đọc, đường đã xử lý dày,
+    đường robot spline, độ rộng nét mực, mặt nạ nút chỉnh 2a/2c và báo cáo B1/B3x."""
+    from scipy.spatial import cKDTree
+
+    from . import ghep_chu as gc_mod
+
+    mods = gc_mod._load_xu_ly_anh_modules()
+    rc = mods["robot_compose"]
+    rde = mods["robot_d1_export"]
+    d1p = mods["d1_preview"]
+    aa = mods["accuracy_audit"]
+
+    old_dwb = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        if str(gc_mod.XU_LY_ANH_ROOT) not in sys.path:
+            sys.path.insert(0, str(gc_mod.XU_LY_ANH_ROOT))
+        import core.expressive_path as ep  # type: ignore
+    finally:
+        sys.dont_write_bytecode = old_dwb
+
+    captured: Dict[str, Any] = {}
+    with gc_mod._COMPOSE_LOCK:
+        orig_compose_text = rc.compose_text
+        real_preview = d1p.preview
+        real_reading_traj = d1p.reading_trajectory
+        real_curve_data = d1p.curve_data
+        real_b1 = aa.evaluate_b1_spline_accuracy
+        real_b3x = aa.evaluate_b3x_vs_processed_angle
+
+        def _wrap_composed_preview(data, parts, cfg_arg, folder, transform, dense_parts=None, ref_dense=None):
+            captured["T_robot_paper"] = dict(transform) if isinstance(transform, dict) else None
+            # Chạy preview hoàn toàn trong RAM (folder=None), không đọc/ghi Excel
+            curve, report = real_preview(data, cfg_arg, None, n_per_knot=20, ref_dense=ref_dense)
+            captured["actual_curve"] = curve
+            captured["d1_curve_report"] = report
+            if real_curve_data(curve) is not None:
+                tr = real_reading_traj(curve, transform, float(cfg_arg.get("z_offset_mm", 0.0)))
+                return tr, curve, report
+            return None, curve, report
+
+        def _wrap_b1(*args, **kwargs):
+            res = real_b1(*args, **kwargs)
+            captured["b1"] = dict(res) if isinstance(res, dict) else res
+            return res
+
+        def _wrap_b3x(ex_rows, ptd, cfg_arg, adjusted_mask_ref=None, **kwargs):
+            res = real_b3x(ex_rows, ptd, cfg_arg, adjusted_mask_ref=adjusted_mask_ref, **kwargs)
+            captured["processed_true_dense"] = np.asarray(ptd, dtype=np.float64).copy()
+            captured["exported_rows"] = np.asarray(ex_rows, dtype=np.float64).copy()
+            captured["adj_comb_ref"] = (
+                np.asarray(adjusted_mask_ref, dtype=bool).copy()
+                if adjusted_mask_ref is not None
+                else None
+            )
+            captured["b3x"] = dict(res) if isinstance(res, dict) else res
+            return res
+
+        def _wrap_compose_text(*args, **kwargs):
+            # Khôi phục hàm preview & audit thật ngay lúc compose_text chạy (bên trong tao_quy_dao)
+            prev_cp = d1p.composed_preview
+            prev_b1 = aa.evaluate_b1_spline_accuracy
+            prev_b3x = aa.evaluate_b3x_vs_processed_angle
+            d1p.composed_preview = _wrap_composed_preview
+            aa.evaluate_b1_spline_accuracy = _wrap_b1
+            aa.evaluate_b3x_vs_processed_angle = _wrap_b3x
+            try:
+                return orig_compose_text(*args, **kwargs)
+            finally:
+                d1p.composed_preview = prev_cp
+                aa.evaluate_b1_spline_accuracy = prev_b1
+                aa.evaluate_b3x_vs_processed_angle = prev_b3x
+
+        rc.compose_text = _wrap_compose_text
+        try:
+            qd = gc_mod.tao_quy_dao(
+                chuoi,
+                co_chu_mm=co_chu_mm,
+                khoang_chu=khoang_chu,
+                khoang_dong=khoang_dong,
+                vi_tri_giay=vi_tri_giay,
+                cfg=cfg,
+            )
+        finally:
+            rc.compose_text = orig_compose_text
+
+    cfg_used = dict((qd.meta or {}).get("cfg") or {})
+    t_rp = captured.get("T_robot_paper")
+    ptd = captured.get("processed_true_dense")
+    if ptd is None or len(ptd) < 2:
+        ptd = np.column_stack([qd.xyz_mm, qd.rpy_deg, qd.t_s])
+
+    z_surf_ref = rde.paper_plane_z_at(ptd[:, 0], ptd[:, 1], cfg_used) + rde.effective_z_offset_mm(cfg_used)
+    press_ref = np.maximum(z_surf_ref - ptd[:, 2], 0.0)
+    but_xuong_ref = ptd[:, 2] < (z_surf_ref - 0.01)
+    width_mm_ref = np.where(but_xuong_ref, np.asarray(ep.width_from_press(press_ref), dtype=np.float64), 0.0)
+
+    adj_mask_ref = captured.get("adj_comb_ref")
+    if adj_mask_ref is None or len(adj_mask_ref) != len(ptd):
+        adj_mask_ref = np.zeros(len(ptd), dtype=bool)
+
+    s_ref_mm = np.concatenate(
+        [[0.0], np.cumsum(np.linalg.norm(np.diff(ptd[:, :3], axis=0), axis=1))]
+    )
+
+    # Ánh xạ s_nodes_mm và mặt nạ nút chỉnh 2a/2c lên các nút d1 xuất (qd.xyz_mm)
+    idx_on_ref = np.flatnonzero(but_xuong_ref)
+    adj_mask_nodes = np.zeros(len(qd), dtype=bool)
+    if len(idx_on_ref):
+        tree_on = cKDTree(ptd[idx_on_ref, :3])
+        d_on, near_sub = tree_on.query(qd.xyz_mm, k=1)
+        idx_near = idx_on_ref[near_sub]
+        adj_mask_nodes = np.asarray(qd.but_xuong, dtype=bool) & (d_on <= 1.8) & adj_mask_ref[idx_near]
+
+    tree_all = cKDTree(ptd[:, :3])
+    _, near_all = tree_all.query(qd.xyz_mm, k=1)
+    s_nodes_mm = s_ref_mm[near_all]
+
+    actual_curve = captured.get("actual_curve") or {}
+    robot_xyz = actual_curve.get("xyz")
+    robot_curve_data = real_curve_data(actual_curve) if actual_curve else None
+    if robot_curve_data is not None and len(robot_curve_data) >= 2:
+        robot_curve_xyz = np.asarray(robot_curve_data[:, :3], dtype=np.float64)
+        robot_curve_rpy_deg = np.asarray(robot_curve_data[:, 3:6], dtype=np.float64)
+    elif robot_xyz is not None and len(robot_xyz) >= 2:
+        robot_curve_xyz = np.asarray(robot_xyz, dtype=np.float64)
+        robot_curve_rpy_deg = None
+    else:
+        robot_curve_xyz = qd.xyz_mm.copy()
+        robot_curve_rpy_deg = qd.rpy_deg.copy()
+
+    hien_thi = {
+        "T_robot_paper": t_rp,
+        "processed_true_dense": ptd,
+        "but_xuong_ref": but_xuong_ref,
+        "width_mm_ref": width_mm_ref,
+        "adj_mask_ref": adj_mask_ref,
+        "adj_mask_nodes": adj_mask_nodes,
+        "s_ref_mm": s_ref_mm,
+        "s_nodes_mm": s_nodes_mm,
+        "robot_curve_xyz": robot_curve_xyz,
+        "robot_curve_rpy_deg": robot_curve_rpy_deg,
+        "b1": captured.get("b1") or {},
+        "b3x": captured.get("b3x") or {},
+        "d1_curve_report": captured.get("d1_curve_report") or {},
+    }
+    return qd, hien_thi
