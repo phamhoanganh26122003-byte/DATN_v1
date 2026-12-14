@@ -35,3 +35,8 @@ def test_limits_and_observe():
  g=doc_he_so();c=BoDieuKhien(2,0);up=np.zeros(6)
  for k in range(30):
   o=c.step(np.full(6,1e-4),np.full(6,.01),np.full(6,.1));assert np.all(abs(o['u'])<=g['UMAX']+1e-8);assert np.all(abs(o['u']-up)<=g['RATE']*g['TS']+1e-8);assert not c.u_kf.any();up=o['u']
+
+def test_schema2_no_imu():
+ p=packet();p[1]=2;struct.pack_into('<6h',p,104,*[1000,-500,0,0,0,7]);raw=protocol.frame(21,1,p)
+ out=TelemetryDecoder().feed(raw)[0];assert out['schema']==2 and 'acc_raw' not in out and 'imu_ok' not in out
+ assert out['v_ref'][0]==1.0 and out['v_ref'][1]==-0.5 and len(out['e_q'])==6 and len(out['e_v'])==6

@@ -28,5 +28,8 @@ def test_float32_vector_equals_C(dll,mode,apply):
 def test_C_busy_and_payload(dll):
  assert dll.host_mode(2,1,1)==2;assert dll.host_mode(3,0,0)==1;assert dll.host_mode(2,0,0)==0
  for page,size in [(0,116),(1,92)]:
-  buf=(ctypes.c_uint8*116)();assert dll.host_packet(page,buf)==size;r=decode_telem21(bytes(buf[:size]));assert r['seq']==65534 and r['mode']==2
-  if page==0:assert r['acc_raw'][2]==16384 and r['gyro_raw'][0]==-131
+  buf=(ctypes.c_uint8*116)();assert dll.host_packet(page,buf)==size;r=decode_telem21(bytes(buf[:size]));assert r['seq']==65534 and r['mode']==2 and r['schema']==2
+  if page==0:
+   assert 'acc_raw' not in r and 'imu_ok' not in r
+   assert np.allclose(r['v_ref'],[j*0.02-0.03 for j in range(6)],atol=1e-3)
+   assert len(r['e_q'])==6 and len(r['e_v'])==6

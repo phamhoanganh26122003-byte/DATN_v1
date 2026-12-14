@@ -643,7 +643,7 @@ static void sample_encoders(void);
 #if ROBOT_LQG_ENABLE
 #include "../Inc/ctrl_runtime.h"
 #include "../Inc/telemetry21.h"
-#include "../Inc/icm20602_async.h"
+/* V462 schema2: khong IMU (nguoi dung 14/12/2026) - icm20602_async.h khong con duoc dung */
 #define LQG_REF_LEAD_S 0.00048 /* xung da sinh vao DMA di truoc xung ra chan ~1,5 nua bo dem (0,48 ms) */
 #define LQG_INJ_GAP 10u        /* cach toi thieu 10 khe 10 us giua 2 xung bu cung truc */
 static ctrl_state_t lqg;
@@ -985,15 +985,14 @@ static void lqg_isr(void) {
         else {
             ctrl_telem_t *t=&lqg_tm_buf;
             t->t_us=HAL_GetTick()*1000u;t->seq=lqg_tick;t->mode=ctrl_mode;t->apply=(uint8_t)apply;t->flags=lqg_tm_drop?2u:0u;
-            t->imu_ok=imu_sample.ok;t->imu_t_us=imu_sample.t_us;t->isr_cycles=supervisor_max_cycles;
+            t->isr_cycles=supervisor_max_cycles;
             for(unsigned i=0;i<AXES;i++) {
                 int64_t er=enc[i]-lqg_enc0[i];if(er>INT32_MAX){er=INT32_MAX;t->flags|=1;}else if(er<INT32_MIN){er=INT32_MIN;t->flags|=1;}
                 t->ref[i]=plan[i]-lqg_plan0[i];t->enc[i]=(int32_t)er;
-                t->vel[i]=yw[i]+(float)(vr[i]*LQG_DQ_STEP[i]);t->u[i]=lqg.u[i];
+                t->vel[i]=yw[i]+(float)(vr[i]*LQG_DQ_STEP[i]);t->vref[i]=(float)(vr[i]*LQG_DQ_STEP[i]);t->u[i]=lqg.u[i];
                 int32_t c=lqg_applied[i]-lqg_base[i];if(c>32767){c=32767;t->flags|=1;}else if(c< -32768){c=-32768;t->flags|=1;}t->corr[i]=(int16_t)c;
                 memcpy(t->xh[i],lqg.x[i],sizeof t->xh[i]);
             }
-            for(unsigned i=0;i<3;i++){t->acc[i]=imu_sample.acc[i];t->gyro[i]=imu_sample.gyro[i];}
             __DMB(); lqg_tm_ready=1;
         }
     }
@@ -2315,18 +2314,12 @@ int main(void) {
     last_rx_ms=HAL_GetTick();
     dma_route_result=ROBOT_COMMISSIONED?(dma_route_test()?1u:2u):0u;
     dma_engine_result=ROBOT_COMMISSIONED?(dma_route_result==1u && dma_engine_test()?1u:2u):0u;
-#if ROBOT_LQG_ENABLE
-    imu_init();
-#endif
     iwdg1_init();
     last_rx_ms=HAL_GetTick();
     uint32_t last_status=last_rx_ms-10u;
     uint32_t last_diagnostics=last_rx_ms-1000u;
     for(;;) {
         iwdg1_refresh();
-#if ROBOT_LQG_ENABLE
-        imu_poll();
-#endif
         usart1_recover_hw_errors();
         uart_flush_ctrl_tx();
         if(rx_overflow) {
