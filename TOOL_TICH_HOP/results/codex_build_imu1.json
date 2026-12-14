@@ -1,0 +1,8 @@
+{
+  "co_imu": 1,
+  "gcc": "E:\\STM32CubeIDE_1.19.0\\STM32CubeIDE\\plugins\\com.st.stm32cube.ide.mcu.externaltools.gnu-tools-for-stm32.13.3.rel1.win32_1.0.0.202411081344\\tools\\bin\\arm-none-eabi-gcc.exe",
+  "elf_sha256": "397f97a7d4bb193261193cc7f8e6accb17ac371f9c2b616e2d4523b4fa28197d",
+  "size": "   text\t   data\t    bss\t    dec\t    hex\tfilename\n  39292\t    188\t   8552\t  48032\t   bba0\tE:\\GitHub\\DATN_v1\\TOOL_TICH_HOP\\firmware\\ENCODER\\build\\ENCODER.elf\n",
+  "warning_lines": [],
+  "ISR_TIM6_time": "UNMEASURED: board execution prohibited; DWT telemetry instruments cycles only"
+}

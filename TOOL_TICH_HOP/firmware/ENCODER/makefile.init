@@ -1,0 +1,6 @@
+# v1
+# CubeIDE generated Debug/makefile includes this before compiling main.c.
+APP_VERSION_SYNC := $(shell python ../tools/sync_app_version.py)
+ifneq ($(APP_VERSION_SYNC),OK)
+$(error Failed to generate STM32 app version from main.c line one)
+endif

@@ -34,3 +34,17 @@ Python ghi nguyên vào `run_*.jsonl` (giữ quy ước của giao_dien).
 Mỗi khớp và TCP: sai lệch RMS/max (rad, mm) lúc bút xuống; u RMS/max; xung bù/s;
 IMU: gia tốc RMS (bỏ trọng lực), phổ rung (PSD) 1–100 Hz, đỉnh rung; vận tốc góc RMS.
 Bảng CSV `so_sanh_3_che_do.csv` + hình `vao_ra_<khop>.png` (VÀO: tham chiếu, encoder, IMU; RA: u, xung bù).
+
+
+## [CODEX] Chốt v11 / schema telemetry 1 (14/12/2026)
+- SET_CTRL_MODE = **22 (0x16)**; payload `<BB mode,ap_dung>`, ACK7/NACK8 của protocol gốc; NACK1 sai payload, NACK2 BUSY. Chỉ chấp nhận khi không moving/count/DMA/paused/pause-request. Boot mode0/apply0. IMU không tham gia phản hồi.
+- Bộ LQR không có cảm biến phía tải: proxy `x=[e_qm,e_qm,e_wm,e_wm,0,u_prev_applied]`, trễ đo 1ms; KHÔNG gọi là phản hồi trạng thái đàn hồi thật. Không thêm lọc vận tốc tùy ý (nguồn đang sai phân 1ms). C/Python dùng float32, gains.h giữ nguyên nguồn MATLAB.
+- Frame giữ SOF A5 5A, header `<BBH type,wire_seq,len>`, CRC16-CCITT initFFFF trên header+payload, max payload128 như v10. Schema payload type21:
+  - Header20B `<BBHIBBBBII`: page u8, schema=1 u8, seq u16, t_us u32, mode u8, apply u8, imu_ok u8, flags u8, imu_t_us u32, ISR_TIM6_max_cycles u32.
+  - **Page0, 116B, 200Hz trong khi phát quỹ đạo**: header; offset20 `6i32` q_ref kế hoạch tương đối (STEP); offset44 `6i32` encoder count tương đối; offset68 `6i16` v_enc ×0.001 rad/s; offset80 `6i16` u ×1e-6 rad; offset92 `6i16` xung bù đã áp dụng tương đối; offset104 `3i16` acc thô; offset110 `3i16` gyro thô. Q_ref/q_enc đổi ra rad theo đúng header gains (400 STEP/rev, 4000 count/rev sau x4, dấu ENC_SIGN).
+  - **Page1, 92B, 50Hz, chỉ LQG**: header; offset20 `36i16` x_hat joint-major/state-major, scale `[1e-5 rad,1e-5 rad,1e-3 rad/s,1e-3 rad/s,0.1 rad/s²,1e-6 rad]`.
+  - flags bit0 bão hòa lượng tử/đếm hoặc dữ liệu không hữu hạn; bit1 đã rơi gói. Không coi dữ liệu bão hòa là phép đo chính xác. Header seq/timestamp cho phép ghép hai page cùng snapshot khi có.
+  - T_us/IMU_t_us đơn vị us nhưng độ phân giải 1ms từ HAL tick; phép đọc IMU và ISR đo cycles bằng DWT. Muốn đo chính xác wall-clock sub-ms cần clock timestamp riêng, chưa tuyên bố ở đây.
+  - IMU scale `1/16384 g/LSB`, `1/131 dps/LSB`; IMU quá hạn10ms => imu_ok0. Không suy trọng lực/roll-pitch từ raw nếu chưa xử lý định hướng.
+- **Điều chỉnh hợp đồng cần Claude rà:** x_hat đầy đủ ở 50Hz, không 200Hz, vì băng thông. Page0 `(116+8)*200=24800 B/s`; page1 `(92+8)*50=5000`; STATUS65B*100Hz=6500; diagnostic128B/s => tổng **36428 B/s**, **364280 bit/s 8N1 = 79.05% của460800**, còn ~9652B/s cho ACK/lệnh (chưa tính giới hạn TX ring). Không hạ tần số/status cũ. Phần packet0/1 không tăng max_payload128.
+- Mặc định `CO_IMU=0` do chưa xác nhận dây; giả định I2C1/PB8=SCL/PB9=SDA, AD0 cao(0x69), DLPF gyro176Hz, accel~99Hz, ODR1kHz. Chỉ bật CO_IMU sau xác nhận bus/pin/điện áp/pullup. Bộ ISR không đọc I2C chặn.
