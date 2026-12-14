@@ -15,7 +15,9 @@ import threading
 import numpy as np
 
 _LOCK = threading.RLock()
-DEFAULT_V21 = Path(__file__).resolve().parents[2] / "ROBOT_V2_2"  # gói THU_PHAP_ROBOT
+_LOCAL_V21 = Path(__file__).resolve().parents[2] / "ROBOT_V2_2"
+_ORIG_V21 = Path(__file__).resolve().parents[3] / "xu_ly_anh" / "GOI_THU_PHAP_V42_4_20261213" / "HE_THONG" / "ROBOT_V2_2"
+DEFAULT_V21 = _LOCAL_V21 if _LOCAL_V21.is_dir() else _ORIG_V21  # gói THU_PHAP_ROBOT
 _MODULES = ('tinh_quy_dao', 'realtime', 'dh_nghich', 'dh_thuan', 'thong_so_robot')
 
 

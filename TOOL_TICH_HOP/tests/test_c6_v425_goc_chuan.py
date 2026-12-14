@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
@@ -47,6 +48,10 @@ class TestC6V425GocChuan(unittest.TestCase):
             self.assertTrue(digest.startswith(prefix), f"SHA-1 {rel} bi thay doi: {digest} != {prefix}...")
 
     def test_cong_tac_phien_ban_va_2a_khong_doi_goc_tren_giay(self) -> None:
+        env_no_xla = {k: v for k, v in os.environ.items() if k != "TOOL_TICH_HOP_XLA_VERSION"}
+        with patch.dict(os.environ, env_no_xla, clear=True):
+            self.assertEqual(gc_mod.lay_phien_ban_xla_mac_dinh(), "V42.4")
+
         qd4 = tao_quy_dao("I", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.4"})
         qd5 = tao_quy_dao("I", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.5"})
         self.assertEqual(qd4.meta["phien_ban_xu_ly_anh"], "V42.4")
@@ -54,6 +59,12 @@ class TestC6V425GocChuan(unittest.TestCase):
         self.assertNotEqual(qd4.meta["sha1_xu_ly_anh"]["tong_hop"], qd5.meta["sha1_xu_ly_anh"]["tong_hop"])
         self.assertTrue(qd5.meta["ik"]["ok"])
         self.assertEqual(qd5.meta["ik"]["jump_count"], 0)
+
+        from tich_hop.dieu_khien import kiem_tra_quy_dao
+
+        qd5_a = tao_quy_dao("A", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.5"})
+        kh5_a = kiem_tra_quy_dao(qd5_a, v_max_rps=50.0, a_max_rps2=10.0, bu_truoc=False)
+        self.assertTrue(kh5_a.ok, f"Kiem tra quy dao V42.5 that bai: {kh5_a.issues}")
 
         with self.assertRaises(ValueError):
             tao_quy_dao("I", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V99.9"})

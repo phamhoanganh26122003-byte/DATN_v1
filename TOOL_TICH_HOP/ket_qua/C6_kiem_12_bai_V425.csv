@@ -1,13 +1,13 @@
-﻿id,chuoi,co_chu_mm,so_phan,d1_step_mm,max_segs_phan,timer4_all_ok,d1_knots_all_ok,b1_z_max_mm,ff_z_all_ok,b3x_p95_deg,b3x_max_deg,dung_2c,v22_ik_all_ok,gd_ik_status,gd_ik_loi,gd_ik_nhay,khop_excel_max_xyz_mm,khop_excel_max_rpy_deg,dat_moi_cong
-B1,ABCDE GYIKL MNOPR,40.0,1,2.0,27320,True,True,1.2944,True,0.01,0.151,False,True,IK_OK,0,0,0.00e+00,0.00e+00,True
-B2,ĐÔ VUI AN CƠM XIN,32.0,1,0.0,20850,True,True,1.3475,True,0.0,0.026,False,True,IK_OK,0,0,0.00e+00,0.00e+00,True
-B3,C UB Ă XODT ĐNÔĐƯ,40.0,1,0.0,24597,True,True,1.4219,True,0.0,0.031,False,True,IK_OK,0,0,0.00e+00,0.00e+00,True
-B4,MAÔS KVĂĐ P TD Ư,60.0,1,3.0,28333,True,True,1.0731,True,0.0,0.083,False,True,IK_OK,0,0,0.00e+00,0.00e+00,True
-B5,ƯƠĂÂĐ ƯƠĂÂĐ ƯƠĂÂĐ,0.0,2,3.0,28612,True,True,1.4317,True,0.0,0.052,False,True,IK_OK,0,0,0.00e+00,0.00e+00,True
-B6,ƯƠĂÂĐ ƯƠĂÂĐ ƯƠĂÂĐ,25.0,1,0.0,26515,True,True,1.3974,True,0.0,0.07,False,True,IK_OK,0,0,0.00e+00,0.00e+00,True
-B7,ƯƠĂÂĐ ƯƠĂÂĐ ƯƠĂÂĐ,40.0,2,3.0,27974,True,True,1.2168,True,,,False,True,IK_OK,0,0,0.00e+00,0.00e+00,False
-B8,QUÊ HƯƠNG,40.0,1,0.0,14512,True,True,1.2304,True,0.001,0.221,False,True,IK_OK,0,0,0.00e+00,0.00e+00,True
-B9,HỌC HỎI,40.0,1,0.0,9252,True,True,1.151,True,0.0,0.01,False,True,IK_OK,0,0,0.00e+00,0.00e+00,True
-B10,TIẾNG VIỆT,35.0,1,0.0,13693,True,True,1.3527,True,0.001,0.191,False,True,IK_OK,0,0,0.00e+00,0.00e+00,True
-B11,ĐẸP NGÃ VÀ,40.0,2,3.0,14647,True,True,1.464,True,,,False,True,IK_OK,0,0,0.00e+00,0.00e+00,False
-B12,HOA QUẢ,40.0,1,0.0,11265,True,True,1.2921,True,0.0,0.027,False,True,IK_OK,0,0,0.00e+00,0.00e+00,True
+﻿id,chuoi,co_chu_mm,so_phan,so_phan_V424,d1_step_mm,max_segs_phan,timer4_all_ok,d1_knots_all_ok,b1_z_max_mm,ff_z_all_ok,max_tilt_deg,joint_min_margin_deg,gioi_han_v_a_ok,b3x_p95_deg,b3x_max_deg,dung_2c,v22_ik_all_ok,gd_ik_status,gd_ik_loi,gd_ik_nhay,khop_excel_max_xyz_mm,khop_excel_max_rpy_deg,t_viet_v22_V424_s,t_viet_v22_V425_s,delta_t_v22_pct,dt_gd_s,t_viet_gd_V424_s,t_viet_gd_V425_s,delta_t_gd_pct,dat_moi_cong
+B1,ABCDE GYIKL MNOPR,40.0,1,1,0.0,24318,True,True,1.3154,True,42.73,17.01,True,0.0,0.021,False,True,IK_OK,0,0,0.00e+00,0.00e+00,455.0,479.8,5.45,0.03,983.1,1370.67,39.42,True
+B2,ĐÔ VUI AN CƠM XIN,32.0,1,2,0.0,20814,True,True,1.3476,True,41.27,20.86,True,0.0,0.026,False,True,IK_OK,0,0,0.00e+00,0.00e+00,360.5,410.5,13.87,0.03,1092.84,1670.25,52.84,True
+B3,C UB Ă XODT ĐNÔĐƯ,40.0,1,2,0.0,24412,True,True,1.3678,True,41.27,16.21,True,0.0,0.031,False,True,IK_OK,0,0,0.00e+00,0.00e+00,463.9,481.0,3.69,0.03,1617.69,2117.79,30.91,True
+B4,MAÔS KVĂĐ P TD Ư,60.0,1,1,3.0,28053,True,True,1.096,True,38.35,13.3,True,0.007,0.04,False,True,IK_OK,0,0,0.00e+00,0.00e+00,547.0,552.3,0.97,0.03,2360.08,1274.97,-45.98,True
+B5,ƯƠĂÂĐ ƯƠĂÂĐ ƯƠĂÂĐ,0.0,2,2,3.0,28779,True,True,1.4335,True,35.26,19.3,True,0.006,0.062,False,True,IK_OK,0,0,0.00e+00,0.00e+00,613.6,626.3,2.07,0.04,1735.2,1920.12,10.66,True
+B6,ƯƠĂÂĐ ƯƠĂÂĐ ƯƠĂÂĐ,25.0,1,1,0.0,26704,True,True,1.3526,True,35.63,19.76,True,0.0,0.056,False,True,IK_OK,0,0,0.00e+00,0.00e+00,486.7,528.1,8.51,0.03,1272.0,1675.02,31.68,True
+B7,ƯƠĂÂĐ ƯƠĂÂĐ ƯƠĂÂĐ,40.0,2,2,3.0,28942,True,True,1.252,True,35.58,16.01,True,0.006,0.031,False,True,IK_OK,0,0,0.00e+00,0.00e+00,647.0,655.6,1.33,0.03,1480.77,1966.59,32.81,True
+B8,QUÊ HƯƠNG,40.0,1,1,0.0,14390,True,True,1.2293,True,43.65,20.73,True,0.0,0.221,False,True,IK_OK,0,0,0.00e+00,0.00e+00,262.2,282.5,7.74,0.02,1161.06,1314.0,13.17,True
+B9,HỌC HỎI,40.0,1,1,0.0,9266,True,True,1.1515,True,40.73,28.59,True,0.0,0.01,False,True,IK_OK,0,0,0.00e+00,0.00e+00,201.2,179.1,-10.98,0.02,1070.22,444.66,-58.45,True
+B10,TIẾNG VIỆT,35.0,1,1,0.0,14114,True,True,1.5273,True,45.0,18.5,True,0.009,0.17,False,True,IK_OK,0,0,0.00e+00,0.00e+00,259.9,276.6,6.43,0.03,1274.79,1934.55,51.75,True
+B11,ĐẸP NGÃ VÀ,40.0,1,1,0.0,16929,True,True,1.433,True,42.82,21.2,True,0.001,0.036,False,True,IK_OK,0,0,0.00e+00,0.00e+00,314.2,332.0,5.67,0.03,1399.58,1027.47,-26.59,True
+B12,HOA QUẢ,40.0,1,1,0.0,11265,True,True,1.2908,True,41.77,32.35,True,0.0,0.027,False,True,IK_OK,0,0,0.00e+00,0.00e+00,195.8,219.9,12.31,0.02,760.32,846.28,11.31,True

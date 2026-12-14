@@ -36,7 +36,17 @@ from .skeleton_path import (
 )
 
 REF_VERSION = "V40C3_20261210"
-REF_FILE = Path(__file__).resolve().parents[1] / "data" / "net_but_mau.json"
+_LOCAL_REF_FILE = Path(__file__).resolve().parents[1] / "data" / "net_but_mau.json"
+_ORIG_REF_FILE = (
+    Path(__file__).resolve().parents[3]
+    / "xu_ly_anh"
+    / "GOI_THU_PHAP_V42_4_20261213"
+    / "HE_THONG"
+    / "CHUONG_TRINH"
+    / "data"
+    / "net_but_mau.json"
+)
+REF_FILE = _LOCAL_REF_FILE if _LOCAL_REF_FILE.is_file() else _ORIG_REF_FILE
 _REF_CACHE: Dict[str, Any] = {}
 
 
@@ -121,6 +131,13 @@ def _load_disk_cache(D: Dict[str, Any], cache_key: str) -> Optional[Tuple[List[D
 def _save_disk_cache(D: Dict[str, Any], cache_key: str, out: List[Dict[str, Any]], rep: Dict[str, Any]) -> None:
     cp = _ref_cache_path(D)
     if cp is None:
+        return
+    # Chỉ cho phép ghi cache nếu nằm trong gói xu_ly_anh_v425, tuyệt đối không ghi đè gói gốc xu_ly_anh/
+    try:
+        local_root = Path(__file__).resolve().parents[1].resolve()
+        if local_root not in cp.resolve().parents:
+            return
+    except Exception:
         return
     try:
         blob: Dict[str, Any] = {}

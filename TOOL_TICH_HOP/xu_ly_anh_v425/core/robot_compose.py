@@ -27,7 +27,7 @@ from .robot_d1_export import (DEFAULTS, _load_run, _slerp_unit, check_ik_with_v2
 _LETTER_CACHE: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
 _LETTER_CACHE_MAX = 64
 _RESOLVE_CACHE: Dict[Tuple[str, str, str], Tuple[Optional[Path], str]] = {}
-_DISK_CACHE_VERSION = "V41_A2_20261212"
+_DISK_CACHE_VERSION = "V42_5_C6_20261215_R2"
 
 
 def _run_files_sig(rd: Path) -> str:

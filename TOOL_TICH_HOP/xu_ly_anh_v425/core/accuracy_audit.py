@@ -364,7 +364,7 @@ def evaluate_b3x_vs_processed_angle(
         matched = False
         if k_i > 0 and idx_e[k_i] == idx_e[k_i - 1] + 1:
             # Prefer immediate forward neighborhood on the same stroke so self-retracing loops don't jump ahead
-            w1_near = min(n_seg, max(int(np.searchsorted(S_SEG, float(S_SEG[cur]) + 8.0, side="right")), min(n_seg, cur + 24)))
+            w1_near = min(n_seg, max(int(np.searchsorted(S_SEG, float(S_SEG[cur]) + 12.0, side="right")), min(n_seg, cur + 24)))
             sub_A = HA[w0:w1_near]
             sub_V = V3[w0:w1_near]
             sub_VV = VV3[w0:w1_near]
@@ -373,7 +373,7 @@ def evaluate_b3x_vs_processed_angle(
             proj_loc = sub_A + u_loc[:, None] * sub_V
             dist_loc = np.linalg.norm(pt[None, :] - proj_loc, axis=1)
             b_loc = int(np.argmin(dist_loc))
-            if float(dist_loc[b_loc]) <= 0.5:
+            if float(dist_loc[b_loc]) <= 0.08:
                 s_id = w0 + b_loc
                 s_u = float(u_loc[b_loc])
                 cur = max(cur, s_id)

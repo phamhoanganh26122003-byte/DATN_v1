@@ -22,6 +22,7 @@ GIAO_DIEN_ROOT = REPO_ROOT / "giao_dien_dieu_khien_stm32"
 if str(TOOL_ROOT) not in sys.path:
     sys.path.insert(0, str(TOOL_ROOT))
 
+from tich_hop import ghep_chu as gc_mod  # noqa: E402
 from tich_hop.quy_dao import EXCEL_HEADER, QuyDao  # noqa: E402
 from tich_hop.ghep_chu import tao_quy_dao  # noqa: E402
 
@@ -134,12 +135,12 @@ class TestGhepChu(unittest.TestCase):
     def test_khop_excel_cu_hoa_qua_va_excel_cycle_ram(self) -> None:
         import json
 
-        if str(XU_LY_ANH_ROOT) not in sys.path:
-            sys.path.insert(0, str(XU_LY_ANH_ROOT))
-        import core.robot_compose as rc  # type: ignore
-        import core.robot_d1_export as rde  # type: ignore
+        active_root = gc_mod.XU_LY_ANH_ROOT
+        mods_active = gc_mod._load_xu_ly_anh_modules()
+        rc = mods_active["robot_compose"]
+        rde = mods_active["robot_d1_export"]
 
-        raw_cfg = json.loads((XU_LY_ANH_ROOT / "configs" / "tool_config.json").read_text("utf-8"))[
+        raw_cfg = json.loads((active_root / "configs" / "tool_config.json").read_text("utf-8"))[
             "robot_d1_export"
         ]
         cfg_old = dict(rde.DEFAULTS)
@@ -147,20 +148,21 @@ class TestGhepChu(unittest.TestCase):
         cfg_old.update(
             v21_dir=str(ROBOT_V22_DIR),
             planner_dir=str(ROBOT_V22_DIR),
+            letter_data_root=str(XU_LY_ANH_ROOT),
             letter_disk_cache=False,
         )
 
-        # 1) Tao bang tao_quy_dao (trong bo nho)
+        # 1) Tao bang tao_quy_dao (trong bo nho, phien ban mac dinh hien hanh)
         qd = tao_quy_dao("HOA QUẢ", co_chu_mm=40.0, khoang_chu=8.0, khoang_dong=15.0)
         qd.validate(check_consecutive_xyz=True, check_joint_limits=True)
         self.assertIsNotNone(qd.q_deg)
         self.assertTrue(qd.meta["ik"]["ok"])
         self.assertIn("tong_hop", qd.meta["sha1_xu_ly_anh"])
 
-        # 2) Xuat Excel bang tool cu vao thu muc tam de doi chieu <= 1e-6
+        # 2) Xuat Excel bang compose_text cua phien ban mac dinh vao thu muc tam de doi chieu <= 1e-6
         with tempfile.TemporaryDirectory() as td:
             man_old = rc.compose_text(
-                XU_LY_ANH_ROOT,
+                active_root,
                 "HOA QUẢ",
                 config=cfg_old,
                 layout={"letter_height_mm": 40.0, "gap_mm": 8.0, "line_gap_mm": 15.0},

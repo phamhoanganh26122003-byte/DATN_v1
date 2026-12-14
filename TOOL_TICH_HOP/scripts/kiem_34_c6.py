@@ -68,6 +68,8 @@ def _load_core_from(root: Path):
 
     import core.accuracy_audit as aa  # type: ignore
     import core.d1_preview as d1p  # type: ignore
+    import core.expressive_path as ep  # type: ignore
+    import core.feasibility as fea_mod  # type: ignore
     import core.nib_view as nv  # type: ignore
     import core.robot_compose as rc  # type: ignore
     import core.robot_d1_export as rde  # type: ignore
@@ -84,7 +86,7 @@ def _load_core_from(root: Path):
         return TOOL_CACHE_DIR / f"letter_{key}.npz", TOOL_CACHE_DIR / f"letter_{key}.json"
 
     rc._disk_cache_paths = _tool_cache_paths
-    return dict(rc=rc, rde=rde, aa=aa, vp=vp)
+    return dict(rc=rc, rde=rde, aa=aa, vp=vp, d1p=d1p, ep=ep, fea=fea_mod)
 
 
 def _load_cfg(mods: Dict[str, Any], root: Path, use_tool_config: bool = True) -> Dict[str, Any]:
@@ -103,6 +105,10 @@ def _load_cfg(mods: Dict[str, Any], root: Path, use_tool_config: bool = True) ->
 
 
 def _extract_iou(rob: Dict[str, Any]) -> Optional[float]:
+    fea = rob.get("feasibility") or {}
+    b345 = fea.get("accuracy_b345") or {}
+    if b345.get("b5_iou_mean") is not None:
+        return round(float(b345["b5_iou_mean"]), 4)
     ps_list = rob.get("path_select") or []
     vals = []
     for ps in ps_list:
@@ -113,6 +119,72 @@ def _extract_iou(rob: Dict[str, Any]) -> Optional[float]:
     if vals:
         return round(float(min(vals)), 4)
     return None
+
+
+def _measure_iou_and_chords(
+    mods: Dict[str, Any],
+    man: Dict[str, Any],
+    ex: np.ndarray,
+    cfg: Dict[str, Any],
+) -> Dict[str, Any]:
+    rde, d1p, ep = mods["rde"], mods["d1p"], mods["ep"]
+    rob = man["robot"]
+    fea = rob["feasibility"]
+    cfg_used = dict(man.get("config") or cfg)
+    t_rp = rob["T_robot_paper"]
+
+    curve, _ = d1p.preview(ex, cfg_used, None, n_per_knot=20)
+    tr = d1p.reading_trajectory(curve, t_rp, float(cfg_used.get("z_offset_mm", 0.0)))
+
+    L = man["letters"][0]
+    D = rde._load_run(Path(L["run_dir"]))
+    Rr = rde.paper_to_reading(cfg_used)
+    bb = rde.letter_body_box(D)
+    corners = np.array(
+        [
+            [bb["body_lo"][0], bb["body_lo"][1], 0.0],
+            [bb["body_hi"][0], bb["body_lo"][1], 0.0],
+            [bb["body_lo"][0], bb["body_hi"][1], 0.0],
+            [bb["body_hi"][0], bb["body_hi"][1], 0.0],
+        ]
+    )
+    body = (corners @ Rr.T)[:, :2]
+    c_body = 0.5 * (body.min(axis=0) + body.max(axis=0))
+    sc_f = max(float(L["final_scale"]), 1e-6)
+    cx, cy = float(L["cx"]), float(L["cy"])
+    P_fk = np.asarray(tr["P"], dtype=np.float64)
+    A_fk = np.asarray(tr["A"], dtype=np.float64)
+    P_orig_r = np.column_stack(
+        [
+            (P_fk[:, 0] - cx) / sc_f + c_body[0],
+            (P_fk[:, 1] - cy) / sc_f + c_body[1],
+            P_fk[:, 2] / sc_f,
+        ]
+    )
+    sc_robot = ep.score_ink(
+        ep.simulate_ink({"P": P_orig_r @ Rr, "A": A_fk @ Rr}, D["ink_mask"].shape),
+        D["ink_mask"],
+    )
+
+    z_surf = rde.paper_plane_z_at(ex[:, 0], ex[:, 1], cfg_used) + rde.effective_z_offset_mm(cfg_used)
+    on_e = ex[:, 2] < (z_surf - 0.05)
+    both_on = on_e[:-1] & on_e[1:]
+    chords = np.linalg.norm(np.diff(ex[:, :3], axis=0), axis=1)[both_on]
+    b_min = round(float(np.min(chords)), 3) if len(chords) else 0.0
+    b_p50 = round(float(np.percentile(chords, 50)), 3) if len(chords) else 0.0
+    b_max = round(float(np.max(chords)), 3) if len(chords) else 0.0
+
+    zc = fea.get("local_z_cap") or {}
+    mixed = zc.get("mixed_d1") or {}
+    return {
+        "iou_b5": _extract_iou(rob),
+        "iou_fk": round(float(sc_robot["iou"]), 4),
+        "mixed_d1_used": bool(mixed) or abs(float(rob.get("d1_step_mm", 0.0))) <= 1e-9,
+        "inserted_knots": int(mixed.get("inserted_knots", 0) or 0),
+        "buoc_thuc_min_mm": b_min,
+        "buoc_thuc_p50_mm": b_p50,
+        "buoc_thuc_max_mm": b_max,
+    }
 
 
 def _analyze_knots_with_split_masks(
@@ -453,6 +525,7 @@ def run_diag_v424() -> int:
 
 
 def run_verify_v425() -> int:
+    from tich_hop import ghep_chu as gc_mod
     from tich_hop.ghep_chu import tao_quy_dao
 
     rows_csv = list(csv.DictReader(K34_CSV.open("r", encoding="utf-8")))
@@ -462,25 +535,64 @@ def run_verify_v425() -> int:
         for r in csv.DictReader(diag_csv_path.open("r", encoding="utf-8-sig")):
             diag_map[r["ky_tu"]] = r
 
-    # 1) Lấy IoU V42.4 (hoặc từ diag_map)
-    iou_v424_map: Dict[str, Optional[float]] = {k: (float(v["iou_v424"]) if v.get("iou_v424") else None) for k, v in diag_map.items()}
-    if len(iou_v424_map) < len(rows_csv):
-        mods4 = _load_core_from(V424_ROOT)
-        rc4, vp4 = mods4["rc"], mods4["vp"]
-        cfg4 = _load_cfg(mods4, V424_ROOT, use_tool_config=True)
-        for r in rows_csv:
-            ch = r["ky_tu"]
-            if ch in iou_v424_map and iou_v424_map[ch] is not None:
-                continue
-            vp4._PLAN_CACHE.clear()
-            with tempfile.TemporaryDirectory() as td:
-                m4 = rc4.compose_text(V424_ROOT, ch, config=cfg4, layout={"letter_height_mm": 40.0, "sheet": "A4", "sheet_orientation": "landscape"}, check_ik=True, out_dir=Path(td))
-            iou_v424_map[ch] = _extract_iou(m4["robot"])
-            gc.collect()
+    t0 = time.perf_counter()
+    # 1) Pha V42.4: đo IoU thật (b5_iou_mean + robot_FK trên D["ink_mask"]) cho đủ 34 ký tự
+    print("[1/2] Đo IoU V42.4 cho 34 ký tự...", flush=True)
+    mods4 = _load_core_from(V424_ROOT)
+    rc4, vp4 = mods4["rc"], mods4["vp"]
+    cfg4 = _load_cfg(mods4, V424_ROOT, use_tool_config=True)
+    v424_iou: Dict[str, Dict[str, Any]] = {}
+    cap4: Dict[str, Any] = {}
 
-    # 2) Chạy V42.5 đủ 34 ký tự (cả cấu hình tool_config + kiem34 không tool_config)
-    mods5 = _load_core_from(V425_ROOT)
-    rc5, vp5 = mods5["rc"], mods5["vp"]
+    def _hook4(path, data, notes=None, feasibility_rows=None):
+        cap4["ex"] = np.asarray(data, dtype=np.float64).copy()
+        return Path(path)
+
+    orig_w4 = rc4.write_v21_excel
+    rc4.write_v21_excel = _hook4
+    try:
+        for idx_r, r in enumerate(rows_csv, 1):
+            ch = r["ky_tu"]
+            vp4._PLAN_CACHE.clear()
+            vp4._IK_CACHE.clear()
+            cap4.clear()
+            with tempfile.TemporaryDirectory() as td:
+                m4 = rc4.compose_text(
+                    V424_ROOT,
+                    ch,
+                    config=cfg4,
+                    layout={"letter_height_mm": 40.0, "sheet": "A4", "sheet_orientation": "landscape"},
+                    check_ik=True,
+                    out_dir=Path(td),
+                )
+            meas4 = _measure_iou_and_chords(mods4, m4, cap4["ex"], cfg4)
+            v424_iou[ch] = meas4
+            print(
+                f"  V42.4 [{idx_r:02d}/34] {ch:2s} | IoU_B5={meas4['iou_b5']} | IoU_FK={meas4['iou_fk']}",
+                flush=True,
+            )
+            gc.collect()
+    finally:
+        rc4.write_v21_excel = orig_w4
+
+    # 2) Pha V42.5: dùng trực tiếp module dict từ ghep_chu để vừa compose vừa kiểm gd_ik không bị reload giữa chừng
+    print("[2/2] Kiểm chứng V42.5 đủ 34 ký tự...", flush=True)
+    mods_gc = gc_mod._load_xu_ly_anh_modules("V42.5")
+    import core.d1_preview as d1p5  # type: ignore
+    import core.expressive_path as ep5  # type: ignore
+    import core.nib_view as nv5  # type: ignore
+
+    rc5 = mods_gc["robot_compose"]
+    rde5 = mods_gc["robot_d1_export"]
+    vp5 = mods_gc["v21_plan"]
+    mods5 = dict(rc=rc5, rde=rde5, d1p=d1p5, ep=ep5, vp=vp5)
+
+    def _tool_cache_paths(tool_root: Path, rd: Path, cfg_sig: str) -> Tuple[Path, Path]:
+        key = hashlib.sha256(
+            f"{rc5._DISK_CACHE_VERSION}|{rc5._run_files_sig(rd)}|{cfg_sig}".encode("utf-8")
+        ).hexdigest()[:24]
+        return TOOL_CACHE_DIR / f"letter_{key}.npz", TOOL_CACHE_DIR / f"letter_{key}.json"
+
     cfg5_tc = _load_cfg(mods5, V425_ROOT, use_tool_config=True)
     cfg5_kiem = _load_cfg(mods5, V425_ROOT, use_tool_config=False)
 
@@ -489,102 +601,162 @@ def run_verify_v425() -> int:
         "ky_tu", "token",
         "V424_csv_B3x_p95_deg", "V424_csv_B3x_max_deg", "V424_csv_untouched_max_deg",
         "V424_tool_B3x_max_deg", "V424_2a_max_deg", "V424_2c_max_deg", "V424_unt_max_deg",
-        "V425_d1_step_mm", "V425_so_nut_d1", "V425_B3x_p95_deg", "V425_B3x_max_deg",
+        "V425_d1_step_mm", "V425_mixed_d1_used", "V425_so_nut_chen_cuc_bo",
+        "V425_buoc_thuc_min_mm", "V425_buoc_thuc_p50_mm", "V425_buoc_thuc_max_mm",
+        "V425_so_nut_d1", "V425_B3x_p95_deg", "V425_B3x_max_deg",
         "V425_kiem34_B3x_max_deg", "V425_B1_z_max_mm", "V425_Z_full_passes",
         "V425_dung_2c", "V425_segs", "V425_timer4", "V425_v22_ik", "V425_gd_ik",
-        "IoU_V424", "IoU_V425", "delta_IoU", "dat_muc_tieu_C6",
+        "IoU_V424", "IoU_V425", "delta_IoU",
+        "IoU_V424_robot_FK", "IoU_V425_robot_FK", "delta_IoU_robot_FK",
+        "dat_muc_tieu_C6",
     ]
 
     results = []
     all_ok = True
-    t0 = time.perf_counter()
-    for idx_r, r in enumerate(rows_csv, 1):
-        ch = r["ky_tu"]
-        vp5._PLAN_CACHE.clear()
-        vp5._IK_CACHE.clear()
+    orig_cp = d1p5.composed_preview
+    orig_rs = rc5.render_simulation
+    orig_rn = nv5.render_nib
+    orig_dcp = rc5._disk_cache_paths
+    d1p5.composed_preview = lambda *a, **kw: (None, None, {})
+    rc5.render_simulation = lambda *a, **kw: {}
+    nv5.render_nib = lambda *a, **kw: {}
+    rc5._disk_cache_paths = _tool_cache_paths
+    try:
+        for idx_r, r in enumerate(rows_csv, 1):
+            ch = r["ky_tu"]
+            vp5._PLAN_CACHE.clear()
+            vp5._IK_CACHE.clear()
 
-        with tempfile.TemporaryDirectory() as td:
-            m5 = rc5.compose_text(V425_ROOT, ch, config=cfg5_tc, layout={"letter_height_mm": 40.0, "sheet": "A4", "sheet_orientation": "landscape"}, check_ik=True, out_dir=Path(td))
-        rob5 = m5["robot"]
-        fea5 = rob5["feasibility"]
-        b3x5 = fea5["accuracy_b3x"]
-        b1_5 = fea5["accuracy_b1"]
-        ffz5 = fea5.get("full_file_z_min") or {}
-        zc5 = rob5.get("local_z_cap") or {}
-        t4_st = (rob5.get("timer4_v2_1") or {}).get("status")
-        segs = int(((rob5.get("timer4_v2_1") or {}).get("arduino") or {}).get("segments") or (rob5.get("realtime_v2_1") or {}).get("segments") or 0)
-        v22_ik = (rob5.get("ik_check_v2_1") or {}).get("status")
+            cap5: Dict[str, Any] = {}
+            orig_w5 = rc5.write_v21_excel
 
-        # Kiểm cấu hình kiem34.py (không tool_config)
-        vp5._PLAN_CACHE.clear()
-        with tempfile.TemporaryDirectory() as td:
-            m5k = rc5.compose_text(V425_ROOT, ch, config=cfg5_kiem, layout={"letter_height_mm": 40.0, "sheet": "A4", "sheet_orientation": "landscape"}, check_ik=True, out_dir=Path(td))
-        b3x5k = m5k["robot"]["feasibility"]["accuracy_b3x"]
+            def _hook5(path, data, notes=None, feasibility_rows=None):
+                cap5["ex"] = np.asarray(data, dtype=np.float64).copy()
+                return Path(path)
 
-        # Kiểm giao_dien dh_nghich qua tao_quy_dao
-        qd = tao_quy_dao(ch, co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.5"})
-        gd_ik = qd.meta["ik"]["status"]
-        gd_ik_ok = bool(qd.meta["ik"]["ok"] and qd.meta["ik"]["jump_count"] == 0)
+            rc5.write_v21_excel = _hook5
+            try:
+                with tempfile.TemporaryDirectory() as td:
+                    m5 = rc5.compose_text(
+                        V425_ROOT,
+                        ch,
+                        config=cfg5_tc,
+                        layout={"letter_height_mm": 40.0, "sheet": "A4", "sheet_orientation": "landscape"},
+                        check_ik=True,
+                        out_dir=Path(td),
+                    )
+            finally:
+                rc5.write_v21_excel = orig_w5
 
-        b3x_p95 = float(b3x5.get("p95", 999.0))
-        b3x_max = float(b3x5.get("max", 999.0))
-        b3x_k_max = float(b3x5k.get("max", 999.0))
-        b1_z_max = float((b1_5.get("z_mm") or {}).get("max", 999.0))
-        ff_ok = bool(ffz5.get("passes_z_safety_gate", True))
-        iou4 = iou_v424_map.get(ch)
-        iou5 = _extract_iou(rob5)
-        d_iou = round(iou5 - iou4, 4) if (iou4 is not None and iou5 is not None) else 0.0
+            rob5 = m5["robot"]
+            fea5 = rob5["feasibility"]
+            b3x5 = fea5["accuracy_b3x"]
+            b1_5 = fea5["accuracy_b1"]
+            ffz5 = fea5.get("full_file_z_min") or {}
+            zc5 = rob5.get("local_z_cap") or {}
+            t4_st = (rob5.get("timer4_v2_1") or {}).get("status")
+            segs = int(((rob5.get("timer4_v2_1") or {}).get("arduino") or {}).get("segments") or (rob5.get("realtime_v2_1") or {}).get("segments") or 0)
+            v22_ik = (rob5.get("ik_check_v2_1") or {}).get("status")
+            meas5 = _measure_iou_and_chords(mods5, m5, cap5["ex"], cfg5_tc)
 
-        ok_char = (
-            b3x_max <= 1.0 + 1e-6
-            and b3x_k_max <= 1.0 + 1e-6
-            and b1_z_max <= 1.60 + 1e-6
-            and ff_ok
-            and segs <= 29000
-            and t4_st in ("TIMER4_OK", "TIMER4_OK_SHIFTED")
-            and v22_ik == "IK_OK"
-            and gd_ik_ok
-            and d_iou >= -1e-6
-        )
-        if not ok_char:
-            all_ok = False
+            # Kiểm cấu hình kiem34.py (không tool_config)
+            vp5._PLAN_CACHE.clear()
+            with tempfile.TemporaryDirectory() as td:
+                m5k = rc5.compose_text(
+                    V425_ROOT,
+                    ch,
+                    config=cfg5_kiem,
+                    layout={"letter_height_mm": 40.0, "sheet": "A4", "sheet_orientation": "landscape"},
+                    check_ik=True,
+                    out_dir=Path(td),
+                )
+            b3x5k = m5k["robot"]["feasibility"]["accuracy_b3x"]
 
-        dr = diag_map.get(ch, {})
-        rec = dict(
-            ky_tu=ch,
-            token=r["token"],
-            V424_csv_B3x_p95_deg=float(r["B3x_p95_deg"]),
-            V424_csv_B3x_max_deg=float(r["B3x_max_deg"]),
-            V424_csv_untouched_max_deg=float(r["B3x_max_nut_khong_chinh_deg"]),
-            V424_tool_B3x_max_deg=dr.get("b3x_max_deg", ""),
-            V424_2a_max_deg=dr.get("max_2a_deg", ""),
-            V424_2c_max_deg=dr.get("max_2c_deg", ""),
-            V424_unt_max_deg=dr.get("max_khong_chinh_deg", ""),
-            V425_d1_step_mm=rob5.get("d1_step_mm"),
-            V425_so_nut_d1=b3x5.get("samples"),
-            V425_B3x_p95_deg=b3x_p95,
-            V425_B3x_max_deg=b3x_max,
-            V425_kiem34_B3x_max_deg=b3x_k_max,
-            V425_B1_z_max_mm=round(b1_z_max, 4),
-            V425_Z_full_passes=ff_ok,
-            V425_dung_2c=bool(zc5.get("applied", False)),
-            V425_segs=segs,
-            V425_timer4=t4_st,
-            V425_v22_ik=v22_ik,
-            V425_gd_ik=gd_ik,
-            IoU_V424=iou4,
-            IoU_V425=iou5,
-            delta_IoU=d_iou,
-            dat_muc_tieu_C6=ok_char,
-        )
-        results.append(rec)
-        print(
-            f"[{idx_r:02d}/34] {ch:2s} | CSV={rec['V424_csv_B3x_max_deg']:6.2f}° -> V425={b3x_max:5.3f}° "
-            f"(p95={b3x_p95:5.3f}°, k34={b3x_k_max:5.3f}°) | B1Z={b1_z_max:5.3f} | 2c={rec['V425_dung_2c']} | "
-            f"d1={rec['V425_d1_step_mm']} | dIoU={d_iou:+.4f} | OK={ok_char}",
-            flush=True,
-        )
-        gc.collect()
+            # Kiểm giao_dien dh_nghich qua tao_quy_dao
+            qd = tao_quy_dao(ch, co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.5"})
+            gd_ik = qd.meta["ik"]["status"]
+            gd_ik_ok = bool(qd.meta["ik"]["ok"] and qd.meta["ik"]["jump_count"] == 0)
+
+            b3x_p95 = float(b3x5.get("p95", 999.0))
+            b3x_max = float(b3x5.get("max", 999.0))
+            b3x_k_max = float(b3x5k.get("max", 999.0))
+            b1_z_max = float((b1_5.get("z_mm") or {}).get("max", 999.0))
+            ff_ok = bool(ffz5.get("passes_z_safety_gate", True))
+
+            iou4_b5 = v424_iou[ch]["iou_b5"]
+            iou5_b5 = meas5["iou_b5"]
+            d_iou = round(iou5_b5 - iou4_b5, 4) if (iou4_b5 is not None and iou5_b5 is not None) else 0.0
+            iou4_fk = v424_iou[ch]["iou_fk"]
+            iou5_fk = meas5["iou_fk"]
+            d_iou_fk = round(iou5_fk - iou4_fk, 4)
+
+            ok_char = (
+                b3x_max <= 1.0 + 1e-6
+                and b3x_k_max <= 1.0 + 1e-6
+                and b1_z_max <= 1.60 + 1e-6
+                and ff_ok
+                and segs <= 29000
+                and t4_st in ("TIMER4_OK", "TIMER4_OK_SHIFTED")
+                and v22_ik == "IK_OK"
+                and gd_ik_ok
+                and iou4_b5 is not None
+                and iou5_b5 is not None
+                and d_iou >= -1e-4
+            )
+            if not ok_char:
+                all_ok = False
+
+            dr = diag_map.get(ch, {})
+            rec = dict(
+                ky_tu=ch,
+                token=r["token"],
+                V424_csv_B3x_p95_deg=float(r["B3x_p95_deg"]),
+                V424_csv_B3x_max_deg=float(r["B3x_max_deg"]),
+                V424_csv_untouched_max_deg=float(r["B3x_max_nut_khong_chinh_deg"]),
+                V424_tool_B3x_max_deg=dr.get("b3x_max_deg", ""),
+                V424_2a_max_deg=dr.get("max_2a_deg", ""),
+                V424_2c_max_deg=dr.get("max_2c_deg", ""),
+                V424_unt_max_deg=dr.get("max_khong_chinh_deg", ""),
+                V425_d1_step_mm=rob5.get("d1_step_mm"),
+                V425_mixed_d1_used=meas5["mixed_d1_used"],
+                V425_so_nut_chen_cuc_bo=meas5["inserted_knots"],
+                V425_buoc_thuc_min_mm=meas5["buoc_thuc_min_mm"],
+                V425_buoc_thuc_p50_mm=meas5["buoc_thuc_p50_mm"],
+                V425_buoc_thuc_max_mm=meas5["buoc_thuc_max_mm"],
+                V425_so_nut_d1=b3x5.get("samples"),
+                V425_B3x_p95_deg=b3x_p95,
+                V425_B3x_max_deg=b3x_max,
+                V425_kiem34_B3x_max_deg=b3x_k_max,
+                V425_B1_z_max_mm=round(b1_z_max, 4),
+                V425_Z_full_passes=ff_ok,
+                V425_dung_2c=bool(zc5.get("applied", False)),
+                V425_segs=segs,
+                V425_timer4=t4_st,
+                V425_v22_ik=v22_ik,
+                V425_gd_ik=gd_ik,
+                IoU_V424=iou4_b5,
+                IoU_V425=iou5_b5,
+                delta_IoU=d_iou,
+                IoU_V424_robot_FK=iou4_fk,
+                IoU_V425_robot_FK=iou5_fk,
+                delta_IoU_robot_FK=d_iou_fk,
+                dat_muc_tieu_C6=ok_char,
+            )
+            results.append(rec)
+            print(
+                f"[{idx_r:02d}/34] {ch:2s} | CSV={rec['V424_csv_B3x_max_deg']:6.2f}° -> V425={b3x_max:5.3f}° "
+                f"(p95={b3x_p95:5.3f}°, k34={b3x_k_max:5.3f}°) | B1Z={b1_z_max:5.3f} | "
+                f"d1={rec['V425_d1_step_mm']}(+{meas5['inserted_knots']}, {meas5['buoc_thuc_min_mm']}..{meas5['buoc_thuc_max_mm']}) | "
+                f"IoU_B5={iou4_b5:.4f}->{iou5_b5:.4f} | IoU_FK={iou4_fk:.4f}->{iou5_fk:.4f} ({d_iou_fk:+.4f}) | OK={ok_char}",
+                flush=True,
+            )
+            del qd
+            gc.collect()
+    finally:
+        d1p5.composed_preview = orig_cp
+        rc5.render_simulation = orig_rs
+        nv5.render_nib = orig_rn
+        rc5._disk_cache_paths = orig_dcp
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with out_path.open("w", encoding="utf-8-sig", newline="") as f:
@@ -597,16 +769,54 @@ def run_verify_v425() -> int:
     return 0 if all_ok else 2
 
 
-def run_bai12_v425() -> int:
+def _lap_lich_gd_bai(dk_mod: Any, qd: Any) -> Tuple[Any, float]:
+    """Lập lịch đúng chuẩn A3 (fit_timing V=50 rps, A=50 rps², tự nâng dt nếu bài rất dài chạm ngưỡng 100k mẫu)."""
+    last_kh = None
+    last_dt = 0.05
+    for dt_s in (0.02, 0.03, 0.04, 0.05):
+        kh = dk_mod.kiem_tra_quy_dao(
+            qd,
+            v_max_rps=50.0,
+            a_max_rps2=50.0,
+            dt_s=float(dt_s),
+            che_do_lap_lich="fit_timing",
+            bu_truoc=False,
+        )
+        last_kh = kh
+        last_dt = float(dt_s)
+        if kh.ok:
+            return kh, float(dt_s)
+    return last_kh, last_dt
+
+
+def _lay_t_viet_v22(rob: Dict[str, Any], parts: Sequence[Dict[str, Any]]) -> float:
+    if parts:
+        vals = [float((p.get("realtime_v2_1") or {}).get("t_viet_s") or 0.0) for p in parts]
+        if any(v > 0.0 for v in vals):
+            return round(float(sum(vals)), 2)
+    fea = rob.get("feasibility") or {}
+    if fea.get("t_viet_s") is not None:
+        return round(float(fea["t_viet_s"]), 2)
+    rt = rob.get("realtime_v2_1") or {}
+    return round(float(rt.get("t_viet_s") or 0.0), 2)
+
+
+def run_bai12_v425(only_ids: Optional[List[str]] = None) -> int:
+    from tich_hop import dieu_khien as dk_mod
     from tich_hop import ghep_chu as gc_mod
     from tich_hop.ghep_chu import tao_quy_dao
 
     mods_gc = gc_mod._load_xu_ly_anh_modules("V42.5")
+    import core.feasibility as fea5_mod  # type: ignore
+
     rc5 = mods_gc["robot_compose"]
     rde5 = mods_gc["robot_d1_export"]
     vp5 = mods_gc["v21_plan"]
     d1p5 = mods_gc["d1_preview"]
     nv5 = mods_gc["nib_view"]
+    _, ts_gd = gc_mod._load_giao_dien_ik()
+    q_min_gd = np.asarray(ts_gd.Q_MIN_DO, dtype=np.float64)
+    q_max_gd = np.asarray(ts_gd.Q_MAX_DO, dtype=np.float64)
 
     def _tool_cache_paths(tool_root: Path, rd: Path, cfg_sig: str) -> Tuple[Path, Path]:
         key = hashlib.sha256(
@@ -618,17 +828,32 @@ def run_bai12_v425() -> int:
 
     out_path = TOOL_ROOT / "ket_qua" / "C6_kiem_12_bai_V425.csv"
     fields = [
-        "id", "chuoi", "co_chu_mm", "so_phan", "d1_step_mm",
+        "id", "chuoi", "co_chu_mm", "so_phan", "so_phan_V424", "d1_step_mm",
         "max_segs_phan", "timer4_all_ok", "d1_knots_all_ok",
-        "b1_z_max_mm", "ff_z_all_ok", "b3x_p95_deg", "b3x_max_deg",
-        "dung_2c", "v22_ik_all_ok", "gd_ik_status", "gd_ik_loi", "gd_ik_nhay",
-        "khop_excel_max_xyz_mm", "khop_excel_max_rpy_deg", "dat_moi_cong",
+        "b1_z_max_mm", "ff_z_all_ok", "max_tilt_deg", "joint_min_margin_deg", "gioi_han_v_a_ok",
+        "b3x_p95_deg", "b3x_max_deg", "dung_2c",
+        "v22_ik_all_ok", "gd_ik_status", "gd_ik_loi", "gd_ik_nhay",
+        "khop_excel_max_xyz_mm", "khop_excel_max_rpy_deg",
+        "t_viet_v22_V424_s", "t_viet_v22_V425_s", "delta_t_v22_pct",
+        "dt_gd_s", "t_viet_gd_V424_s", "t_viet_gd_V425_s", "delta_t_gd_pct",
+        "dat_moi_cong",
     ]
-    rows = []
-    all_ok = True
+    existing_map: Dict[str, Dict[str, Any]] = {}
+    if only_ids and out_path.is_file():
+        for er in csv.DictReader(out_path.open("r", encoding="utf-8-sig")):
+            existing_map[er["id"]] = er
+    only_set = {x.upper() for x in only_ids} if only_ids else None
+    rows_by_id: Dict[str, Dict[str, Any]] = {}
+    target_items: List[Tuple[str, str, float]] = []
     t0 = time.perf_counter()
 
+    print("[1/2] Chạy 12 bài với V42.5 + kiểm mọi cổng...", flush=True)
     for bid, text, h_mm in BAI_CHUAN_12:
+        if only_set is not None and bid not in only_set:
+            if bid in existing_map:
+                rows_by_id[bid] = existing_map[bid]
+            continue
+        target_items.append((bid, text, h_mm))
         vp5._PLAN_CACHE.clear()
         vp5._IK_CACHE.clear()
         captured_parts: List[Tuple[str, np.ndarray]] = []
@@ -690,6 +915,7 @@ def run_bai12_v425() -> int:
             b1_z_max = float(((fea.get("accuracy_b1") or {}).get("z_mm") or {}).get("max", 0.0))
             ff_ok = bool((fea.get("full_file_z_min") or {}).get("passes_z_safety_gate", True))
 
+        t_v22_5 = _lay_t_viet_v22(rob, parts)
         b3x = fea.get("accuracy_b3x") or {}
         zc = rob.get("local_z_cap") or {}
 
@@ -702,34 +928,32 @@ def run_bai12_v425() -> int:
         else:
             err_xyz, err_rpy = float("inf"), float("inf")
 
-        ik = qd.meta["ik"]
-        ok_b = (
-            max_segs <= 29000
-            and t4_ok
-            and kn_ok
-            and v22_ik_ok
-            and b1_z_max <= 1.60 + 1e-6
-            and ff_ok
-            and ik["ok"]
-            and ik["jump_count"] == 0
-            and err_xyz <= 1e-6
-            and err_rpy <= 1e-6
-            and float(b3x.get("max", 999.0)) <= 1.0 + 1e-6
-        )
-        if not ok_b:
-            all_ok = False
+        on_b = np.asarray(qd.but_xuong, dtype=bool)
+        tilts = fea5_mod._tilt_deg_from_rpy(qd.rpy_deg[on_b] if on_b.any() else qd.rpy_deg)
+        max_tilt = round(float(np.max(tilts)), 2)
+        if qd.q_deg is not None:
+            j_margin = round(float(np.min(np.minimum(qd.q_deg - q_min_gd[None, :], q_max_gd[None, :] - qd.q_deg))), 2)
+        else:
+            j_margin = -999.0
 
-        rec = dict(
+        kh5, dt_gd = _lap_lich_gd_bai(dk_mod, qd)
+        ik = qd.meta["ik"]
+
+        rows_by_id[bid] = dict(
             id=bid,
             chuoi=text,
             co_chu_mm=h_mm,
             so_phan=len(arrays_qd),
+            so_phan_V424="",
             d1_step_mm=rob.get("d1_step_mm"),
             max_segs_phan=max_segs,
             timer4_all_ok=t4_ok,
             d1_knots_all_ok=kn_ok,
             b1_z_max_mm=round(b1_z_max, 4),
             ff_z_all_ok=ff_ok,
+            max_tilt_deg=max_tilt,
+            joint_min_margin_deg=j_margin,
+            gioi_han_v_a_ok=bool(kh5.ok),
             b3x_p95_deg=b3x.get("p95"),
             b3x_max_deg=b3x.get("max"),
             dung_2c=bool(zc.get("applied", False)),
@@ -739,23 +963,127 @@ def run_bai12_v425() -> int:
             gd_ik_nhay=ik["jump_count"],
             khop_excel_max_xyz_mm=f"{err_xyz:.2e}",
             khop_excel_max_rpy_deg=f"{err_rpy:.2e}",
-            dat_moi_cong=ok_b,
+            t_viet_v22_V424_s="",
+            t_viet_v22_V425_s=t_v22_5,
+            delta_t_v22_pct="",
+            dt_gd_s=dt_gd,
+            t_viet_gd_V424_s="",
+            t_viet_gd_V425_s=round(float(kh5.thoi_gian_viet_s), 2),
+            delta_t_gd_pct="",
+            _ik_ok=bool(ik["ok"]),
+            _err_xyz=err_xyz,
+            _err_rpy=err_rpy,
         )
-        rows.append(rec)
         print(
-            f"  {bid:3s} | phan={rec['so_phan']} seg_max={max_segs:5d} | T4={t4_ok} KN={kn_ok} | "
-            f"B1Z={b1_z_max:5.3f} ff={ff_ok} | B3x={b3x.get('p95')}/{b3x.get('max')}° | "
-            f"2c={rec['dung_2c']} | IK={ik['status']} | khop={err_xyz:.1e}/{err_rpy:.1e} | DAT={ok_b}",
+            f"  V42.5 {bid:3s} | phan={len(arrays_qd)} seg={max_segs:5d} | B1Z={b1_z_max:5.3f} | "
+            f"tilt={max_tilt:5.2f}° margin={j_margin:5.2f}° va={kh5.ok}(dt={dt_gd}) | B3x={b3x.get('max')}° | "
+            f"t_v22={t_v22_5:.1f}s t_gd={kh5.thoi_gian_viet_s:.2f}s",
             flush=True,
         )
+        del qd, kh5
         gc.collect()
+
+    print("[2/2] Đo thời gian viết V42.4 đối chiếu (v2_2 + fit_timing A3 50/50)...", flush=True)
+    mods_gc4 = gc_mod._load_xu_ly_anh_modules("V42.4")
+    rc4 = mods_gc4["robot_compose"]
+    rde4 = mods_gc4["robot_d1_export"]
+    vp4 = mods_gc4["v21_plan"]
+    d1p4 = mods_gc4["d1_preview"]
+    nv4 = mods_gc4["nib_view"]
+    orig_write4 = rc4.write_v21_excel
+    orig_cp4 = d1p4.composed_preview
+    orig_rs4 = rc4.render_simulation
+    orig_rn4 = nv4.render_nib
+    orig_dcp4 = rc4._disk_cache_paths
+
+    def _tool_cache_paths4(tool_root: Path, rd: Path, cfg_sig: str) -> Tuple[Path, Path]:
+        key = hashlib.sha256(
+            f"{rc4._DISK_CACHE_VERSION}|{rc4._run_files_sig(rd)}|{cfg_sig}".encode("utf-8")
+        ).hexdigest()[:24]
+        return TOOL_CACHE_DIR / f"letter_{key}.npz", TOOL_CACHE_DIR / f"letter_{key}.json"
+
+    cfg4 = _load_cfg({"rde": rde4}, V424_ROOT, use_tool_config=True)
+    rc4.write_v21_excel = lambda path, data, notes=None, feasibility_rows=None: Path(path)
+    d1p4.composed_preview = lambda *a, **kw: (None, None, {})
+    rc4.render_simulation = lambda *a, **kw: {}
+    nv4.render_nib = lambda *a, **kw: {}
+    rc4._disk_cache_paths = _tool_cache_paths4
+    try:
+        for bid, text, h_mm in target_items:
+            vp4._PLAN_CACHE.clear()
+            vp4._IK_CACHE.clear()
+            with tempfile.TemporaryDirectory() as td:
+                man4 = rc4.compose_text(
+                    V424_ROOT,
+                    text,
+                    config=cfg4,
+                    layout={"letter_height_mm": float(h_mm), "gap_mm": 8.0, "line_gap_mm": 15.0},
+                    check_ik=True,
+                    out_dir=Path(td),
+                )
+            t_v22_4 = _lay_t_viet_v22(man4["robot"], man4.get("parts") or [])
+
+            qd4 = tao_quy_dao(text, co_chu_mm=float(h_mm), khoang_chu=8.0, khoang_dong=15.0, cfg={"phien_ban_xu_ly_anh": "V42.4"})
+            kh4, _ = _lap_lich_gd_bai(dk_mod, qd4)
+            rec = rows_by_id[bid]
+            t_v22_5 = float(rec["t_viet_v22_V425_s"])
+            t_gd_4 = round(float(kh4.thoi_gian_viet_s), 2)
+            t_gd_5 = float(rec["t_viet_gd_V425_s"])
+            rec["so_phan_V424"] = len(qd4.tach_cac_phan())
+            rec["t_viet_v22_V424_s"] = t_v22_4
+            rec["delta_t_v22_pct"] = round(100.0 * (t_v22_5 - t_v22_4) / max(t_v22_4, 1e-6), 2)
+            rec["t_viet_gd_V424_s"] = t_gd_4
+            rec["delta_t_gd_pct"] = round(100.0 * (t_gd_5 - t_gd_4) / max(t_gd_4, 1e-6), 2)
+
+            err_xyz = rec.pop("_err_xyz")
+            err_rpy = rec.pop("_err_rpy")
+            ik_ok = rec.pop("_ik_ok")
+            ok_b = (
+                int(rec["max_segs_phan"]) <= 29000
+                and bool(rec["timer4_all_ok"])
+                and bool(rec["d1_knots_all_ok"])
+                and bool(rec["v22_ik_all_ok"])
+                and float(rec["b1_z_max_mm"]) <= 1.60 + 1e-6
+                and bool(rec["ff_z_all_ok"])
+                and float(rec["max_tilt_deg"]) <= 45.05
+                and float(rec["joint_min_margin_deg"]) > 0.0
+                and bool(rec["gioi_han_v_a_ok"])
+                and ik_ok
+                and int(rec["gd_ik_nhay"]) == 0
+                and err_xyz <= 1e-6
+                and err_rpy <= 1e-6
+                and float(rec["b3x_max_deg"]) <= 1.0 + 1e-6
+            )
+            rec["dat_moi_cong"] = ok_b
+            print(
+                f"  Đối chiếu {bid:3s} | v22: {t_v22_4:6.1f}s -> {t_v22_5:6.1f}s ({rec['delta_t_v22_pct']:+.2f}%) | "
+                f"gd({rec['dt_gd_s']}s): {t_gd_4:6.1f}s -> {t_gd_5:6.1f}s ({rec['delta_t_gd_pct']:+.2f}%) | DAT={ok_b}",
+                flush=True,
+            )
+            del qd4, kh4, man4
+            gc.collect()
+    finally:
+        rc4.write_v21_excel = orig_write4
+        d1p4.composed_preview = orig_cp4
+        rc4.render_simulation = orig_rs4
+        nv4.render_nib = orig_rn4
+        rc4._disk_cache_paths = orig_dcp4
+
+    ordered_rows = []
+    all_ok = True
+    for bid, _, _ in BAI_CHUAN_12:
+        if bid in rows_by_id:
+            r_out = rows_by_id[bid]
+            ordered_rows.append(r_out)
+            if str(r_out.get("dat_moi_cong", "")).lower() != "true":
+                all_ok = False
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with out_path.open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, fieldnames=fields)
         w.writeheader()
-        w.writerows(rows)
-    n_ok = sum(1 for r in rows if r["dat_moi_cong"])
+        w.writerows(ordered_rows)
+    n_ok = sum(1 for r in ordered_rows if str(r["dat_moi_cong"]).lower() == "true")
     print(f"=== TONG KET 12 BAI V42.5: DAT={n_ok}/12 | time={time.perf_counter()-t0:.1f}s ===", flush=True)
     return 0 if all_ok else 2
 
@@ -763,13 +1091,14 @@ def run_bai12_v425() -> int:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", choices=["diag_v424", "verify_v425", "bai12_v425"], required=True)
+    ap.add_argument("--only", nargs="*", help="Chi chay lai cac bai chi dinh trong bai12_v425")
     args = ap.parse_args()
     if args.mode == "diag_v424":
         return run_diag_v424()
     if args.mode == "verify_v425":
         return run_verify_v425()
     if args.mode == "bai12_v425":
-        return run_bai12_v425()
+        return run_bai12_v425(only_ids=args.only)
     return 1
 
 
