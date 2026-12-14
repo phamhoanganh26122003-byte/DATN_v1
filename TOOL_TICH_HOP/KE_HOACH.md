@@ -25,3 +25,6 @@
 ## Thứ tự
 Đợt 1 (song song): C1 + C2 (Codex), A1 (Antigravity). Đợt 2: C3, A2. Đợt 3: A3, kiểm thử tích hợp, hướng dẫn thử thật.
 Claude kiểm GitHub khoảng mỗi 45–60 phút.
+
+
+> **Cập nhật 14/12 21:34 (người dùng): KHÔNG dùng IMU.** Chỉ phản hồi góc + vận tốc từ encoder. Mọi nội dung về ICM20602/IMU ở trên đã hủy — xem mục cuối HOP_DONG_DU_LIEU.md.

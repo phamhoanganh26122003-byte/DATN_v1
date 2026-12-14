@@ -113,7 +113,7 @@ Tài liệu đối chiếu mã nguồn trực tiếp từ `giao_dien_dieu_khien_
         └──► [Chế độ Robot thật (qua stm32_link.py)]:
                1. Khi đứng yên: gửi SET_CTRL_MODE(mode, ap_dung)
                2. Kiểm tra điều kiện: ON, HOMED, faults==0, điểm đầu == commanded ±1 step
-               3. Gửi ARM -> nhận ACK -> mở Capture run_*.jsonl (telemetry kiểu 21 + IMU)
+               3. Gửi ARM -> nhận ACK -> mở Capture run_*.jsonl (telemetry kiểu 21 schema 2 — chỉ encoder: q_ref, v_ref, q_enc, v_enc, u, xung bù, e_q, e_v; không dùng IMU)
                4. Stream MOVE burst từ prepacked_28b (không mở Excel, không qua App cũ)
 ```
 
@@ -122,7 +122,7 @@ Tài liệu đối chiếu mã nguồn trực tiếp từ `giao_dien_dieu_khien_
 1. **Khác biệt tham số DH giữa `xu_ly_anh/ROBOT_V2_2` và `giao_dien_dieu_khien_stm32`**:
    - `ROBOT_V2_2/ho_tro/thong_so_robot.py`: `A_MM = (55, 325, 0, 0, 0, 0)`, `D_MM = (132, 0, 0, 370, 0, 258)` (`d6 = 258 mm` tính cả cán bút dài).
    - `giao_dien_dieu_khien_stm32/modules/thong_so_robot.py`: `A_MM = (55, 320, 0, 0, 0, 0)`, `D_MM = (130, 0, 0, 360, 0, 136)` (`d6 = 136 mm`).
-   - Do A1 giải IK bằng `giao_dien/modules/dh_nghich.py`, `d6` ngắn hơn 122 mm làm tâm cổ tay nằm thấp hơn khi bút chạm `z = 0`. Nếu một số bài trong B1..B12 có `IK_FAILED` dưới DH của `giao_dien` (xem `ket_qua/A1_kiem_12_bai.csv`), cần xác nhận với người dùng/Claude trước khi chạy thật (ví dụ điều chỉnh `paper_z_robot_mm` hoặc đồng bộ `D_MM[5]`).
+   - Kết quả kiểm 12 bài chuẩn V42.4 tại `ket_qua/A1_kiem_12_bai.csv` xác nhận `12/12` bài đều đạt `IK_OK(0)` dưới DH `giao_dien` (`d6 = 136 mm`). Tuy nhiên vì `d6` ngắn hơn 122 mm làm tâm cổ tay nằm thấp hơn khi bút chạm `z = 0`, vẫn cần lưu ý kiểm tra IK nếu đặt giấy lệch ra biên xa.
 2. **Xử lý quỹ đạo dài / nhiều phần (`len(qd.meta["parts"]) > 1`)**:
    - `QuyDao` lưu cả mảng gộp liên tục `xyz_mm, rpy_deg` (`to_raw_d2()`) lẫn danh sách `parts` trong `meta["parts"]`.
    - `tich_hop/dieu_khien.py` cần kiểm tra số đoạn `len(segments)` và `d1` bước để khớp giới hạn bộ đệm `STM32` (và hỗ trợ chạy nối tiếp từng phần nếu người dùng muốn chia file như `B2/B3/B5/B7`, mỗi phần đều từ `QuyDao` trong RAM, không ghi Excel).
@@ -134,4 +134,8 @@ Tài liệu đối chiếu mã nguồn trực tiếp từ `giao_dien_dieu_khien_
 5. **Lưu ý sàn lượng tử `dt_us = 10000` trong `excel_cycle` (`modules/trajectory.py` L768–774)**:
    - Khi `rates >= 15000` step/s và `accels >= 3000` step/s² (ví dụ mặc định `V max = 50 vòng/s`, `A max = 10 vòng/s²` cho `20000` step/s và `4000` step/s²), `excel_cycle` tự hạ `dt_us = 10000` (10 ms) nếu đường có góc nhọn. Lúc đó sàn lượng tử gia tốc `(1 / 0.01)^2 = 10000 step/s² > 4000 step/s²`, làm `fit_timing` có thể vượt giới hạn `100000` mẫu.
    - Ở A2 (`dieu_khien.py`), cần kiểm soát nhất quán cấu hình `dt_s` / giới hạn `max_rate, max_accel` (ví dụ `max_rate=50000, max_accel=20000` theo chuẩn firmware hoặc giữ `rates < 15000` / `accels >= 10000` khi `dt_us = 10000`) và báo lỗi thân thiện nếu chuỗi dài vượt trần `100000` mẫu.
+6. **Không dùng IMU & Bù trước biến dạng (theo `HOP_DONG_DU_LIEU.md` mục 6 và schema 2)**:
+   - Tab Thực nghiệm và `so_sanh.py` chỉ dùng tín hiệu encoder (`q_ref`, `v_ref`, `q_enc`, `v_enc`, `u`, xung bù, `e_q`, `e_v`, PSD `e_v` trong 1–100 Hz thay cho IMU).
+   - Luồng điều khiển A2 chuẩn bị công tắc **Bù trước biến dạng** gọi `tich_hop.lqg.bu_truoc.bu_truoc_bien_dang(q_ref, t) -> (q_cmd, du)` trên PC trước bước lập lịch/gửi `MOVE`, mặc định **TẮT** cho tới khi người dùng thử thật.
+
 

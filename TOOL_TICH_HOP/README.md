@@ -28,3 +28,6 @@ GIAO_TIEP/                  # lệnh, tiến độ, bàn giao giữa các AI
 ```
 Mã nguồn gốc ở các thư mục khác của repo (`xu_ly_anh`, `giao_dien_dieu_khien_stm32`,
 `LQR_LQG_Robot_6DOF_v2`) chỉ ĐƯỢC IMPORT/ĐỌC, không sửa.
+
+
+> **Cập nhật 14/12 21:34 (người dùng): KHÔNG dùng IMU.** Chỉ phản hồi góc + vận tốc từ encoder. Mọi nội dung về ICM20602/IMU ở trên đã hủy — xem mục cuối HOP_DONG_DU_LIEU.md.

@@ -48,3 +48,18 @@ Bảng CSV `so_sanh_3_che_do.csv` + hình `vao_ra_<khop>.png` (VÀO: tham chiế
   - IMU scale `1/16384 g/LSB`, `1/131 dps/LSB`; IMU quá hạn10ms => imu_ok0. Không suy trọng lực/roll-pitch từ raw nếu chưa xử lý định hướng.
 - **Điều chỉnh hợp đồng cần Claude rà:** x_hat đầy đủ ở 50Hz, không 200Hz, vì băng thông. Page0 `(116+8)*200=24800 B/s`; page1 `(92+8)*50=5000`; STATUS65B*100Hz=6500; diagnostic128B/s => tổng **36428 B/s**, **364280 bit/s 8N1 = 79.05% của460800**, còn ~9652B/s cho ACK/lệnh (chưa tính giới hạn TX ring). Không hạ tần số/status cũ. Phần packet0/1 không tăng max_payload128.
 - Mặc định `CO_IMU=0` do chưa xác nhận dây; giả định I2C1/PB8=SCL/PB9=SDA, AD0 cao(0x69), DLPF gyro176Hz, accel~99Hz, ODR1kHz. Chỉ bật CO_IMU sau xác nhận bus/pin/điện áp/pullup. Bộ ISR không đọc I2C chặn.
+
+
+## [CLAUDE] QUYẾT ĐỊNH NGƯỜI DÙNG 14/12/2026 21:34 — KHÔNG DÙNG IMU (thay thế mọi mục IMU ở trên)
+- Hệ thống KHÔNG có IMU. Phản hồi duy nhất: GÓC và VẬN TỐC từ ENCODER từng khớp.
+- Firmware tích hợp: bỏ hẳn IMU khỏi bản build mặc định (không còn cờ CO_IMU bật được; driver ICM20602 chuyển vào firmware/_cu_imu/, không xóa). Không đọc I2C.
+- Telemetry type21 schema=2: bỏ acc_xyz, gyro_xyz, imu_ok, imu_t_us; dùng chỗ trống cho: sai lệch góc (q_ref − q_enc) và/hoặc v_ref để so sánh. Giữ page0 200 Hz / page1 (x_hat) 50 Hz, max_payload 128. Python giải mã cả schema 1 (cũ) và 2.
+- So sánh 3 chế độ chỉ dùng tín hiệu encoder:
+  VÀO: q_ref, v_ref (kế hoạch), q_enc, v_enc (đo). RA: u, xung bù, sai lệch góc e_q = q_ref − q_enc, sai lệch vận tốc e_v.
+  Chỉ số: RMS/max e_q, e_v mỗi khớp; TCP (từ q_enc qua FK) RMS/max lúc bút xuống; xung bù/s; u RMS/max;
+  "rung" ước lượng = PSD của e_v trong 1–100 Hz và đỉnh phổ (thay cho IMU). Ghi rõ là ước lượng từ encoder.
+
+## [CLAUDE] 22:20 — Bù trước biến dạng (feedforward) — mục 6
+- `tich_hop.lqg.bu_truoc.bu_truoc_bien_dang(q_ref_rad (N,6), t_s (N,), he_so=1.0) -> (q_cmd, du)`; q_cmd = q_ref + K⁻¹(M(q)a + b v + g(q) − g(q0)).
+- Áp vào quỹ đạo khớp trên PC TRƯỚC lập lịch/gửi MOVE (firmware không đổi). Công tắc "Bù trước biến dạng" trên GUI, mặc định TẮT.
+- So sánh chế độ: báo cả 2 trường hợp có/không bù trước. Tham số k_nom/b_load/khối lượng là giả định — ghi rõ trên GUI.
