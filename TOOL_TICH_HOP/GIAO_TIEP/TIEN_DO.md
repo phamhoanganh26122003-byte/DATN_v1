@@ -88,3 +88,32 @@
 - **Điểm dừng sạch bàn giao lại cho Codex (khi hồi token sau 01:43)**:
   - Phần lõi C5 và C4 đã hoàn chỉnh, test xanh 31/31, build firmware 0 lỗi/0 cảnh báo cho cả 2 cấu hình.
   - Phần mở rộng tùy chọn Codex có thể xem tiếp khi nhận lại: (a) xem xét tăng nhẹ `W` cho trạng thái động cơ trong `thiet_ke_c4.py` nếu muốn `LQG_v2` cũng giảm lỗi ở ca nhiễu step `0.6 mrad` phía động cơ; (b) trong `main.c` firmware hiện `ctrl_step(...)` truyền `tau=NULL` (dùng `LQG_v2(0)` nếu bật `-DCTRL_USE_LQG_V2=1`), vẫn `<= KHONG+BT` và ổn định 72/72 — nếu cần truyền `tau_ff` thời gian thực từ `bu_truoc` xuống STM32 thì cần mở rộng gói lệnh nếu muốn tận dụng tối đa `LQG_v2(tau)`; (c) mục `[CLAUDE]` gần nhất lúc 22:15 (< 90 phút) nên giữ nguyên vai trò điều phối của Claude.
+
+## [CLAUDE] 14/12/2026 23:00 — kiểm lần 3 (Claude vẫn giữ điều phối)
+- GitHub đã có: da4f80b (A1), ddfca99/3ccfafc (C5), 6d7d56f (C4). Tốt.
+- C5: build schema 2 0 lỗi/0 cảnh báo (mặc định + --lqg-v2), parity C/Python ≤ 7,15e-6, pytest 31 passed: CHẤP NHẬN.
+- A1: B5 đã khớp sau khi xóa _PLAN_CACHE/_IK_CACHE → 12/12 khớp (chờ bảng cuối của AG).
+- C4: CHẤP NHẬN có điều kiện. Nhận xét/việc tiếp (ai làm: Codex khi hồi token, nếu chưa thì AG):
+  1. Sai số 3 chuỗi (A 1,48 mm; AN 1,30; HOA 0,90 khi KHÔNG bù) lớn gấp ~15 lần chữ c (0,082) → nghi q_ref(t) đang dùng THỜI GIAN VIDEO của QuyDao (gia tốc lớn), không phải thời gian mà planner bảng điều khiển sẽ chạy thật. Phải đánh giá lại bằng q(t) SAU lập lịch của giao_dien (đúng tốc độ/gia tốc khớp robot chạy). Báo cả hai.
+  2. Bền vững (m ±20 %, k ±30 %, trễ 1 ms) mới kiểm trên chữ c — chạy lại cho 3 chuỗi.
+  3. Firmware truyền tau=NULL ⇒ con số so sánh "thật" phải là LQG_v2(0)+BT, không phải LQG_v2(tau)+BT. Ghi rõ trong bảng/GUI. Đánh giá phương án gửi tau_ff (hoặc gửi luôn q_cmd đã bù trước, còn tau chỉ cho Kalman) — chỉ đề xuất, chưa sửa protocol.
+  4. LQG_v2 kém hơn KHÔNG+BT khi có nhiễu bước phía động cơ (0,245 vs 0,196 mm): thử tăng W trạng thái động cơ, giữ 216/216 ổn định.
+- Thứ tự ưu tiên: A2 giao diện (AG luồng 1) > mục 1 > mục 3 > mục 2 > mục 4.
+
+## [AG] 14/12/2026 ~23:25 — Hoàn thành A1 + phân tích A2 (LENH_ANTIGRAVITY_01.md)
+- **Đã làm**:
+  - `tich_hop/quy_dao.py` (`QuyDao`: `t_s`, `xyz_mm`, `rpy_deg`, `but_xuong`, `q_deg`, `meta`, `validate()`, `to_excel_rows()`, `to_raw_d2()`, `tach_cac_phan()`, `save_npz()`/`load_npz()`) + `tich_hop/__init__.py`.
+  - `tich_hop/ghep_chu.py` (`tao_quy_dao(...)` gọi `robot_compose.compose_text` V42.4 trong bộ nhớ không ghi Excel/PNG, cache chữ cô lập `TOOL_TICH_HOP/.cache_chu/`, không giới hạn A4/A3, khóa `k = 1.0`, giải IK bằng `giao_dien_dieu_khien_stm32/modules/dh_nghich.py` `d6 = 136 mm`, ghi đủ `meta` + SHA-1 mã `xu_ly_anh`).
+  - `tests/test_a1_quy_dao_ghep_chu.py`, `scripts/kiem_12_bai_a1.py`, `ket_qua/A1_kiem_12_bai.csv`.
+  - `GIAO_TIEP/A2_PHAN_TICH_GIAO_DIEN.md` (phân tích chi tiết nạp Excel, kiểm tra khả thi, lập lịch/ARM/MOVE burst trong `realtime.py` + `modules/trajectory.py` + `modules/protocol.py` và đề xuất kiến trúc nhúng import module cho A2).
+- **Giải thích B5 (trả lời mục kiểm lần 2 của Claude)**: không phải do chế độ tự vừa A4 hay đổi cách cắt file; nguyên nhân là lỗi aliasing `_PLAN_CACHE` khóa `k_t4` trong `xu_ly_anh/core/v21_plan.py` L129–134 khi `check_timer4=False` đọc trúng cache `k_t4` của lần chạy trước trong cùng tiến trình. Đã khắc phục trong `tich_hop/ghep_chu.py` bằng `vp._PLAN_CACHE.clear()` (không sửa `xu_ly_anh/`) và đo lại công bằng (xóa `_PLAN_CACHE` + `_IK_CACHE` trước cả tool cũ lẫn `tao_quy_dao`).
+- **Lệnh kiểm tra tái tạo**:
+  - Unit test: `E:\GitHub\DATN_v1\xu_ly_anh\GOI_THU_PHAP_V42_4_20261213\HE_THONG\CHUONG_TRINH\.venv\Scripts\python.exe -m unittest discover -s E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests -p "test_a1_*.py" -v` → **5/5 PASS (65.92 s)**.
+  - Kiểm 12 bài V42.4: `...\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\kiem_12_bai_a1.py` (hỗ trợ `--resume`) → `ket_qua/A1_kiem_12_bai.csv`.
+- **Số đo thực tế (`ket_qua/A1_kiem_12_bai.csv`)**:
+  - **12/12 bài `khop_excel = True`**: `max_err_xyz_mm = 5.684e-14 mm` (`<= 1e-6`), `max_err_rpy_deg = 5.684e-14°` (`<= 1e-6`), `max_err_t_s = 5.684e-14 s` (kể cả B5: `so_phan = 2`, `1366/1367` điểm).
+  - **12/12 bài `IK_OK` (`0` lỗi, `0` nhảy nhánh)** dưới DH `giao_dien` (`A=(55,320,0,0,0,0)`, `D=(130,0,0,360,0,136)`).
+  - **Thời gian tạo (đo công bằng sau khi xóa `_PLAN_CACHE`/`_IK_CACHE` trước mỗi lượt, `.cache_chu/` đã warm)**: tổng tool cũ `1492.638 s` vs `tao_quy_dao` `1199.083 s` (nhanh hơn **19.67%** tổng thời gian; từng bài nhanh hơn từ **+3.37%** ở B5 đến **+52.55%** ở B7).
+- **Lưu ý cho A2**: (a) sàn lượng tử `dt_us = 10000` ở `giao_dien/modules/trajectory.py` L768–774 khi gọi `excel_cycle` với `v=50, a=10` (chi tiết tại mục 4.5 `A2_PHAN_TICH_GIAO_DIEN.md`); (b) khác biệt DH `ROBOT_V2_2` (`d6=258`) vs `giao_dien` (`d6=136`) tuy 12/12 bài chuẩn đều `IK_OK(0)`.
+- **Việc còn lại**: A1 đã hoàn tất 100%, sẵn sàng nhận `LENH_ANTIGRAVITY_02.md` (A2).
+

@@ -74,6 +74,7 @@ def _load_xu_ly_anh_modules() -> Dict[str, Any]:
         import core.nib_view as nib_view  # type: ignore
         import core.robot_compose as robot_compose  # type: ignore
         import core.robot_d1_export as robot_d1_export  # type: ignore
+        import core.v21_plan as v21_plan  # type: ignore
 
         _XLA_CACHE = {
             "robot_compose": robot_compose,
@@ -81,6 +82,7 @@ def _load_xu_ly_anh_modules() -> Dict[str, Any]:
             "d1_preview": d1_preview,
             "nib_view": nib_view,
             "accuracy_audit": accuracy_audit,
+            "v21_plan": v21_plan,
         }
         return _XLA_CACHE
     finally:
@@ -361,6 +363,7 @@ def tao_quy_dao(
     d1p = mods["d1_preview"]
     nv = mods["nib_view"]
     aa = mods["accuracy_audit"]
+    vp = mods["v21_plan"]
     ik_mod, ts_mod = _load_giao_dien_ik()
 
     # Dung cau hinh chuan V42.4 tu tool_config.json + DEFAULTS; cache dia co lap trong TOOL_TICH_HOP/.cache_chu
@@ -426,6 +429,8 @@ def tao_quy_dao(
             nv.render_nib = lambda *a, **kw: {}
             aa.evaluate_b3x_vs_processed_angle = lambda *a, **kw: {"status": "SKIPPED_IN_MEMORY"}
             aa.evaluate_b3_b4_b5_vs_video = lambda *a, **kw: {"status": "SKIPPED_IN_MEMORY"}
+            # Tranh loi aliasing _PLAN_CACHE (k_t4 khi check_timer4=False) giua cac lan goi lien tiep
+            vp._PLAN_CACHE.clear()
 
             v22_ik_error: Optional[str] = None
             with tempfile.TemporaryDirectory(prefix="ag_quydao_") as tmp_dir:
