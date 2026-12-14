@@ -1,0 +1,512 @@
+{
+  "gains_sha256": "4c275d2a43a3bb8be8bbd27009b795f05e3c1b77982e069cc333e917756b879a",
+  "stable_count": 72,
+  "cases": [
+    {
+      "pose": 1,
+      "mass_scale": 0.8,
+      "sensor_delay_ms": 0,
+      "rho": 0.9863960549692838,
+      "stable": true
+    },
+    {
+      "pose": 1,
+      "mass_scale": 0.8,
+      "sensor_delay_ms": 1,
+      "rho": 0.9862806664641635,
+      "stable": true
+    },
+    {
+      "pose": 1,
+      "mass_scale": 0.8,
+      "sensor_delay_ms": 2,
+      "rho": 0.9861654990354507,
+      "stable": true
+    },
+    {
+      "pose": 1,
+      "mass_scale": 0.8,
+      "sensor_delay_ms": 3,
+      "rho": 0.9860507103725449,
+      "stable": true
+    },
+    {
+      "pose": 1,
+      "mass_scale": 1.0,
+      "sensor_delay_ms": 0,
+      "rho": 0.989029301257953,
+      "stable": true
+    },
+    {
+      "pose": 1,
+      "mass_scale": 1.0,
+      "sensor_delay_ms": 1,
+      "rho": 0.9889593200753768,
+      "stable": true
+    },
+    {
+      "pose": 1,
+      "mass_scale": 1.0,
+      "sensor_delay_ms": 2,
+      "rho": 0.9888905051066348,
+      "stable": true
+    },
+    {
+      "pose": 1,
+      "mass_scale": 1.0,
+      "sensor_delay_ms": 3,
+      "rho": 0.9888230086225305,
+      "stable": true
+    },
+    {
+      "pose": 1,
+      "mass_scale": 1.2,
+      "sensor_delay_ms": 0,
+      "rho": 0.9908139322802159,
+      "stable": true
+    },
+    {
+      "pose": 1,
+      "mass_scale": 1.2,
+      "sensor_delay_ms": 1,
+      "rho": 0.9907685470689638,
+      "stable": true
+    },
+    {
+      "pose": 1,
+      "mass_scale": 1.2,
+      "sensor_delay_ms": 2,
+      "rho": 0.9907244639686432,
+      "stable": true
+    },
+    {
+      "pose": 1,
+      "mass_scale": 1.2,
+      "sensor_delay_ms": 3,
+      "rho": 0.9906817974817592,
+      "stable": true
+    },
+    {
+      "pose": 2,
+      "mass_scale": 0.8,
+      "sensor_delay_ms": 0,
+      "rho": 0.9864064689633428,
+      "stable": true
+    },
+    {
+      "pose": 2,
+      "mass_scale": 0.8,
+      "sensor_delay_ms": 1,
+      "rho": 0.986291358408975,
+      "stable": true
+    },
+    {
+      "pose": 2,
+      "mass_scale": 0.8,
+      "sensor_delay_ms": 2,
+      "rho": 0.9861764618771488,
+      "stable": true
+    },
+    {
+      "pose": 2,
+      "mass_scale": 0.8,
+      "sensor_delay_ms": 3,
+      "rho": 0.9860619343884787,
+      "stable": true
+    },
+    {
+      "pose": 2,
+      "mass_scale": 1.0,
+      "sensor_delay_ms": 0,
+      "rho": 0.9890384133569977,
+      "stable": true
+    },
+    {
+      "pose": 2,
+      "mass_scale": 1.0,
+      "sensor_delay_ms": 1,
+      "rho": 0.9889686349851246,
+      "stable": true
+    },
+    {
+      "pose": 2,
+      "mass_scale": 1.0,
+      "sensor_delay_ms": 2,
+      "rho": 0.9889000203448761,
+      "stable": true
+    },
+    {
+      "pose": 2,
+      "mass_scale": 1.0,
+      "sensor_delay_ms": 3,
+      "rho": 0.9888327203033869,
+      "stable": true
+    },
+    {
+      "pose": 2,
+      "mass_scale": 1.2,
+      "sensor_delay_ms": 0,
+      "rho": 0.9908219840936394,
+      "stable": true
+    },
+    {
+      "pose": 2,
+      "mass_scale": 1.2,
+      "sensor_delay_ms": 1,
+      "rho": 0.9907767490429489,
+      "stable": true
+    },
+    {
+      "pose": 2,
+      "mass_scale": 1.2,
+      "sensor_delay_ms": 2,
+      "rho": 0.9907328145731745,
+      "stable": true
+    },
+    {
+      "pose": 2,
+      "mass_scale": 1.2,
+      "sensor_delay_ms": 3,
+      "rho": 0.9906902943626457,
+      "stable": true
+    },
+    {
+      "pose": 3,
+      "mass_scale": 0.8,
+      "sensor_delay_ms": 0,
+      "rho": 0.9864036445771531,
+      "stable": true
+    },
+    {
+      "pose": 3,
+      "mass_scale": 0.8,
+      "sensor_delay_ms": 1,
+      "rho": 0.9862884485366282,
+      "stable": true
+    },
+    {
+      "pose": 3,
+      "mass_scale": 0.8,
+      "sensor_delay_ms": 2,
+      "rho": 0.9861734713483464,
+      "stable": true
+    },
+    {
+      "pose": 3,
+      "mass_scale": 0.8,
+      "sensor_delay_ms": 3,
+      "rho": 0.9860588694831535,
+      "stable": true
+    },
+    {
+      "pose": 3,
+      "mass_scale": 1.0,
+      "sensor_delay_ms": 0,
+      "rho": 0.989035929748529,
+      "stable": true
+    },
+    {
+      "pose": 3,
+      "mass_scale": 1.0,
+      "sensor_delay_ms": 1,
+      "rho": 0.9889660898995423,
+      "stable": true
+    },
+    {
+      "pose": 3,
+      "mass_scale": 1.0,
+      "sensor_delay_ms": 2,
+      "rho": 0.9888974157104,
+      "stable": true
+    },
+    {
+      "pose": 3,
+      "mass_scale": 1.0,
+      "sensor_delay_ms": 3,
+      "rho": 0.9888300587363459,
+      "stable": true
+    },
+    {
+      "pose": 3,
+      "mass_scale": 1.2,
+      "sensor_delay_ms": 0,
+      "rho": 0.9908197765095024,
+      "stable": true
+    },
+    {
+      "pose": 3,
+      "mass_scale": 1.2,
+      "sensor_delay_ms": 1,
+      "rho": 0.9907744962139916,
+      "stable": true
+    },
+    {
+      "pose": 3,
+      "mass_scale": 1.2,
+      "sensor_delay_ms": 2,
+      "rho": 0.9907305175581473,
+      "stable": true
+    },
+    {
+      "pose": 3,
+      "mass_scale": 1.2,
+      "sensor_delay_ms": 3,
+      "rho": 0.9906879545919616,
+      "stable": true
+    },
+    {
+      "pose": 4,
+      "mass_scale": 0.8,
+      "sensor_delay_ms": 0,
+      "rho": 0.9863987981674169,
+      "stable": true
+    },
+    {
+      "pose": 4,
+      "mass_scale": 0.8,
+      "sensor_delay_ms": 1,
+      "rho": 0.9862835373084561,
+      "stable": true
+    },
+    {
+      "pose": 4,
+      "mass_scale": 0.8,
+      "sensor_delay_ms": 2,
+      "rho": 0.9861684668947793,
+      "stable": true
+    },
+    {
+      "pose": 4,
+      "mass_scale": 0.8,
+      "sensor_delay_ms": 3,
+      "rho": 0.9860537342076285,
+      "stable": true
+    },
+    {
+      "pose": 4,
+      "mass_scale": 1.0,
+      "sensor_delay_ms": 0,
+      "rho": 0.9890317119952546,
+      "stable": true
+    },
+    {
+      "pose": 4,
+      "mass_scale": 1.0,
+      "sensor_delay_ms": 1,
+      "rho": 0.9889618222492449,
+      "stable": true
+    },
+    {
+      "pose": 4,
+      "mass_scale": 1.0,
+      "sensor_delay_ms": 2,
+      "rho": 0.9888930844274404,
+      "stable": true
+    },
+    {
+      "pose": 4,
+      "mass_scale": 1.0,
+      "sensor_delay_ms": 3,
+      "rho": 0.9888256454892674,
+      "stable": true
+    },
+    {
+      "pose": 4,
+      "mass_scale": 1.2,
+      "sensor_delay_ms": 0,
+      "rho": 0.9908160869960113,
+      "stable": true
+    },
+    {
+      "pose": 4,
+      "mass_scale": 1.2,
+      "sensor_delay_ms": 1,
+      "rho": 0.9907707690154413,
+      "stable": true
+    },
+    {
+      "pose": 4,
+      "mass_scale": 1.2,
+      "sensor_delay_ms": 2,
+      "rho": 0.9907267453783666,
+      "stable": true
+    },
+    {
+      "pose": 4,
+      "mass_scale": 1.2,
+      "sensor_delay_ms": 3,
+      "rho": 0.9906841277029952,
+      "stable": true
+    },
+    {
+      "pose": 5,
+      "mass_scale": 0.8,
+      "sensor_delay_ms": 0,
+      "rho": 0.9863912394578924,
+      "stable": true
+    },
+    {
+      "pose": 5,
+      "mass_scale": 0.8,
+      "sensor_delay_ms": 1,
+      "rho": 0.9862757322787836,
+      "stable": true
+    },
+    {
+      "pose": 5,
+      "mass_scale": 0.8,
+      "sensor_delay_ms": 2,
+      "rho": 0.9861604411498508,
+      "stable": true
+    },
+    {
+      "pose": 5,
+      "mass_scale": 0.8,
+      "sensor_delay_ms": 3,
+      "rho": 0.9860455234068869,
+      "stable": true
+    },
+    {
+      "pose": 5,
+      "mass_scale": 1.0,
+      "sensor_delay_ms": 0,
+      "rho": 0.989025096746763,
+      "stable": true
+    },
+    {
+      "pose": 5,
+      "mass_scale": 1.0,
+      "sensor_delay_ms": 1,
+      "rho": 0.9889550282359029,
+      "stable": true
+    },
+    {
+      "pose": 5,
+      "mass_scale": 1.0,
+      "sensor_delay_ms": 2,
+      "rho": 0.9888861233080395,
+      "stable": true
+    },
+    {
+      "pose": 5,
+      "mass_scale": 1.0,
+      "sensor_delay_ms": 3,
+      "rho": 0.988818534188726,
+      "stable": true
+    },
+    {
+      "pose": 5,
+      "mass_scale": 1.2,
+      "sensor_delay_ms": 0,
+      "rho": 0.9908102349259686,
+      "stable": true
+    },
+    {
+      "pose": 5,
+      "mass_scale": 1.2,
+      "sensor_delay_ms": 1,
+      "rho": 0.9907647848510922,
+      "stable": true
+    },
+    {
+      "pose": 5,
+      "mass_scale": 1.2,
+      "sensor_delay_ms": 2,
+      "rho": 0.9907206355890001,
+      "stable": true
+    },
+    {
+      "pose": 5,
+      "mass_scale": 1.2,
+      "sensor_delay_ms": 3,
+      "rho": 0.9906779016841786,
+      "stable": true
+    },
+    {
+      "pose": 6,
+      "mass_scale": 0.8,
+      "sensor_delay_ms": 0,
+      "rho": 0.9864082629968113,
+      "stable": true
+    },
+    {
+      "pose": 6,
+      "mass_scale": 0.8,
+      "sensor_delay_ms": 1,
+      "rho": 0.9862933204280367,
+      "stable": true
+    },
+    {
+      "pose": 6,
+      "mass_scale": 0.8,
+      "sensor_delay_ms": 2,
+      "rho": 0.9861785721934223,
+      "stable": true
+    },
+    {
+      "pose": 6,
+      "mass_scale": 0.8,
+      "sensor_delay_ms": 3,
+      "rho": 0.9860641665195152,
+      "stable": true
+    },
+    {
+      "pose": 6,
+      "mass_scale": 1.0,
+      "sensor_delay_ms": 0,
+      "rho": 0.9890402076088479,
+      "stable": true
+    },
+    {
+      "pose": 6,
+      "mass_scale": 1.0,
+      "sensor_delay_ms": 1,
+      "rho": 0.9889705428467727,
+      "stable": true
+    },
+    {
+      "pose": 6,
+      "mass_scale": 1.0,
+      "sensor_delay_ms": 2,
+      "rho": 0.988902034116453,
+      "stable": true
+    },
+    {
+      "pose": 6,
+      "mass_scale": 1.0,
+      "sensor_delay_ms": 3,
+      "rho": 0.9888348294589047,
+      "stable": true
+    },
+    {
+      "pose": 6,
+      "mass_scale": 1.2,
+      "sensor_delay_ms": 0,
+      "rho": 0.990823752249896,
+      "stable": true
+    },
+    {
+      "pose": 6,
+      "mass_scale": 1.2,
+      "sensor_delay_ms": 1,
+      "rho": 0.9907785992067667,
+      "stable": true
+    },
+    {
+      "pose": 6,
+      "mass_scale": 1.2,
+      "sensor_delay_ms": 2,
+      "rho": 0.9907347429748906,
+      "stable": true
+    },
+    {
+      "pose": 6,
+      "mass_scale": 1.2,
+      "sensor_delay_ms": 3,
+      "rho": 0.9906922958606509,
+      "stable": true
+    }
+  ],
+  "max_rho": 0.990823752249896,
+  "note": "Frozen float32 gains; eigenanalysis float64. Linear total sensor delay 0..3ms and actuator1ms match MATLAB audit. Simulator separately uses actuator0.48ms. Saturation/quantization/nonlinear losses not in eigenanalysis."
+}

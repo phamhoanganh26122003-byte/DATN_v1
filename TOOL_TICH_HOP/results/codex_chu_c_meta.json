@@ -1,0 +1,14 @@
+{
+  "source": {
+    "path": "E:\\datn\\LQR_LQG_Robot_6DOF_v2\\results\\20261214_102943_866_chu_c\\ket_qua.mat",
+    "sha256": "ec957f463b16320759d29c2a1960bc9fc0cc361704e1f5ba1c359e99524d988c"
+  },
+  "elapsed_s": 24.440978799997538,
+  "samples": 12901,
+  "gains_sha256": "4c275d2a43a3bb8be8bbd27009b795f05e3c1b77982e069cc333e917756b879a",
+  "MATLAB_reference_TCP_RMS_mm": {
+    "KHONG": 0.39420987116734,
+    "LQG": 0.434466572653426
+  },
+  "comparison_note": "Same q_ref/pen-down from MATLAB saved result. Python: fixed linear error plant, split ZOH actuator0.48ms, firmware hold hysteresis and legacy FF. MATLAB saved case: nonlinear LOSS nom, backlash/friction, integration and different pulse quantization/FF mode. Absolute TCP RMS and mode ranking need not agree; do not tune to force agreement. acc_proxy is NOT measured/simulated ICM20602."
+}
