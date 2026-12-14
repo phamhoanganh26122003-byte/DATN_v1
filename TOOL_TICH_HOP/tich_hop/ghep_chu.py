@@ -13,6 +13,7 @@ from collections import OrderedDict
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -27,14 +28,38 @@ from .quy_dao import QuyDao
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TOOL_ROOT = Path(__file__).resolve().parents[1]
 TOOL_CACHE_DIR = TOOL_ROOT / ".cache_chu"
-XU_LY_ANH_ROOT = REPO_ROOT / "xu_ly_anh" / "GOI_THU_PHAP_V42_4_20261213" / "HE_THONG" / "CHUONG_TRINH"
+XU_LY_ANH_V424_ROOT = REPO_ROOT / "xu_ly_anh" / "GOI_THU_PHAP_V42_4_20261213" / "HE_THONG" / "CHUONG_TRINH"
+XU_LY_ANH_V425_ROOT = TOOL_ROOT / "xu_ly_anh_v425"
+MAC_DINH_PHIEN_BAN_XLA = "V42.4"
 ROBOT_V22_DIR = REPO_ROOT / "xu_ly_anh" / "GOI_THU_PHAP_V42_4_20261213" / "HE_THONG" / "ROBOT_V2_2"
 GIAO_DIEN_ROOT = REPO_ROOT / "giao_dien_dieu_khien_stm32"
 
+
+def _chuan_hoa_phien_ban(phien_ban: Optional[str] = None) -> str:
+    raw = str(phien_ban or os.environ.get("TOOL_TICH_HOP_XLA_VERSION") or MAC_DINH_PHIEN_BAN_XLA).strip().upper()
+    if raw in ("V42.4", "V42_4", "42.4"):
+        return "V42.4"
+    if raw in ("V42.5", "V42_5", "42.5"):
+        return "V42.5"
+    raise ValueError(f"Phien ban xu_ly_anh khong hop le: {phien_ban!r} (chi ho tro 'V42.4' hoac 'V42.5')")
+
+
+def lay_phien_ban_xla_mac_dinh() -> str:
+    return _chuan_hoa_phien_ban(None)
+
+
+def _root_cho_phien_ban(phien_ban: str) -> Path:
+    ver = _chuan_hoa_phien_ban(phien_ban)
+    return XU_LY_ANH_V425_ROOT if ver == "V42.5" else XU_LY_ANH_V424_ROOT
+
+
+XU_LY_ANH_ROOT = _root_cho_phien_ban(lay_phien_ban_xla_mac_dinh())
+
 _COMPOSE_LOCK = threading.RLock()
-_XLA_CACHE: Optional[Dict[str, Any]] = None
+_XLA_CACHE: Dict[str, Dict[str, Any]] = {}
+_XLA_LOADED_VER: Optional[str] = None
 _GD_IK_CACHE: Optional[Tuple[Any, Any]] = None
-_SHA1_CACHE: Optional[Dict[str, Any]] = None
+_SHA1_CACHE: Dict[str, Dict[str, Any]] = {}
 
 _SHA1_TARGETS = [
     "core/robot_compose.py",
@@ -43,32 +68,34 @@ _SHA1_TARGETS = [
     "core/v42_noi_thang.py",
     "core/v42_diem_sach.py",
     "core/v21_plan.py",
+    "core/accuracy_audit.py",
     "configs/tool_config.json",
 ]
 
 
-def _load_xu_ly_anh_modules() -> Dict[str, Any]:
-    """Import cac module V42.4 tu xu_ly_anh ma khong tao __pycache__."""
-    global _XLA_CACHE
-    if _XLA_CACHE is not None:
-        return _XLA_CACHE
-    if not XU_LY_ANH_ROOT.is_dir():
-        raise FileNotFoundError(f"Khong tim thay thu muc xu_ly_anh V42.4: {XU_LY_ANH_ROOT}")
+def _load_xu_ly_anh_modules(phien_ban: Optional[str] = None) -> Dict[str, Any]:
+    """Import cac module V42.4 hoac V42.5 tu xu_ly_anh ma khong tao __pycache__."""
+    global _XLA_LOADED_VER
+    ver = _chuan_hoa_phien_ban(phien_ban)
+    xla_root = _root_cho_phien_ban(ver)
+    if ver in _XLA_CACHE and _XLA_LOADED_VER == ver:
+        return _XLA_CACHE[ver]
+    if not xla_root.is_dir():
+        raise FileNotFoundError(f"Khong tim thay thu muc xu_ly_anh {ver}: {xla_root}")
     old_dwb = sys.dont_write_bytecode
     sys.dont_write_bytecode = True
-    xla_str = str(XU_LY_ANH_ROOT)
-    inserted = False
+    xla_str = str(xla_root)
+    other_str = str(XU_LY_ANH_V424_ROOT if ver == "V42.5" else XU_LY_ANH_V425_ROOT)
     try:
+        while other_str in sys.path:
+            sys.path.remove(other_str)
         if xla_str not in sys.path:
             sys.path.insert(0, xla_str)
-            inserted = True
-        # Tranh xung dot neu 'core' da duoc import tu noi khac
         existing_core = sys.modules.get("core")
-        if existing_core is not None:
-            core_file = str(getattr(existing_core, "__file__", "") or "")
-            if str(XU_LY_ANH_ROOT) not in core_file:
-                for k in [name for name in list(sys.modules) if name == "core" or name.startswith("core.")]:
-                    sys.modules.pop(k, None)
+        core_file = str(getattr(existing_core, "__file__", "") or "") if existing_core is not None else ""
+        if existing_core is not None and (xla_str not in core_file or (_XLA_LOADED_VER is not None and _XLA_LOADED_VER != ver)):
+            for k in [name for name in list(sys.modules) if name == "core" or name.startswith("core.")]:
+                sys.modules.pop(k, None)
         import core.accuracy_audit as accuracy_audit  # type: ignore
         import core.d1_preview as d1_preview  # type: ignore
         import core.nib_view as nib_view  # type: ignore
@@ -76,7 +103,7 @@ def _load_xu_ly_anh_modules() -> Dict[str, Any]:
         import core.robot_d1_export as robot_d1_export  # type: ignore
         import core.v21_plan as v21_plan  # type: ignore
 
-        _XLA_CACHE = {
+        mods = {
             "robot_compose": robot_compose,
             "robot_d1_export": robot_d1_export,
             "d1_preview": d1_preview,
@@ -84,11 +111,10 @@ def _load_xu_ly_anh_modules() -> Dict[str, Any]:
             "accuracy_audit": accuracy_audit,
             "v21_plan": v21_plan,
         }
-        return _XLA_CACHE
+        _XLA_CACHE[ver] = mods
+        _XLA_LOADED_VER = ver
+        return mods
     finally:
-        if inserted and xla_str in sys.path:
-            # Giu lai duong dan hoac bo tuy; giu cuoi sys.path de cac lazy import ben trong core.* hoat dong
-            pass
         sys.dont_write_bytecode = old_dwb
 
 
@@ -135,28 +161,30 @@ def _load_giao_dien_ik() -> Tuple[Any, Any]:
         sys.dont_write_bytecode = old_dwb
 
 
-def _tinh_sha1_xu_ly_anh() -> Dict[str, Any]:
-    """Tinh SHA-1 cac file loi cua xu_ly_anh V42.4 (co cache RAM)."""
-    global _SHA1_CACHE
-    if _SHA1_CACHE is not None:
-        return dict(_SHA1_CACHE)
+def _tinh_sha1_xu_ly_anh(phien_ban: Optional[str] = None) -> Dict[str, Any]:
+    """Tinh SHA-1 cac file loi cua xu_ly_anh (co cache RAM theo phien ban)."""
+    ver = _chuan_hoa_phien_ban(phien_ban)
+    if ver in _SHA1_CACHE:
+        return dict(_SHA1_CACHE[ver])
+    xla_root = _root_cho_phien_ban(ver)
     files: Dict[str, str] = {}
     h_all = hashlib.sha1()
     for rel in _SHA1_TARGETS:
-        p = XU_LY_ANH_ROOT / rel
+        p = xla_root / rel
         if p.is_file():
             digest = hashlib.sha1(p.read_bytes()).hexdigest()
             files[rel] = digest
             h_all.update(f"{rel}:{digest}\n".encode("utf-8"))
-    _SHA1_CACHE = {
+    _SHA1_CACHE[ver] = {
         "tong_hop": h_all.hexdigest(),
         "files": files,
     }
-    return dict(_SHA1_CACHE)
+    return dict(_SHA1_CACHE[ver])
 
 
-def _doc_tool_config_v424() -> Dict[str, Any]:
-    cfg_path = XU_LY_ANH_ROOT / "configs" / "tool_config.json"
+def _doc_tool_config_v424(phien_ban: Optional[str] = None) -> Dict[str, Any]:
+    xla_root = _root_cho_phien_ban(_chuan_hoa_phien_ban(phien_ban))
+    cfg_path = xla_root / "configs" / "tool_config.json"
     if not cfg_path.is_file():
         return {}
     raw = json.loads(cfg_path.read_text(encoding="utf-8"))
@@ -357,7 +385,9 @@ def tao_quy_dao(
         raise ValueError(f"co_chu_mm phai >= 0, nhan {co_chu_mm}")
     _kiem_tra_khoa_goc_va_an_toan(cfg)
 
-    mods = _load_xu_ly_anh_modules()
+    phien_ban = _chuan_hoa_phien_ban((cfg or {}).get("phien_ban_xu_ly_anh"))
+    xla_root = _root_cho_phien_ban(phien_ban)
+    mods = _load_xu_ly_anh_modules(phien_ban)
     rc = mods["robot_compose"]
     rde = mods["robot_d1_export"]
     d1p = mods["d1_preview"]
@@ -366,15 +396,16 @@ def tao_quy_dao(
     vp = mods["v21_plan"]
     ik_mod, ts_mod = _load_giao_dien_ik()
 
-    # Dung cau hinh chuan V42.4 tu tool_config.json + DEFAULTS; cache dia co lap trong TOOL_TICH_HOP/.cache_chu
+    # Dung cau hinh chuan tu tool_config.json + DEFAULTS; cache dia co lap trong TOOL_TICH_HOP/.cache_chu
     use_tool_cache = bool(cfg.get("tool_disk_cache", True)) if cfg else True
     cfg_eff: Dict[str, Any] = dict(rde.DEFAULTS)
-    cfg_eff.update(_doc_tool_config_v424())
+    cfg_eff.update(_doc_tool_config_v424(phien_ban))
     if cfg:
         cfg_eff.update(cfg)
     cfg_eff.update(
         v21_dir=str(ROBOT_V22_DIR),
         planner_dir=str(ROBOT_V22_DIR),
+        letter_data_root=str(XU_LY_ANH_V424_ROOT),
         letter_disk_cache=use_tool_cache,
         lock_true_video_angle=True,
         small_tilt_keep=1.0,
@@ -436,7 +467,7 @@ def tao_quy_dao(
             with tempfile.TemporaryDirectory(prefix="ag_quydao_") as tmp_dir:
                 try:
                     man = rc.compose_text(
-                        tool_root=XU_LY_ANH_ROOT,
+                        tool_root=xla_root,
                         text=chuoi,
                         mode="EXPRESSIVE",
                         config=cfg_eff,
@@ -451,7 +482,7 @@ def tao_quy_dao(
                     v22_ik_error = msg_err
                     captured_parts.clear()
                     man = rc.compose_text(
-                        tool_root=XU_LY_ANH_ROOT,
+                        tool_root=xla_root,
                         text=chuoi,
                         mode="EXPRESSIVE",
                         config=cfg_eff,
@@ -570,12 +601,12 @@ def tao_quy_dao(
             "wrap": bool((man.get("layout") or {}).get("wrap", True)),
             "fit_to_sheet": bool((man.get("layout") or {}).get("fit_to_sheet", True)),
         },
-        "phien_ban_xu_ly_anh": "V42.4",
+        "phien_ban_xu_ly_anh": phien_ban,
         "cfg": cfg_used,
         "layout": man.get("layout"),
         "layout_summary": man.get("layout_summary"),
         "sheet": man.get("sheet"),
-        "sha1_xu_ly_anh": _tinh_sha1_xu_ly_anh(),
+        "sha1_xu_ly_anh": _tinh_sha1_xu_ly_anh(phien_ban),
         "d1_step_mm": float(robot_info.get("d1_step_mm", cfg_used.get("d1_step_mm", 3.0))),
         "parts": parts_meta,
         "ik": ik_info,

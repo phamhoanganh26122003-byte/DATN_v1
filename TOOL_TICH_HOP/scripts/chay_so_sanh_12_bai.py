@@ -1,0 +1,574 @@
+"""Chạy đối chứng 12 bài chuẩn V42.4 (A3):
+12 bài chuẩn -> QuyDao (ghep_chu) -> Lập lịch giao_dien (fit_timing, đúng robot chạy)
+-> Mô phỏng 3 chế độ KHONG / LQR v2 / LQG_v2_fw(tau=0) × (Không / Có bù trước)
+-> Xuất results/A3_so_sanh_12_bai.csv, A3_so_sanh_12_bai_chi_tiet.csv, A3_meta.json, hình PNG.
+
+Lưu ý: Kết quả mô phỏng dựa trên "Mô hình tuyến tính, tham số k_nom/khối lượng giả định".
+Cảm biến đánh giá: chỉ dùng encoder (KHÔNG IMU); rung ước lượng từ PSD(e_v) 1-100 Hz.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import gc
+import json
+import os
+from pathlib import Path
+import sys
+import time
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
+os.environ.setdefault("MPLBACKEND", "Agg")
+sys.dont_write_bytecode = True
+
+import numpy as np
+
+SCRIPT_PATH = Path(__file__).resolve()
+TOOL_ROOT = SCRIPT_PATH.parents[1]
+RESULTS_DIR = TOOL_ROOT / "results"
+if str(TOOL_ROOT) not in sys.path:
+    sys.path.insert(0, str(TOOL_ROOT))
+
+from scripts.kiem_12_bai_a1 import BAI_CHUAN_12  # noqa: E402
+from tich_hop.dieu_khien import kiem_tra_quy_dao  # noqa: E402
+from tich_hop.ghep_chu import tao_quy_dao  # noqa: E402
+from tich_hop.lqg.gains import DEFAULT_LQG_V2_HEADER, DEFAULT_LQR_HEADER, doc_he_so, doc_he_so_lqr  # noqa: E402
+from tich_hop.lqg.mo_phong import mo_phong_3_che_do  # noqa: E402
+from tich_hop.so_sanh import (  # noqa: E402
+    CAM_BIEN_CHUAN,
+    GHI_CHU_MO_HINH,
+    NHAN_RUNG_ENCODER,
+    bang_so_sanh,
+    tinh_chi_so,
+    tu_mo_phong,
+    ve_so_sanh_12_bai,
+    ve_vao_ra_theo_khop,
+)
+
+# 6 cấu hình bắt buộc của A3 (lưu ý firmware nhận tau=NULL nên LQG chạy chế độ use_tau_lqg=False)
+CAU_HINH_6: Tuple[Tuple[str, str, bool, int], ...] = (
+    ("KHONG", "KHONG", False, 0),
+    ("LQR_v2", "LQR", False, 1),
+    ("LQG_v2_fw", "LQG", False, 2),
+    ("KHONG_BT", "KHONG", True, 0),
+    ("LQR_v2_BT", "LQR", True, 1),
+    ("LQG_v2_fw_BT", "LQG", True, 2),
+)
+
+
+def _lap_lich_bai(qd: Any, *, v_rps: float = 50.0, a_rps2: float = 50.0) -> Tuple[Any, int]:
+    """Lập lịch đúng theo giao_dien (fit_timing); tự nâng dt_s nếu bài rất dài chạm ngưỡng 100k mẫu."""
+    for dt_s in (0.03, 0.04, 0.05):
+        kh = kiem_tra_quy_dao(
+            qd,
+            v_max_rps=float(v_rps),
+            a_max_rps2=float(a_rps2),
+            dt_s=float(dt_s),
+            che_do_lap_lich="fit_timing",
+            bu_truoc=False,
+        )
+        if kh.ok:
+            return kh, int(round(dt_s * 1_000_000))
+    raise RuntimeError(f"Lập lịch thất bại trên cả 3 mức dt_s: {kh.issues}")
+
+
+def _chia_khoi_theo_thoi_gian(
+    t_sched: np.ndarray,
+    pd_sched: np.ndarray,
+    max_chunk_s: float = 25.0,
+) -> List[Tuple[int, int]]:
+    """Chia chỉ số lưới lập lịch thành các khối <= max_chunk_s, ưu tiên cắt tại điểm bút nhấc (~pd)."""
+    n = len(t_sched)
+    if n <= 2 or float(t_sched[-1] - t_sched[0]) <= max_chunk_s:
+        return [(0, n - 1)]
+
+    ranges: List[Tuple[int, int]] = []
+    i0 = 0
+    while i0 < n - 1:
+        t_limit = float(t_sched[i0]) + max_chunk_s
+        if t_limit >= float(t_sched[-1]) - 1e-6:
+            ranges.append((i0, n - 1))
+            break
+        i_max = int(np.searchsorted(t_sched, t_limit, side="right")) - 1
+        i_max = max(i0 + 2, min(n - 2, i_max))
+        # Tìm điểm bút nhấc trong cửa sổ 5 giây cuối của khối để tránh cắt giữa nét viết
+        t_soft = max(float(t_sched[i0]) + 5.0, float(t_sched[i_max]) - 5.0)
+        i_soft = max(i0 + 2, int(np.searchsorted(t_sched, t_soft, side="left")))
+        pen_up_cand = [idx for idx in range(i_max, i_soft - 1, -1) if not bool(pd_sched[idx])]
+        i1 = pen_up_cand[0] if pen_up_cand else i_max
+        ranges.append((i0, i1))
+        i0 = i1
+    return ranges
+
+
+class _BoTichLuyChiSo:
+    """Tổng hợp chính xác thống kê trên nhiều khối mô phỏng về đúng chuẩn `chi_so` của `so_sanh.py`."""
+
+    def __init__(self, key_prefix: str, sim_key: str, bu_truoc: bool, mode: int) -> None:
+        self.key_prefix = key_prefix
+        self.sim_key = sim_key
+        self.bu_truoc = bool(bu_truoc)
+        self.mode = int(mode)
+        self.ap_dung = int(bool(mode))
+        self.n_total = 0
+        self.n_pd = 0
+        self.dur_s = 0.0
+        self.fs_hz = 1000.0
+        self.tcp_enc_sq_sum = 0.0
+        self.tcp_enc_max = 0.0
+        self.tcp_load_sq_sum = 0.0
+        self.tcp_load_max = 0.0
+        self.eq_sq_sum = np.zeros(6, dtype=np.float64)
+        self.eq_max = np.zeros(6, dtype=np.float64)
+        self.ev_sq_sum = np.zeros(6, dtype=np.float64)
+        self.ev_max = np.zeros(6, dtype=np.float64)
+        self.u_sq_sum = np.zeros(6, dtype=np.float64)
+        self.u_max = np.zeros(6, dtype=np.float64)
+        self.xung_bu_sum = np.zeros(6, dtype=np.float64)
+        self.psd_sq_sum = np.zeros(6, dtype=np.float64)
+        self.psd_peak_hz = np.zeros(6, dtype=np.float64)
+        self.psd_peak_score = np.full(6, -1.0, dtype=np.float64)
+        self.psd_n_pd = 0
+        self.c_fast_used = True
+
+    def cong_them(self, entry: Dict[str, Any], t_core_rel: float, skip_first_sample: bool) -> None:
+        t_s = np.asarray(entry["t_s"], dtype=np.float64)
+        tol = 1e-9
+        mask_core = (t_s > t_core_rel + tol) if skip_first_sample else (t_s >= t_core_rel - tol)
+        idx = np.flatnonzero(mask_core)
+        if len(idx) < 2:
+            return
+
+        t_c = t_s[idx]
+        q_ref_c = entry["q_ref"][idx]
+        v_ref_c = entry["v_ref"][idx]
+        q_plan_c = entry["q_plan"][idx] if "q_plan" in entry else None
+        v_plan_c = entry["v_plan"][idx] if "v_plan" in entry else None
+        q_enc_c = entry["q_enc"][idx]
+        v_enc_c = entry["v_enc"][idx]
+        u_c = entry["u"][idx]
+        xb_c = entry["xung_bu"][idx]
+        pd_c = entry["but_xuong"][idx]
+        q_load_c = entry["q_load_sim"][idx]
+
+        if "meta" in entry and isinstance(entry["meta"], dict):
+            self.c_fast_used = self.c_fast_used and bool(entry["meta"].get("c_fast_used", False))
+
+        n_c = len(t_c)
+        dur_c = max(1e-6, float(t_c[-1] - t_c[0]))
+        self.n_total += n_c
+        self.dur_s += dur_c
+
+        cs = tinh_chi_so(
+            t_c,
+            q_ref_c,
+            q_enc_c,
+            v_enc_c,
+            u_c,
+            xb_c,
+            v_ref=v_ref_c,
+            but_xuong=pd_c,
+            q_load_sim=q_load_c,
+            q_plan=q_plan_c,
+            v_plan=v_plan_c,
+        )
+        self.fs_hz = float(cs["fs_hz"])
+        self.u_sq_sum += n_c * (np.asarray(cs["u_RMS_rad"], dtype=np.float64) ** 2)
+        self.u_max = np.maximum(self.u_max, np.asarray(cs["u_max_rad"], dtype=np.float64))
+        self.xung_bu_sum += np.asarray(cs["xung_bu_per_s"], dtype=np.float64) * dur_c
+
+        if not cs["but_xuong_suy_dien"] and int(cs["so_mau_but_xuong"]) > 0:
+            n_pd_c = int(cs["so_mau_but_xuong"])
+            self.n_pd += n_pd_c
+            self.tcp_enc_sq_sum += n_pd_c * (float(cs["TCP_enc_RMS_mm"]) ** 2)
+            self.tcp_enc_max = max(self.tcp_enc_max, float(cs["TCP_enc_max_mm"]))
+            self.tcp_load_sq_sum += n_pd_c * (float(cs["TCP_load_RMS_mm"]) ** 2)
+            self.tcp_load_max = max(self.tcp_load_max, float(cs["TCP_load_max_mm"]))
+            self.eq_sq_sum += n_pd_c * (np.asarray(cs["e_q_RMS_rad"], dtype=np.float64) ** 2)
+            self.eq_max = np.maximum(self.eq_max, np.asarray(cs["e_q_max_rad"], dtype=np.float64))
+            self.ev_sq_sum += n_pd_c * (np.asarray(cs["e_v_RMS_rad_s"], dtype=np.float64) ** 2)
+            self.ev_max = np.maximum(self.ev_max, np.asarray(cs["e_v_max_rad_s"], dtype=np.float64))
+            if n_pd_c >= 16:
+                brms = np.asarray(cs["e_v_psd_band_rms"], dtype=np.float64)
+                pkhz = np.asarray(cs["e_v_psd_peak_hz"], dtype=np.float64)
+                self.psd_sq_sum += n_pd_c * (brms**2)
+                self.psd_n_pd += n_pd_c
+                for j in range(6):
+                    if brms[j] > self.psd_peak_score[j]:
+                        self.psd_peak_score[j] = float(brms[j])
+                        self.psd_peak_hz[j] = float(pkhz[j])
+
+    def ket_xuat_lan_chay(self, bai_id: str) -> Dict[str, Any]:
+        n_pd_eff = max(1, self.n_pd)
+        n_tot_eff = max(1, self.n_total)
+        dur_eff = max(1e-6, self.dur_s)
+        psd_n_eff = max(1, self.psd_n_pd)
+        xb_s = (self.xung_bu_sum / dur_eff).tolist()
+        chi_so = {
+            "TCP_enc_RMS_mm": float(np.sqrt(self.tcp_enc_sq_sum / n_pd_eff)),
+            "TCP_enc_max_mm": float(self.tcp_enc_max),
+            "TCP_load_RMS_mm": float(np.sqrt(self.tcp_load_sq_sum / n_pd_eff)),
+            "TCP_load_max_mm": float(self.tcp_load_max),
+            "e_q_RMS_rad": np.sqrt(self.eq_sq_sum / n_pd_eff).tolist(),
+            "e_q_max_rad": self.eq_max.tolist(),
+            "e_v_RMS_rad_s": np.sqrt(self.ev_sq_sum / n_pd_eff).tolist(),
+            "e_v_max_rad_s": self.ev_max.tolist(),
+            "u_RMS_rad": np.sqrt(self.u_sq_sum / n_tot_eff).tolist(),
+            "u_max_rad": self.u_max.tolist(),
+            "xung_bu_per_s": xb_s,
+            "xung_bu_per_s_tong": float(sum(xb_s)),
+            "e_v_psd_peak_hz": self.psd_peak_hz.tolist(),
+            "e_v_psd_band_rms": np.sqrt(self.psd_sq_sum / psd_n_eff).tolist(),
+            "so_mau": int(self.n_total),
+            "so_mau_but_xuong": int(self.n_pd),
+            "but_xuong_suy_dien": False,
+            "thoi_luong_s": float(self.dur_s),
+            "fs_hz": float(self.fs_hz),
+            "cam_bien": CAM_BIEN_CHUAN,
+            "nhan_rung": NHAN_RUNG_ENCODER,
+        }
+        nhan_hien = f"{bai_id} | {self.key_prefix}"
+        return {
+            "nhan": nhan_hien,
+            "bai": bai_id,
+            "nguon": "mo_phong",
+            "duong_dan": "",
+            "che_do": self.sim_key,
+            "mode": self.mode,
+            "ap_dung": self.ap_dung,
+            "bu_truoc": self.bu_truoc,
+            "schema": None,
+            "chi_so": chi_so,
+            "du_lieu": None,
+            "dong_loi": 0,
+            "metadata": {"c_fast_used": self.c_fast_used, "tau_lqg_fw": 0},
+            "ghi_chu": GHI_CHU_MO_HINH,
+        }
+
+
+def _mo_phong_theo_khoi(
+    bai_id: str,
+    q_sched_rad: np.ndarray,
+    t_sched: np.ndarray,
+    pd_sched: np.ndarray,
+    g_v2: Dict[str, Any],
+    lqr_v2: Dict[str, Any],
+    *,
+    max_chunk_s: float = 25.0,
+    pad_s: float = 1.0,
+    luu_doan_b12: bool = False,
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """Mô phỏng 6 cấu hình theo từng khối <=25 s (tránh OOM Windows), dùng `so_sanh.tinh_chi_so`."""
+    chunks = _chia_khoi_theo_thoi_gian(t_sched, pd_sched, max_chunk_s=max_chunk_s)
+    acc: Dict[str, _BoTichLuyChiSo] = {
+        key_p: _BoTichLuyChiSo(key_p, sim_k, bt_f, mode_i) for key_p, sim_k, bt_f, mode_i in CAU_HINH_6
+    }
+
+    b12_runs: List[Dict[str, Any]] = []
+    b12_saved = False
+
+    for c_idx, (i0, i1) in enumerate(chunks):
+        t_start_core = float(t_sched[i0])
+        if c_idx == 0:
+            i_pad = i0
+        else:
+            t_pad_tgt = max(float(t_sched[0]), t_start_core - pad_s)
+            i_pad = max(0, int(np.searchsorted(t_sched, t_pad_tgt, side="left")))
+
+        t_local = t_sched[i_pad : i1 + 1] - float(t_sched[i_pad])
+        q_local = q_sched_rad[i_pad : i1 + 1]
+        pd_local = pd_sched[i_pad : i1 + 1].copy()
+        if i0 > i_pad:
+            pd_local[: (i0 - i_pad)] = False
+        t_core_rel = t_start_core - float(t_sched[i_pad])
+
+        r_no_bt = mo_phong_3_che_do(
+            q_local,
+            t_local,
+            gains=g_v2,
+            lqr_gains=lqr_v2,
+            but_xuong=pd_local,
+            bu_truoc=False,
+            use_tau_lqg=False,
+            quantize=True,
+            luu_lich_su=True,
+            use_c_fast=True,
+        )
+        for key_p, sim_k, bt_f, _ in CAU_HINH_6:
+            if not bt_f:
+                acc[key_p].cong_them(r_no_bt[sim_k], t_core_rel=t_core_rel, skip_first_sample=(c_idx > 0))
+        if luu_doan_b12 and not b12_saved and np.any(pd_local):
+            b12_runs.append(tu_mo_phong(r_no_bt["KHONG"], nhan="KHONG", bai=bai_id, bu_truoc=False))
+        del r_no_bt
+        gc.collect()
+
+        r_bt = mo_phong_3_che_do(
+            q_local,
+            t_local,
+            gains=g_v2,
+            lqr_gains=lqr_v2,
+            but_xuong=pd_local,
+            bu_truoc=True,
+            use_tau_lqg=False,
+            quantize=True,
+            luu_lich_su=True,
+            use_c_fast=True,
+        )
+        for key_p, sim_k, bt_f, _ in CAU_HINH_6:
+            if bt_f:
+                acc[key_p].cong_them(r_bt[sim_k], t_core_rel=t_core_rel, skip_first_sample=(c_idx > 0))
+
+        # Lưu 1 đoạn có bút xuống của B12 để vẽ hình vào/ra theo khớp A3_vao_ra_B12.png
+        if luu_doan_b12 and not b12_saved and np.any(pd_local):
+            b12_runs.extend([
+                tu_mo_phong(r_bt["KHONG"], nhan="KHONG + Bù trước", bai=bai_id, bu_truoc=True),
+                tu_mo_phong(r_bt["LQR"], nhan="LQR v2 + Bù trước", bai=bai_id, bu_truoc=True),
+                tu_mo_phong(r_bt["LQG"], nhan="LQG_v2_fw(tau=0) + Bù trước", bai=bai_id, bu_truoc=True),
+            ])
+            b12_saved = True
+
+        del r_bt
+        gc.collect()
+
+    runs_out = [acc[key_p].ket_xuat_lan_chay(bai_id) for key_p, _, _, _ in CAU_HINH_6]
+    return runs_out, b12_runs
+
+
+def _kiem_chung_chia_khoi(g_v2: Dict[str, Any], lqr_v2: Dict[str, Any]) -> Dict[str, Any]:
+    """So sánh kết quả chạy nguyên khối vs chia khối 24 s trên đoạn thử 48 s chu kỳ 12 s."""
+    t = np.linspace(0.0, 48.0, 1601)
+    w = 2.0 * np.pi / 12.0
+    q_ref = np.column_stack([
+        0.03 * np.sin(w * t),
+        -0.15 + 0.03 * np.sin(w * t),
+        0.20 + 0.025 * np.sin(2.0 * w * t),
+        0.02 * np.sin(w * t),
+        -0.08 + 0.02 * np.sin(2.0 * w * t),
+        0.015 * np.sin(w * t),
+    ])
+    pd = np.ones(len(t), dtype=bool)
+    pd[0] = False
+    pd[-1] = False
+    r_full = mo_phong_3_che_do(
+        q_ref,
+        t,
+        gains=g_v2,
+        lqr_gains=lqr_v2,
+        but_xuong=pd,
+        bu_truoc=True,
+        use_tau_lqg=False,
+        quantize=True,
+        luu_lich_su=True,
+        use_c_fast=True,
+    )
+    lc_full = tu_mo_phong(r_full["LQG"], nhan="full", bai="check", bu_truoc=True)
+    full_load_rms = float(lc_full["chi_so"]["TCP_load_RMS_mm"])
+    full_enc_rms = float(lc_full["chi_so"]["TCP_enc_RMS_mm"])
+    del r_full, lc_full
+    gc.collect()
+
+    runs_chunked, _ = _mo_phong_theo_khoi(
+        "check", q_ref, t, pd, g_v2, lqr_v2, max_chunk_s=24.0, pad_s=1.0, luu_doan_b12=False
+    )
+    lc_chunk = [r for r in runs_chunked if r["nhan"].endswith("LQG_v2_fw_BT")][0]
+    chunk_load_rms = float(lc_chunk["chi_so"]["TCP_load_RMS_mm"])
+    chunk_enc_rms = float(lc_chunk["chi_so"]["TCP_enc_RMS_mm"])
+    diff_load = abs(full_load_rms - chunk_load_rms)
+    diff_enc = abs(full_enc_rms - chunk_enc_rms)
+    del runs_chunked, lc_chunk
+    gc.collect()
+    return {
+        "full_TCP_load_RMS_mm": round(full_load_rms, 6),
+        "chunked_TCP_load_RMS_mm": round(chunk_load_rms, 6),
+        "abs_diff_load_mm": round(diff_load, 6),
+        "abs_diff_enc_mm": round(diff_enc, 6),
+    }
+
+
+def _build_wide_row(
+    bid: str,
+    chuoi: str,
+    co_chu_mm: float,
+    so_phan: int,
+    so_diem_goc: int,
+    kh: Any,
+    dt_us_sched: int,
+    runs_6: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    by_key = {r["nhan"].split(" | ", 1)[1]: r for r in runs_6}
+    row: Dict[str, Any] = {
+        "id": bid,
+        "chuoi": chuoi,
+        "co_chu_mm": float(co_chu_mm),
+        "so_phan": int(so_phan),
+        "so_diem_goc": int(so_diem_goc),
+        "n_diem_lap_lich": int(kh.n_points),
+        "dt_us_lap_lich": int(dt_us_sched),
+        "t_lap_lich_s": round(float(kh.duration_s), 2),
+        "so_doan_move": int(kh.n_segments),
+        "preflight_ok": bool(kh.ok),
+    }
+    for key_p, _, _, _ in CAU_HINH_6:
+        cs = by_key[key_p]["chi_so"]
+        row[f"{key_p}_TCP_RMS_mm"] = round(float(cs["TCP_load_RMS_mm"]), 5)
+        row[f"{key_p}_TCP_max_mm"] = round(float(cs["TCP_load_max_mm"]), 5)
+        row[f"{key_p}_TCP_enc_RMS_mm"] = round(float(cs["TCP_enc_RMS_mm"]), 5)
+        row[f"{key_p}_rung_enc_psd_rms_max"] = round(float(max(cs["e_v_psd_band_rms"])), 6)
+
+    v_no = row["KHONG_TCP_RMS_mm"]
+    v_bt = row["KHONG_BT_TCP_RMS_mm"]
+    row["giam_BT_pct"] = round(100.0 * (v_no - v_bt) / v_no, 2) if v_no > 0 else 0.0
+    row["ghi_chu"] = "mô hình tuyến tính, tham số k_nom/khối lượng giả định"
+    return row
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    parser = argparse.ArgumentParser(description="A3: Đối chứng 12 bài chuẩn sau lập lịch giao_dien")
+    parser.add_argument("--only", type=str, default="", help="Chỉ chạy một số bài, ví dụ B1,B12")
+    parser.add_argument("--v-rps", type=float, default=50.0, help="V max động cơ (vòng/s)")
+    parser.add_argument("--a-rps2", type=float, default=50.0, help="A max động cơ (vòng/s²)")
+    parser.add_argument("--chunk-s", type=float, default=60.0, help="Độ dài tối đa mỗi khối mô phỏng (s)")
+    parser.add_argument("--skip-existing", action="store_true", help="Giữ lại bài đã có trong checkpoint")
+    args = parser.parse_args(argv)
+
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    ckpt_path = RESULTS_DIR / "A3_checkpoint.json"
+    ckpt: Dict[str, Any] = {}
+    if args.skip_existing and ckpt_path.is_file():
+        ckpt = json.loads(ckpt_path.read_text(encoding="utf-8"))
+
+    only_set = {x.strip().upper() for x in args.only.split(",") if x.strip()}
+    targets = [item for item in BAI_CHUAN_12 if not only_set or item[0] in only_set]
+
+    g_v2 = doc_he_so(DEFAULT_LQG_V2_HEADER)
+    lqr_v2 = doc_he_so_lqr(DEFAULT_LQR_HEADER)
+
+    print(f"[A3] Bắt đầu đối chứng {len(targets)} bài chuẩn V42.4 (V={args.v_rps} rps, A={args.a_rps2} rps2)...", flush=True)
+    chunk_check = _kiem_chung_chia_khoi(g_v2, lqr_v2)
+    print(f"[A3] Kiểm chứng chia khối 25 s: {chunk_check}", flush=True)
+
+    b12_plot_runs: List[Dict[str, Any]] = []
+    t_all_0 = time.perf_counter()
+
+    for bid, chuoi, co in targets:
+        if args.skip_existing and bid in ckpt and bid != "B12":
+            print(f"[A3] {bid}: dùng lại từ checkpoint.", flush=True)
+            continue
+
+        t0 = time.perf_counter()
+        qd = tao_quy_dao(chuoi, co_chu_mm=co)
+        so_phan = len(qd.tach_cac_phan())
+        so_diem_goc = len(qd.t_s)
+        kh, dt_us_sched = _lap_lich_bai(qd, v_rps=args.v_rps, a_rps2=args.a_rps2)
+
+        # Mô phỏng đúng pha viết d2 đã lập lịch để tuyến tính hóa trong vùng làm việc (khớp C4)
+        n1, n2, _ = kh.phase_points
+        i_d2_start = max(0, int(n1) - 1) if n2 > 0 else 0
+        i_d2_end = min(len(kh.points), i_d2_start + int(n2)) if n2 > 0 else len(kh.points)
+        t_sched = kh.points[i_d2_start:i_d2_end, 0] - float(kh.points[i_d2_start, 0])
+        q_sched_rad = np.radians(kh.points[i_d2_start:i_d2_end, 1:7])
+        pd_sched = kh.but_xuong_planned[i_d2_start:i_d2_end]
+
+        runs_6, b12_runs = _mo_phong_theo_khoi(
+            bid,
+            q_sched_rad,
+            t_sched,
+            pd_sched,
+            g_v2,
+            lqr_v2,
+            max_chunk_s=float(args.chunk_s),
+            pad_s=1.0,
+            luu_doan_b12=(bid == "B12"),
+        )
+        if b12_runs:
+            b12_plot_runs = b12_runs
+
+        wide_row = _build_wide_row(bid, chuoi, co, so_phan, so_diem_goc, kh, dt_us_sched, runs_6)
+        ckpt[bid] = {"wide": wide_row, "runs_6": runs_6}
+        ckpt_path.write_text(json.dumps(ckpt, ensure_ascii=False, indent=2), encoding="utf-8")
+
+        dt_wall = time.perf_counter() - t0
+        print(
+            f"[A3] {bid:3s} | T={kh.duration_s:7.1f}s ({dt_us_sched//1000}ms) | "
+            f"KHONG={wide_row['KHONG_TCP_RMS_mm']:.4f} -> BT={wide_row['KHONG_BT_TCP_RMS_mm']:.4f} | "
+            f"LQR+BT={wide_row['LQR_v2_BT_TCP_RMS_mm']:.4f} | LQG_fw+BT={wide_row['LQG_v2_fw_BT_TCP_RMS_mm']:.4f} mm "
+            f"(-{wide_row['giam_BT_pct']:.1f}%) | wall={dt_wall:.1f}s",
+            flush=True,
+        )
+        del qd, kh, t_sched, q_sched_rad, pd_sched
+        gc.collect()
+
+    ordered_ids = [b[0] for b in BAI_CHUAN_12 if b[0] in ckpt]
+    wide_rows = [ckpt[bid]["wide"] for bid in ordered_ids]
+    all_runs_72: List[Dict[str, Any]] = []
+    for bid in ordered_ids:
+        all_runs_72.extend(ckpt[bid]["runs_6"])
+
+    csv_wide_path = RESULTS_DIR / "A3_so_sanh_12_bai.csv"
+    if wide_rows:
+        with csv_wide_path.open("w", newline="", encoding="utf-8-sig") as fh:
+            writer = csv.DictWriter(fh, fieldnames=list(wide_rows[0].keys()))
+            writer.writeheader()
+            writer.writerows(wide_rows)
+
+    csv_detail_path = RESULTS_DIR / "A3_so_sanh_12_bai_chi_tiet.csv"
+    bang_so_sanh(all_runs_72, xuat_csv=csv_detail_path)
+
+    if len(wide_rows) >= 2:
+        ve_so_sanh_12_bai(wide_rows, RESULTS_DIR / "A3_so_sanh_12_bai.png")
+    if b12_plot_runs:
+        ve_vao_ra_theo_khop(
+            b12_plot_runs,
+            RESULTS_DIR / "A3_vao_ra_B12.png",
+            tieu_de="Bài B12 (HOA QUẢ) — Đối chứng vào/ra J1..J6 (đoạn có bút xuống, chỉ encoder)",
+        )
+
+    summary = {}
+    if wide_rows:
+        for col in (
+            "KHONG_TCP_RMS_mm",
+            "LQR_v2_TCP_RMS_mm",
+            "LQG_v2_fw_TCP_RMS_mm",
+            "KHONG_BT_TCP_RMS_mm",
+            "LQR_v2_BT_TCP_RMS_mm",
+            "LQG_v2_fw_BT_TCP_RMS_mm",
+            "giam_BT_pct",
+        ):
+            vals = [float(r[col]) for r in wide_rows]
+            summary[col] = {"mean": round(float(np.mean(vals)), 5), "max": round(float(np.max(vals)), 5)}
+
+    meta = {
+        "script": "TOOL_TICH_HOP/scripts/chay_so_sanh_12_bai.py",
+        "ghi_chu": "Mô hình tuyến tính, tham số k_nom/khối lượng giả định",
+        "cam_bien": CAM_BIEN_CHUAN,
+        "nhan_rung": NHAN_RUNG_ENCODER,
+        "lap_lich": {
+            "bo_lap_lich": "giao_dien_dieu_khien_stm32/modules/trajectory.py:fit_timing",
+            "v_rps": float(args.v_rps),
+            "a_rps2": float(args.a_rps2),
+            "chunk_s": float(args.chunk_s),
+        },
+        "gains_sha256": {
+            "lqg_v2": g_v2.get("sha256"),
+            "lqr_v2": lqr_v2.get("sha256"),
+        },
+        "kiem_chung_chia_khoi": chunk_check,
+        "so_bai_da_chay": len(wide_rows),
+        "tong_thoi_gian_chay_s": round(time.perf_counter() - t_all_0, 2),
+        "tom_tat": summary,
+    }
+    (RESULTS_DIR / "A3_meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    # Dọn checkpoint tạm sau khi đã chạy trọn vẹn 12/12 bài
+    if len(wide_rows) == len(BAI_CHUAN_12) and ckpt_path.is_file():
+        ckpt_path.unlink()
+
+    print(f"[A3] Hoàn tất {len(wide_rows)} bài trong {meta['tong_thoi_gian_chay_s']} s -> {csv_wide_path}", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

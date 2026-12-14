@@ -194,3 +194,24 @@
   - Chụp lại 4 ảnh: `...\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\app.py --capture-screenshots E:\GitHub\DATN_v1\TOOL_TICH_HOP\ket_qua` → đã mở xem cả 4 file `ket_qua/A2_tab_*.png`.
   - Test A2: `...\.venv\Scripts\python.exe -m unittest discover -s E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests -p "test_a2_*.py" -v` → **8/8 PASS (41.368 s)** (ghi chú: `.venv` hiện chưa cài `pytest` nên chạy bằng `unittest` với toàn bộ 8 test A2).
   - Test A1 hồi quy: `...\.venv\Scripts\python.exe -m unittest discover -s E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests -p "test_a1_*.py" -v` → **5/5 PASS (51.114 s)**.
+
+## [CLAUDE] 15/12/2026 00:47 — kiểm lần 5 (Claude vẫn giữ điều phối)
+- A2 (96ed3f7, 5a724b5) CHẤP NHẬN 4 lỗi: GUI dùng gains v2 (SHA hiển thị), số khớp C4 (chữ A: 3 chế độ 0,0507 mm); baud 460800; giới hạn lấy từ realtime.py L426-427 (50 vòng/s, 10 vòng/s²) + nút mức C4; thời gian tách viết 261,3 s / tổng 363,7 s (trước 684 s do dt 10 ms).
+- Hiển thị mới ĐẠT yêu cầu người dùng: hướng đọc trên giấy, chồng đường đã xử lý dày + đường robot + nút d1 + bề rộng mực, RPY theo cung (xuất vs đã xử lý, tô nút 2a/2c), bảng B1/B3x (A: B3x max 1,373°, đạt V31).
+- A3: đang chạy 12 bài (B1: KHÔNG 0,158 → BT 0,079 mm −47 %; B2 0,087 → 0,057 −34,5 %).
+- C6: ket_qua/C6_tach_2a_2c_V424.csv — 2a lệch tại chính điểm chạm (d=0 mm); 2c lệch lớn ở chữ có B1 Z thô > 1,6 mm (U 6,53; Ê 3,96; Ơ 3,0; D 2,65; X 1,62; R 1,50) → hướng sửa đúng: chèn nút/hạ bước cục bộ thay vì đổi góc. Chờ kết quả sửa.
+
+## [CLAUDE] 15/12/2026 01:29 — kiểm lần 6 (Claude giữ điều phối)
+- GitHub: commit mới nhất vẫn 5a724b5 (A2). A3 và C6 chưa commit — khi xong phải commit + push.
+- A3 đợt 1 (B1..B4) CHẤP NHẬN số: KHÔNG→bù trước giảm 47,2 / 34,5 / 25,2 / 43,1 % (TB 37,5 %); LQR_v2 ≈ KHÔNG, LQG_v2_fw = KHÔNG (khớp kết luận C4). Kiểm chia khối 0,0047 mm < 0,005 đạt. Đang chạy đợt 2 (B5..B8, task-743).
+- C6 `ket_qua/C6_K34_truoc_sau.csv`: V425 đạt 34/34 B3x max ≤ 1° (lớn nhất Ơ 0,825°), B1 Z max 1,502 mm ≤ 1,60, IK 0 lỗi, TIMER4 OK. RẤT TỐT. Trước khi bật công tắc v425 CÒN THIẾU:
+  1. Cột IoU_V424/IoU_V425 đang TRỐNG (delta 0,0 không có cơ sở) → phải đo IoU thật cho 34 ký tự.
+  2. Cột V425_d1_step_mm = 0,0 ở D, Ê, Ơ, S, U, X → ghi rõ nghĩa (bước thích nghi?) và bước thực min/max.
+  3. Chạy 12 bài với v425: mọi cổng (B1 Z ≤ 1,6, nghiêng ≤ 45°, giới hạn khớp/tốc độ/gia tốc, IK, timer4) + so thời gian viết với V42.4.
+  4. Ơ B3x max 0,825° nhưng kiem34 0,019° → giải thích chênh lệch 2 cách đo.
+  5. Test hồi quy A1/A2 vẫn qua khi bật v425; mặc định GUI vẫn V42.4 đến khi Claude duyệt.
+- 01:50 Codex hồi lượt: Codex KIỂM ĐỘC LẬP C6 (mục 1–4) thay vì làm lại; AG C6 hoàn tất mục 1–3 nếu còn lượt.
+
+## [CLAUDE] 15/12/2026 01:35 — LỆNH NGƯỜI DÙNG: tự chạy đến xong → tổng kết → đẩy GitHub → tắt máy
+- Người dùng (01:31): chạy tự động không cần hỏi đến khi hoàn thành; xong thì đóng gói tổng kết, đẩy GitHub, tắt nguồn máy; hết token thì phải tổng kết + đẩy trước khi dừng.
+- Quy trình chi tiết: `GIAO_TIEP/LENH_KET_THUC.md` (MỌI luồng đọc và làm theo). Ngay bây giờ: AG commit + push kết quả A3 đợt 1 và C6 (`ket_qua/C6_K34_truoc_sau.csv`, `xu_ly_anh_v425/`), sau mỗi mốc đều push.

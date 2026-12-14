@@ -1,0 +1,64 @@
+{
+  "A_MM": [
+    55.0,
+    325.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "D_MM": [
+    132.0,
+    0.0,
+    0.0,
+    370.0,
+    0.0,
+    258.0
+  ],
+  "ALPHA_DO": [
+    90.0,
+    0.0,
+    90.0,
+    -90.0,
+    90.0,
+    0.0
+  ],
+  "Q_MIN_DO": [
+    -170.0,
+    0.0,
+    -60.0,
+    -180.0,
+    -120.0,
+    -360.0
+  ],
+  "Q_MAX_DO": [
+    170.0,
+    150.0,
+    90.0,
+    180.0,
+    120.0,
+    360.0
+  ],
+  "source_sha256": "7dc812ba78b8c2e989b0169461a935d325b67411ee735fdbe8e6b882e90cc522",
+  "planner_source_sha256": "a567c080aeec0139616b142f9139a6fa93ffdee9de018ad90935f793164b41bb",
+  "source_file": "E:\\datn\\.venv\\v2_1\\ho_tro\\thong_so_robot.py",
+  "status": "FROZEN_V21_REFERENCE_NOT_PHYSICAL_CALIBRATION",
+  "selected_functions": {
+    "offline_firmware_info": [
+      31,
+      36
+    ],
+    "travel_minimum": [
+      110,
+      116
+    ],
+    "D1Profile": [
+      265,
+      318
+    ],
+    "plan_auto_cycle": [
+      447,
+      587
+    ]
+  }
+}
