@@ -1,0 +1,1620 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<SimscapeMultibodyImportXML version="2.0" xmlns="urn:mathworks:SimscapeMultibody:import" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<Created by="generate_coupled_simscape_xml" on="28/11/26||12:15:00" using="Pure MATLAB SolidWorks Metadata"/>
+<ModelUnits mass="kilogram" length="meter"/>
+<DataUnits mass="kilogram" length="meter"/>
+<RootAssembly name="robot_6dof_imu" uid="robot_6dof_imu" version="1">
+<AssemblyFile name="canh_tay_robot_6dof.SLDASM" type="SolidWorks Assembly"/>
+<InstanceTree>
+<Instance name="de_robot-1" uid="de_robot-1" grounded="true" entityUid="de_robot-1*:*Default">
+<Transform>
+<Rotation>1 0 0 0 1 0 0 0 1</Rotation>
+<Translation>0 0 0</Translation>
+</Transform>
+</Instance>
+<Instance name="khau_1_tam_duoi-1" uid="khau_1_tam_duoi-1" entityUid="khau_1_tam_duoi-1*:*Default">
+<Transform>
+<Rotation>0 4.730922546683646e-17 1 5.469706252441333e-16 1 -4.7309225466836509e-17 -1 5.469706252441331e-16 0</Rotation>
+<Translation>1.2253541203389678e-17 0.048499999999999988 3.3465066585480516e-17</Translation>
+</Transform>
+</Instance>
+<Instance name="khau_1_bich_hop_so_2-1" uid="khau_1_bich_hop_so_2-1" entityUid="khau_1_bich_hop_so_2-1*:*Default">
+<Transform>
+<Rotation>1 9.4368957093138266e-16 1.4821686317400859e-16 1.4821686317400894e-16 -3.7097012831570916e-16 -1 -9.4368957093138266e-16 1 -3.7097012831570931e-16</Rotation>
+<Translation>0.068749068941478891 0.075314235643968705 0.070000000000003643</Translation>
+</Transform>
+</Instance>
+<Instance name="khau_1_mat_bich_dc_57-1" uid="khau_1_mat_bich_dc_57-1" entityUid="khau_1_mat_bich_dc_57-1*:*Default">
+<Transform>
+<Rotation>-8.3266726846886741e-17 1.7733877422927635e-16 1 1.9374869066976638e-15 1 -1.773387742292764e-16 -1 1.9374869066976638e-15 -8.3266726846886741e-17</Rotation>
+<Translation>-0.041600000000000005 0.090500000000000067 9.465680350236907e-17</Translation>
+</Transform>
+</Instance>
+<Instance name="hop_so_khau_5-1" uid="hop_so_khau_5-1" entityUid="hop_so_khau_5-1*:*Default">
+<Transform>
+<Rotation>0.95105651629515597 -2.8134423913535224e-31 -0.30901699437493968 -0.30901699437493968 9.1414284716734134e-32 -0.95105651629515597 2.9582283945787951e-31 1 -1.4231937528298923e-46</Rotation>
+<Translation>0.35906198501511555 0.3453856013064997 -0.029999799999996562</Translation>
+</Transform>
+</Instance>
+<Instance name="dc_khau_3_4_5_57J1880EC-1" uid="dc_khau_3_4_5_57J1880EC-1" entityUid="dc_khau_3_4_5_57J1880EC-1*:*Default">
+<Transform>
+<Rotation>0.95105651629515631 0.3090169943749394 0 -0.3090169943749394 0.95105651629515631 0 0 0 1</Rotation>
+<Translation>-0.0027180577508028533 0.43948354490791935 -0.036399812499996881</Translation>
+</Transform>
+</Instance>
+<Instance name="dc_khau_3_4_5_57J1880EC-3" uid="dc_khau_3_4_5_57J1880EC-3" entityUid="dc_khau_3_4_5_57J1880EC-3*:*Default">
+<Transform>
+<Rotation>0.30901699437493907 -0.95105651629515631 -3.4307778215552224e-17 0.9510565162951562 0.30901699437493907 -1.0558848421106702e-16 1.1102230246251547e-16 -3.0814879110195765e-31 1</Rotation>
+<Translation>0.37775524436055608 0.33074118698831212 -0.062499812499996553</Translation>
+</Transform>
+</Instance>
+<Instance name="dc_khau_6_YK257EC56E1-1" uid="dc_khau_6_YK257EC56E1-1" entityUid="dc_khau_6_YK257EC56E1-1*:*Default">
+<Transform>
+<Rotation>1 3.4499056658669945e-16 -1.6653345369377348e-15 -1.6653345369377348e-15 4.5905205785394153e-16 -1 -3.449905665866991e-16 1 4.5905205785394292e-16</Rotation>
+<Translation>0.35906198501511555 0.23377107741168326 2.0000000343573548e-07</Translation>
+</Transform>
+</Instance>
+<Instance name="hop_so_khau_3_CSF17-1" uid="hop_so_khau_3_CSF17-1" entityUid="hop_so_khau_3_CSF17-1*:*Default">
+<Transform>
+<Rotation>-0.29769395239152185 -0.95466135917900974 2.2557999912631176e-16 0.95466135917900974 -0.29769395239152185 6.5181784917753648e-16 -5.5511151231257788e-16 4.0939474033052647e-16 0.99999999999999978</Rotation>
+<Translation>0.011926356567384777 0.45817680425335955 0.052500200000003494</Translation>
+</Transform>
+</Instance>
+<Instance name="khau_3_bich_hop_so_4-1" uid="khau_3_bich_hop_so_4-1" entityUid="khau_3_bich_hop_so_4-1*:*Default">
+<Transform>
+<Rotation>3.931358227228526e-17 0.95105651629515631 -0.30901699437493935 -7.7157249576624227e-17 -0.30901699437493935 -0.95105651629515631 -1 6.1232339957368067e-17 6.1232339957366613e-17</Rotation>
+<Translation>0.075658435478934916 0.16891377768441385 0.019337698798659455</Translation>
+</Transform>
+</Instance>
+<Instance name="khau_4_canh_tay_co_tay-2" uid="khau_4_canh_tay_co_tay-2" entityUid="khau_4_canh_tay_co_tay-2*:*Default">
+<Transform>
+<Rotation>0.95105651629515631 -4.2126527699997315e-32 0.3090169943749394 -0.3090169943749394 1.8533558372550416e-31 0.95105651629515631 -5.4998762693951456e-31 -1 -3.142412256144264e-31</Rotation>
+<Translation>0.24469514772799328 0.41408950606409678 -0.029999799999996562</Translation>
+</Transform>
+</Instance>
+<Instance name="khau_5_bich_noi_hop_so_5-2" uid="khau_5_bich_noi_hop_so_5-2" entityUid="khau_5_bich_noi_hop_so_5-2*:*Default">
+<Transform>
+<Rotation>1.6653345369377348e-15 -2.1294691475214286e-16 -1 1 -6.2908012795274318e-17 1.6653345369377348e-15 -6.2908012795274811e-17 -1 2.1294691475214301e-16</Rotation>
+<Translation>0.30377809565057445 0.21882711226079088 0.049000200000003456</Translation>
+</Transform>
+</Instance>
+<Instance name="dc_khau_3_4_5_57J1880EC-2" uid="dc_khau_3_4_5_57J1880EC-2" entityUid="dc_khau_3_4_5_57J1880EC-2*:*Default">
+<Transform>
+<Rotation>3.7545637727891282e-17 0.30901699437493924 0.9510565162951562 -8.259842339554457e-17 0.9510565162951562 -0.30901699437493924 -1 -6.6953528683475645e-17 6.1232339957368116e-17</Rotation>
+<Translation>0.12819593532808296 0.39694701004408506 0.0081513308466424229</Translation>
+</Transform>
+</Instance>
+<Instance name="phanh_tu_khau_3-1" uid="phanh_tu_khau_3-1" entityUid="phanh_tu_khau_3-1*:*Default">
+<Transform>
+<Rotation>-0.30901699437493924 4.4203885031423573e-16 -0.9510565162951562 -0.9510565162951562 -5.2574182597903802e-16 0.30901699437493924 -3.6341267256521941e-16 1 5.8286708792820787e-16</Rotation>
+<Translation>0.011926356567384555 0.45817680425335972 -0.0058997999999968812</Translation>
+</Transform>
+</Instance>
+<Instance name="khau_3_canh_tay_tren-1" uid="khau_3_canh_tay_tren-1" entityUid="khau_3_canh_tay_tren-1*:*Default">
+<Transform>
+<Rotation>0.9510565162951562 5.837907211022823e-32 -0.30901699437493924 -0.30901699437493924 -4.8940842861312126e-32 -0.9510565162951562 -7.0645349108876265e-32 1 -2.8505382118327646e-32</Rotation>
+<Translation>-0.007788382856350029 0.40402415642384665 0.040500200000003442</Translation>
+</Transform>
+</Instance>
+<Instance name="hop_so_khau_1_GT85C-1" uid="hop_so_khau_1_GT85C-1" entityUid="hop_so_khau_1_GT85C-1*:*Default">
+<Transform>
+<Rotation>-8.3266726846886741e-17 -2.4470008141265466e-17 -1 4.8891304515658518e-16 -1 2.44700081412655e-17 -1 -4.8891304515658478e-16 8.3266726846886741e-17</Rotation>
+<Translation>-3.1220746361404197e-18 0.048500000000000001 2.0990813678668293e-17</Translation>
+</Transform>
+</Instance>
+<Instance name="khau_4_bich_noi_hop_so_4-1" uid="khau_4_bich_noi_hop_so_4-1" entityUid="khau_4_bich_noi_hop_so_4-1*:*Default">
+<Transform>
+<Rotation>-4.4361468369626286e-17 0.9510565162951562 0.30901699437493924 2.4788542900168455e-16 -0.30901699437493924 0.9510565162951562 1 1.187910737847975e-16 -2.2204460492503155e-16</Rotation>
+<Translation>0.22401195970120313 0.38926601450774134 2.0000000343734154e-07</Translation>
+</Transform>
+</Instance>
+<Instance name="khau_1_mat_bich_dc_60-2" uid="khau_1_mat_bich_dc_60-2" entityUid="khau_1_mat_bich_dc_60-2*:*Default">
+<Transform>
+<Rotation>1.0000000000000002 7.2164496600635175e-16 -4.9782459038677538e-16 -4.9782459038677498e-16 -3.2239787098837252e-16 -1 -7.2164496600635175e-16 1.0000000000000002 -3.2239787098837212e-16</Rotation>
+<Translation>0.055000000000000014 0.13100000000000001 -0.025499999999996262</Translation>
+</Transform>
+</Instance>
+<Instance name="khau_5_gia_do_dc_khau_6-2" uid="khau_5_gia_do_dc_khau_6-2" entityUid="khau_5_gia_do_dc_khau_6-2*:*Default">
+<Transform>
+<Rotation>2.1294691475214304e-16 -1.6653345369377348e-15 1 4.590520578539439e-16 -1 -1.6653345369377348e-15 1 4.5905205785394499e-16 -2.1294691475214242e-16</Rotation>
+<Translation>0.3915619850151153 0.22277107741168328 -0.029999799999996555</Translation>
+</Transform>
+</Instance>
+<Instance name="phanh_tu_khau_3-2" uid="phanh_tu_khau_3-2" entityUid="phanh_tu_khau_3-2*:*Default">
+<Transform>
+<Rotation>0 0 -1 -1 0 0 0 1 0</Rotation>
+<Translation>0.055000000000000007 0.13100000000000001 -0.071899999999996259</Translation>
+</Transform>
+</Instance>
+<Instance name="hop_so_khau_2_SD64-1" uid="hop_so_khau_2_SD64-1" entityUid="hop_so_khau_2_SD64-1*:*Default">
+<Transform>
+<Rotation>-9.4368957093138306e-16 1 3.8601702062305383e-16 3.7097012831570926e-16 3.8601702062305393e-16 -0.99999999999999978 -1 -9.4368957093138306e-16 -3.7097012831570946e-16</Rotation>
+<Translation>0.055000000000001492 0.13099999999999962 0.04650000000000367</Translation>
+</Transform>
+</Instance>
+<Instance name="khau_1_mat_bich_dc_60_2-1" uid="khau_1_mat_bich_dc_60_2-1" entityUid="khau_1_mat_bich_dc_60_2-1*:*Default">
+<Transform>
+<Rotation>1 0 0 0 0 -1 0 1 0</Rotation>
+<Translation>0.055000000000000014 0.13100000000000001 -0.081899999999996254</Translation>
+</Transform>
+</Instance>
+<Instance name="dc_khau_1_YK257EC80E1-4" uid="dc_khau_1_YK257EC80E1-4" entityUid="dc_khau_1_YK257EC80E1-4*:*Default">
+<Transform>
+<Rotation>1.1102230246251565e-16 -1 7.8527814026720854e-16 -2.5432289528986243e-16 -7.8527814026720864e-16 -1 1 1.1102230246251565e-16 -2.5432289528986258e-16</Rotation>
+<Translation>-0.041600000000000019 0.11150000000000009 1.1682922441753421e-16</Translation>
+</Transform>
+</Instance>
+<Instance name="hop_so_khau_4-1" uid="hop_so_khau_4-1" entityUid="hop_so_khau_4-1*:*Default">
+<Transform>
+<Rotation>-9.4055191148559572e-17 0.95105651629515631 0.30901699437493935 9.4943876504008392e-17 -0.30901699437493935 0.95105651629515631 1 1.187910737847954e-16 -6.1232339957368042e-17</Rotation>
+<Translation>0.16599751220719891 0.40811605116461247 2.0000000343009533e-07</Translation>
+</Transform>
+</Instance>
+<Instance name="khau_3_mat_bich_dc_60-1" uid="khau_3_mat_bich_dc_60-1" entityUid="khau_3_mat_bich_dc_60-1*:*Default">
+<Transform>
+<Rotation>0.95105651629515631 0 -0.3090169943749394 -0.3090169943749394 0 -0.95105651629515631 0 1 0</Rotation>
+<Translation>0.011926356567384722 0.45817680425335949 -0.015899799999996883</Translation>
+</Transform>
+</Instance>
+<Instance name="khau_2_canh_tay_duoi-1" uid="khau_2_canh_tay_duoi-1" entityUid="khau_2_canh_tay_duoi-1*:*Default">
+<Transform>
+<Rotation>0.97236992039767656 -4.4362799878869426e-16 0.23344536385590553 0.23344536385590553 4.8409869365967992e-16 -0.97236992039767656 3.1835992618479091e-16 1 5.7428590781237606e-16</Rotation>
+<Translation>-0.0033545132626143555 0.28366535755296524 0.089500200000003596</Translation>
+</Transform>
+</Instance>
+<Instance name="khau_6_tool_ga_but-1" uid="khau_6_tool_ga_but-1" entityUid="khau_6_tool_ga_but-1*:*Default">
+<Transform>
+<Rotation>-1 0 0 0 -1 0 0 0 1</Rotation>
+<Translation>0.35906198501511533 0.21877107741168314 2.0000000343433171e-07</Translation>
+</Transform>
+</Instance>
+<Instance name="but_long_thu_phap-2" uid="but_long_thu_phap-2" entityUid="but_long_thu_phap-2*:*Default">
+<Transform>
+<Rotation>-1 0 0 0 -1 0 0 0 1</Rotation>
+<Translation>0.35906198501511533 0.19977107741168315 2.0000000343433171e-07</Translation>
+</Transform>
+</Instance>
+<Instance name="dc_khau_2_60AM30ED-1" uid="dc_khau_2_60AM30ED-1" entityUid="dc_khau_2_60AM30ED-1*:*Default">
+<Transform>
+<Rotation>-1 0 0 0 0 1 0 1 0</Rotation>
+<Translation>0.081665991120256992 0.080595219723549993 -0.15497992569265023</Translation>
+</Transform>
+</Instance>
+</InstanceTree>
+<Constraints>
+<Concentric name="Joint1_Base_Concentric">
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>de_robot-1</Uid></InstancePath>
+<Position>0 0.012 0</Position>
+<Axis>0 1 0</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>hop_so_khau_1_GT85C-1</Uid></InstancePath>
+<Position>3.145487530452932e-18 0.036500000000000005 -4.015229933296612e-18</Position>
+<Axis>4.8891304515658518e-16 -1 2.44700081412655e-17</Axis>
+</ConstraintGeometry>
+</Concentric>
+<Coincident name="Joint1_Base_Coincident">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>de_robot-1</Uid></InstancePath>
+<Position>0 0.012 0</Position>
+<Axis>0 1 0</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>hop_so_khau_1_GT85C-1</Uid></InstancePath>
+<Position>3.145487530452932e-18 0.036500000000000005 -4.015229933296612e-18</Position>
+<Axis>4.8891304515658518e-16 -1 2.44700081412655e-17</Axis>
+</ConstraintGeometry>
+</Coincident>
+<Concentric name="Joint2_Vai_Concentric">
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>hop_so_khau_2_SD64-1</Uid></InstancePath>
+<Position>-0.043000199999999995 -1.5324410296280175e-15 -4.0452984833040643e-16</Position>
+<Axis>-1 -9.4368957093138306e-16 -3.7097012831570946e-16</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_2_canh_tay_duoi-1</Uid></InstancePath>
+<Position>0.021103153473869596 -3.0403857058388054e-17 0.1620697921524849</Position>
+<Axis>3.1835992618479091e-16 1 5.7428590781237606e-16</Axis>
+</ConstraintGeometry>
+</Concentric>
+<Coincident name="Joint2_Vai_Coincident">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>hop_so_khau_2_SD64-1</Uid></InstancePath>
+<Position>-0.043000199999999995 -1.5324410296280175e-15 -4.0452984833040643e-16</Position>
+<Axis>-1 -9.4368957093138306e-16 -3.7097012831570946e-16</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_2_canh_tay_duoi-1</Uid></InstancePath>
+<Position>0.021103153473869596 -3.0403857058388054e-17 0.1620697921524849</Position>
+<Axis>3.1835992618479091e-16 1 5.7428590781237606e-16</Axis>
+</ConstraintGeometry>
+</Coincident>
+<Concentric name="Joint3_Khuyu_Concentric">
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>hop_so_khau_3_CSF17-1</Uid></InstancePath>
+<Position>7.7037197775489379e-33 -5.6814933359423458e-33 -1.3877787807814454e-17</Position>
+<Axis>-5.5511151231257797e-16 4.0939474033052657e-16 1</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_3_canh_tay_tren-1</Uid></InstancePath>
+<Position>0.0020157429262833461 0.012000000000000038 -0.057594418114502645</Position>
+<Axis>-7.0645349108876265e-32 1 -2.8505382118327646e-32</Axis>
+</ConstraintGeometry>
+</Concentric>
+<Coincident name="Joint3_Khuyu_Coincident">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>hop_so_khau_3_CSF17-1</Uid></InstancePath>
+<Position>7.7037197775489379e-33 -5.6814933359423458e-33 -1.3877787807814454e-17</Position>
+<Axis>-5.5511151231257797e-16 4.0939474033052657e-16 1</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_3_canh_tay_tren-1</Uid></InstancePath>
+<Position>0.0020157429262833461 0.012000000000000038 -0.057594418114502645</Position>
+<Axis>-7.0645349108876265e-32 1 -2.8505382118327646e-32</Axis>
+</ConstraintGeometry>
+</Coincident>
+<Concentric name="Joint4_CangTay_Concentric">
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>hop_so_khau_4-1</Uid></InstancePath>
+<Position>-4.7455789714906808e-23 0.060999999999999666 6.9388939039072284e-17</Position>
+<Axis>-1.1879107378479817e-16 1 5.5511151231257827e-17</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_4_bich_noi_hop_so_4-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>-1.187910737847975e-16 1 0</Axis>
+</ConstraintGeometry>
+</Concentric>
+<Coincident name="Joint4_CangTay_Coincident">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>hop_so_khau_4-1</Uid></InstancePath>
+<Position>-4.7455789714906808e-23 0.060999999999999666 6.9388939039072284e-17</Position>
+<Axis>-1.1879107378479817e-16 1 5.5511151231257827e-17</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_4_bich_noi_hop_so_4-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>-1.187910737847975e-16 1 0</Axis>
+</ConstraintGeometry>
+</Coincident>
+<Concentric name="Joint5_CoTay_Concentric">
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>hop_so_khau_5-1</Uid></InstancePath>
+<Position>1.9820130243677928e-32 0.067000000000000004 -9.5353981439602786e-48</Position>
+<Axis>2.9582283945787951e-31 1 -1.4231937528298923e-46</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_5_bich_noi_hop_so_5-2</Uid></InstancePath>
+<Position>0.12655848904570891 0.011999999999999999 -0.055283889364540886</Position>
+<Axis>-6.2908012795274811e-17 -1 2.1294691475214301e-16</Axis>
+</ConstraintGeometry>
+</Concentric>
+<Coincident name="Joint5_CoTay_Coincident">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>hop_so_khau_5-1</Uid></InstancePath>
+<Position>1.9820130243677928e-32 0.067000000000000004 -9.5353981439602786e-48</Position>
+<Axis>2.9582283945787951e-31 1 -1.4231937528298923e-46</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_5_bich_noi_hop_so_5-2</Uid></InstancePath>
+<Position>0.12655848904570891 0.011999999999999999 -0.055283889364540886</Position>
+<Axis>-6.2908012795274811e-17 -1 2.1294691475214301e-16</Axis>
+</ConstraintGeometry>
+</Coincident>
+<Concentric name="Joint6_ButVe_Concentric">
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>dc_khau_6_YK257EC56E1-1</Uid></InstancePath>
+<Position>-2.2204460492503201e-18 3.0364315565055916e-24 0.032000000000000001</Position>
+<Axis>1.6653345369377348e-15 -4.5905205785394153e-16 1</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_6_tool_ga_but-1</Uid></InstancePath>
+<Position>-1.6653345369377348e-16 0.016999999999999876 1.6093440709374495e-17</Position>
+<Axis>0 1 0</Axis>
+</ConstraintGeometry>
+</Concentric>
+<Coincident name="Joint6_ButVe_Coincident">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>dc_khau_6_YK257EC56E1-1</Uid></InstancePath>
+<Position>-2.2204460492503201e-18 3.0364315565055916e-24 0.032000000000000001</Position>
+<Axis>1.6653345369377348e-15 -4.5905205785394153e-16 1</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_6_tool_ga_but-1</Uid></InstancePath>
+<Position>-1.6653345369377348e-16 0.016999999999999876 1.6093440709374495e-17</Position>
+<Axis>0 1 0</Axis>
+</ConstraintGeometry>
+</Coincident>
+<Concentric name="W1_1_Con">
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>hop_so_khau_1_GT85C-1</Uid></InstancePath>
+<Position>-1.2474252906812231e-17 1.3877787807814451e-17 -1.5375615839530098e-17</Position>
+<Axis>-1 -4.8891304515658478e-16 8.3266726846886741e-17</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_1_tam_duoi-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>-1 5.469706252441331e-16 0</Axis>
+</ConstraintGeometry>
+</Concentric>
+<Coincident name="W1_1_Coi">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>hop_so_khau_1_GT85C-1</Uid></InstancePath>
+<Position>-1.2474252906812231e-17 1.3877787807814451e-17 -1.5375615839530098e-17</Position>
+<Axis>-1 -4.8891304515658478e-16 8.3266726846886741e-17</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_1_tam_duoi-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>-1 5.469706252441331e-16 0</Axis>
+</ConstraintGeometry>
+</Coincident>
+<Parallel name="W1_1_Par">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>hop_so_khau_1_GT85C-1</Uid></InstancePath>
+<Position>-1.2474252906812231e-17 1.3877787807814451e-17 -1.5375615839530098e-17</Position>
+<Axis>-8.3266726846886741e-17 -2.4470008141265466e-17 -1</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_1_tam_duoi-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>0 4.730922546683646e-17 1</Axis>
+</ConstraintGeometry>
+</Parallel>
+<Concentric name="W1_2_Con">
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>hop_so_khau_1_GT85C-1</Uid></InstancePath>
+<Position>-4.9667746090293687e-17 -0.042000000000000065 0.041600000000000005</Position>
+<Axis>-1 -4.8891304515658478e-16 8.3266726846886741e-17</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_1_mat_bich_dc_57-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>-1 1.9374869066976638e-15 -8.3266726846886741e-17</Axis>
+</ConstraintGeometry>
+</Concentric>
+<Coincident name="W1_2_Coi">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>hop_so_khau_1_GT85C-1</Uid></InstancePath>
+<Position>-4.9667746090293687e-17 -0.042000000000000065 0.041600000000000005</Position>
+<Axis>-1 -4.8891304515658478e-16 8.3266726846886741e-17</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_1_mat_bich_dc_57-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>-1 1.9374869066976638e-15 -8.3266726846886741e-17</Axis>
+</ConstraintGeometry>
+</Coincident>
+<Parallel name="W1_2_Par">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>hop_so_khau_1_GT85C-1</Uid></InstancePath>
+<Position>-4.9667746090293687e-17 -0.042000000000000065 0.041600000000000005</Position>
+<Axis>-8.3266726846886741e-17 -2.4470008141265466e-17 -1</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_1_mat_bich_dc_57-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>-8.3266726846886741e-17 1.7733877422927635e-16 1</Axis>
+</ConstraintGeometry>
+</Parallel>
+<Concentric name="W1_3_Con">
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_1_mat_bich_dc_57-1</Uid></InstancePath>
+<Position>1.8514804125485843e-17 0.021000000000000019 -1.7601902066629267e-17</Position>
+<Axis>-1 1.9374869066976638e-15 -8.3266726846886741e-17</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>dc_khau_1_YK257EC80E1-4</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>1 1.1102230246251565e-16 -2.5432289528986258e-16</Axis>
+</ConstraintGeometry>
+</Concentric>
+<Coincident name="W1_3_Coi">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_1_mat_bich_dc_57-1</Uid></InstancePath>
+<Position>1.8514804125485843e-17 0.021000000000000019 -1.7601902066629267e-17</Position>
+<Axis>-1 1.9374869066976638e-15 -8.3266726846886741e-17</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>dc_khau_1_YK257EC80E1-4</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>1 1.1102230246251565e-16 -2.5432289528986258e-16</Axis>
+</ConstraintGeometry>
+</Coincident>
+<Parallel name="W1_3_Par">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_1_mat_bich_dc_57-1</Uid></InstancePath>
+<Position>1.8514804125485843e-17 0.021000000000000019 -1.7601902066629267e-17</Position>
+<Axis>-8.3266726846886741e-17 1.7733877422927635e-16 1</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>dc_khau_1_YK257EC80E1-4</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>1.1102230246251565e-16 -1 7.8527814026720854e-16</Axis>
+</ConstraintGeometry>
+</Parallel>
+<Concentric name="W1_4_Con">
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_1_tam_duoi-1</Uid></InstancePath>
+<Position>-0.070000000000003601 0.026814235643968759 0.068749068941478877</Position>
+<Axis>-1 5.469706252441331e-16 0</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_1_bich_hop_so_2-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>-9.4368957093138266e-16 1 -3.7097012831570931e-16</Axis>
+</ConstraintGeometry>
+</Concentric>
+<Coincident name="W1_4_Coi">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_1_tam_duoi-1</Uid></InstancePath>
+<Position>-0.070000000000003601 0.026814235643968759 0.068749068941478877</Position>
+<Axis>-1 5.469706252441331e-16 0</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_1_bich_hop_so_2-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>-9.4368957093138266e-16 1 -3.7097012831570931e-16</Axis>
+</ConstraintGeometry>
+</Coincident>
+<Parallel name="W1_4_Par">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_1_tam_duoi-1</Uid></InstancePath>
+<Position>-0.070000000000003601 0.026814235643968759 0.068749068941478877</Position>
+<Axis>0 4.730922546683646e-17 1</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_1_bich_hop_so_2-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>1 9.4368957093138266e-16 1.4821686317400859e-16</Axis>
+</ConstraintGeometry>
+</Parallel>
+<Concentric name="W1_5_Con">
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_1_bich_hop_so_2-1</Uid></InstancePath>
+<Position>-0.013749068941477368 -0.023500000000000007 -0.055685764356030905</Position>
+<Axis>-9.4368957093138266e-16 1 -3.7097012831570931e-16</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>hop_so_khau_2_SD64-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>-1 -9.4368957093138306e-16 -3.7097012831570946e-16</Axis>
+</ConstraintGeometry>
+</Concentric>
+<Coincident name="W1_5_Coi">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_1_bich_hop_so_2-1</Uid></InstancePath>
+<Position>-0.013749068941477368 -0.023500000000000007 -0.055685764356030905</Position>
+<Axis>-9.4368957093138266e-16 1 -3.7097012831570931e-16</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>hop_so_khau_2_SD64-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>-1 -9.4368957093138306e-16 -3.7097012831570946e-16</Axis>
+</ConstraintGeometry>
+</Coincident>
+<Parallel name="W1_5_Par">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_1_bich_hop_so_2-1</Uid></InstancePath>
+<Position>-0.013749068941477368 -0.023500000000000007 -0.055685764356030905</Position>
+<Axis>1 9.4368957093138266e-16 1.4821686317400859e-16</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>hop_so_khau_2_SD64-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>-9.4368957093138306e-16 1 3.8601702062305383e-16</Axis>
+</ConstraintGeometry>
+</Parallel>
+<Concentric name="W1_6_Con">
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>hop_so_khau_2_SD64-1</Uid></InstancePath>
+<Position>0.071999999999999925 -1.4100387524251799e-15 -3.6186820938007423e-16</Position>
+<Axis>-1 -9.4368957093138306e-16 -3.7097012831570946e-16</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_1_mat_bich_dc_60-2</Uid></InstancePath>
+<Position>0 0 -0</Position>
+<Axis>-7.2164496600635155e-16 1 -3.2239787098837207e-16</Axis>
+</ConstraintGeometry>
+</Concentric>
+<Coincident name="W1_6_Coi">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>hop_so_khau_2_SD64-1</Uid></InstancePath>
+<Position>0.071999999999999925 -1.4100387524251799e-15 -3.6186820938007423e-16</Position>
+<Axis>-1 -9.4368957093138306e-16 -3.7097012831570946e-16</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_1_mat_bich_dc_60-2</Uid></InstancePath>
+<Position>0 0 -0</Position>
+<Axis>-7.2164496600635155e-16 1 -3.2239787098837207e-16</Axis>
+</ConstraintGeometry>
+</Coincident>
+<Parallel name="W1_6_Par">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>hop_so_khau_2_SD64-1</Uid></InstancePath>
+<Position>0.071999999999999925 -1.4100387524251799e-15 -3.6186820938007423e-16</Position>
+<Axis>-9.4368957093138306e-16 1 3.8601702062305383e-16</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_1_mat_bich_dc_60-2</Uid></InstancePath>
+<Position>0 0 -0</Position>
+<Axis>1 7.2164496600635155e-16 -4.9782459038677528e-16</Axis>
+</ConstraintGeometry>
+</Parallel>
+<Concentric name="W1_7_Con">
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_1_mat_bich_dc_60-2</Uid></InstancePath>
+<Position>2.6545432518787491e-17 -0.046400000000000004 1.4959261213860468e-17</Position>
+<Axis>-7.2164496600635155e-16 1 -3.2239787098837207e-16</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>phanh_tu_khau_3-2</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>0 1 0</Axis>
+</ConstraintGeometry>
+</Concentric>
+<Coincident name="W1_7_Coi">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_1_mat_bich_dc_60-2</Uid></InstancePath>
+<Position>2.6545432518787491e-17 -0.046400000000000004 1.4959261213860468e-17</Position>
+<Axis>-7.2164496600635155e-16 1 -3.2239787098837207e-16</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>phanh_tu_khau_3-2</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>0 1 0</Axis>
+</ConstraintGeometry>
+</Coincident>
+<Parallel name="W1_7_Par">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_1_mat_bich_dc_60-2</Uid></InstancePath>
+<Position>2.6545432518787491e-17 -0.046400000000000004 1.4959261213860468e-17</Position>
+<Axis>1 7.2164496600635155e-16 -4.9782459038677528e-16</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>phanh_tu_khau_3-2</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>0 0 -1</Axis>
+</ConstraintGeometry>
+</Parallel>
+<Concentric name="W1_8_Con">
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>phanh_tu_khau_3-2</Uid></InstancePath>
+<Position>0 -0.009999999999999995 -6.9388939039072284e-18</Position>
+<Axis>0 1 0</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_1_mat_bich_dc_60_2-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>0 1 0</Axis>
+</ConstraintGeometry>
+</Concentric>
+<Coincident name="W1_8_Coi">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>phanh_tu_khau_3-2</Uid></InstancePath>
+<Position>0 -0.009999999999999995 -6.9388939039072284e-18</Position>
+<Axis>0 1 0</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_1_mat_bich_dc_60_2-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>0 1 0</Axis>
+</ConstraintGeometry>
+</Coincident>
+<Parallel name="W1_8_Par">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>phanh_tu_khau_3-2</Uid></InstancePath>
+<Position>0 -0.009999999999999995 -6.9388939039072284e-18</Position>
+<Axis>0 0 -1</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_1_mat_bich_dc_60_2-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>1 0 0</Axis>
+</ConstraintGeometry>
+</Parallel>
+<Concentric name="W1_9_Con">
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_1_mat_bich_dc_60_2-1</Uid></InstancePath>
+<Position>0.026665991120256978 -0.07307992569265398 0.050404780276450012</Position>
+<Axis>0 1 0</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>dc_khau_2_60AM30ED-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>0 1 0</Axis>
+</ConstraintGeometry>
+</Concentric>
+<Coincident name="W1_9_Coi">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_1_mat_bich_dc_60_2-1</Uid></InstancePath>
+<Position>0.026665991120256978 -0.07307992569265398 0.050404780276450012</Position>
+<Axis>0 1 0</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>dc_khau_2_60AM30ED-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>0 1 0</Axis>
+</ConstraintGeometry>
+</Coincident>
+<Parallel name="W1_9_Par">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_1_mat_bich_dc_60_2-1</Uid></InstancePath>
+<Position>0.026665991120256978 -0.07307992569265398 0.050404780276450012</Position>
+<Axis>1 0 0</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>dc_khau_2_60AM30ED-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>-1 0 0</Axis>
+</ConstraintGeometry>
+</Parallel>
+<Concentric name="W2_1_Con">
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_2_canh_tay_duoi-1</Uid></InstancePath>
+<Position>0.055597546352197519 -0.037000000000000026 -0.16612243331904694</Position>
+<Axis>3.1835992618479091e-16 1 5.7428590781237606e-16</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>hop_so_khau_3_CSF17-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>-5.5511151231257797e-16 4.0939474033052657e-16 1</Axis>
+</ConstraintGeometry>
+</Concentric>
+<Coincident name="W2_1_Coi">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_2_canh_tay_duoi-1</Uid></InstancePath>
+<Position>0.055597546352197519 -0.037000000000000026 -0.16612243331904694</Position>
+<Axis>3.1835992618479091e-16 1 5.7428590781237606e-16</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>hop_so_khau_3_CSF17-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>-5.5511151231257797e-16 4.0939474033052657e-16 1</Axis>
+</ConstraintGeometry>
+</Coincident>
+<Parallel name="W2_1_Par">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_2_canh_tay_duoi-1</Uid></InstancePath>
+<Position>0.055597546352197519 -0.037000000000000026 -0.16612243331904694</Position>
+<Axis>0.97236992039767656 -4.4362799878869426e-16 0.23344536385590553</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>hop_so_khau_3_CSF17-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>-0.29769395239152185 -0.95466135917900974 2.2557999912631176e-16</Axis>
+</ConstraintGeometry>
+</Parallel>
+<Concentric name="W3_1_Con">
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_3_canh_tay_tren-1</Uid></InstancePath>
+<Position>0.0020157429262830859 -0.046400000000000323 -0.057594418114502728</Position>
+<Axis>-7.0645349108876265e-32 1 -2.8505382118327646e-32</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>phanh_tu_khau_3-1</Uid></InstancePath>
+<Position>-0 0 0</Position>
+<Axis>-3.6341267256521941e-16 1 5.8286708792820787e-16</Axis>
+</ConstraintGeometry>
+</Concentric>
+<Coincident name="W3_1_Coi">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_3_canh_tay_tren-1</Uid></InstancePath>
+<Position>0.0020157429262830859 -0.046400000000000323 -0.057594418114502728</Position>
+<Axis>-7.0645349108876265e-32 1 -2.8505382118327646e-32</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>phanh_tu_khau_3-1</Uid></InstancePath>
+<Position>-0 0 0</Position>
+<Axis>-3.6341267256521941e-16 1 5.8286708792820787e-16</Axis>
+</ConstraintGeometry>
+</Coincident>
+<Parallel name="W3_1_Par">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_3_canh_tay_tren-1</Uid></InstancePath>
+<Position>0.0020157429262830859 -0.046400000000000323 -0.057594418114502728</Position>
+<Axis>0.9510565162951562 5.837907211022823e-32 -0.30901699437493924</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>phanh_tu_khau_3-1</Uid></InstancePath>
+<Position>-0 0 0</Position>
+<Axis>-0.30901699437493924 4.4203885031423573e-16 -0.9510565162951562</Axis>
+</ConstraintGeometry>
+</Parallel>
+<Concentric name="W3_2_Con">
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>phanh_tu_khau_3-1</Uid></InstancePath>
+<Position>1.6334942782445875e-16 -0.010000000000000002 -2.3282695362698704e-16</Position>
+<Axis>-3.6341267256521941e-16 1 5.8286708792820787e-16</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_3_mat_bich_dc_60-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>0 1 0</Axis>
+</ConstraintGeometry>
+</Concentric>
+<Coincident name="W3_2_Coi">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>phanh_tu_khau_3-1</Uid></InstancePath>
+<Position>1.6334942782445875e-16 -0.010000000000000002 -2.3282695362698704e-16</Position>
+<Axis>-3.6341267256521941e-16 1 5.8286708792820787e-16</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_3_mat_bich_dc_60-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>0 1 0</Axis>
+</ConstraintGeometry>
+</Coincident>
+<Parallel name="W3_2_Par">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>phanh_tu_khau_3-1</Uid></InstancePath>
+<Position>1.6334942782445875e-16 -0.010000000000000002 -2.3282695362698704e-16</Position>
+<Axis>-0.30901699437493924 4.4203885031423573e-16 -0.9510565162951562</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_3_mat_bich_dc_60-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>0.95105651629515608 0 -0.30901699437493935</Axis>
+</ConstraintGeometry>
+</Parallel>
+<Concentric name="W3_3_Con">
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_3_mat_bich_dc_60-1</Uid></InstancePath>
+<Position>-0.0081511308466392235 -0.020500012499999998 0.022303719008263827</Position>
+<Axis>0 1 0</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>dc_khau_3_4_5_57J1880EC-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>0 0 1</Axis>
+</ConstraintGeometry>
+</Concentric>
+<Coincident name="W3_3_Coi">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_3_mat_bich_dc_60-1</Uid></InstancePath>
+<Position>-0.0081511308466392235 -0.020500012499999998 0.022303719008263827</Position>
+<Axis>0 1 0</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>dc_khau_3_4_5_57J1880EC-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>0 0 1</Axis>
+</ConstraintGeometry>
+</Coincident>
+<Parallel name="W3_3_Par">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_3_mat_bich_dc_60-1</Uid></InstancePath>
+<Position>-0.0081511308466392235 -0.020500012499999998 0.022303719008263827</Position>
+<Axis>0.95105651629515608 0 -0.30901699437493935</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>dc_khau_3_4_5_57J1880EC-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>0.95105651629515608 0.30901699437493935 0</Axis>
+</ConstraintGeometry>
+</Parallel>
+<Concentric name="W3_4_Con">
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_3_canh_tay_tren-1</Uid></InstancePath>
+<Position>0.152015742926284 -0.021162501201343987 0.19781677275663839</Position>
+<Axis>-7.0645349108876265e-32 1 -2.8505382118327646e-32</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_3_bich_hop_so_4-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>-1 6.1232339957368067e-17 6.1232339957366613e-17</Axis>
+</ConstraintGeometry>
+</Concentric>
+<Coincident name="W3_4_Coi">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_3_canh_tay_tren-1</Uid></InstancePath>
+<Position>0.152015742926284 -0.021162501201343987 0.19781677275663839</Position>
+<Axis>-7.0645349108876265e-32 1 -2.8505382118327646e-32</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_3_bich_hop_so_4-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>-1 6.1232339957368067e-17 6.1232339957366613e-17</Axis>
+</ConstraintGeometry>
+</Coincident>
+<Parallel name="W3_4_Par">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_3_canh_tay_tren-1</Uid></InstancePath>
+<Position>0.152015742926284 -0.021162501201343987 0.19781677275663839</Position>
+<Axis>0.9510565162951562 5.837907211022823e-32 -0.30901699437493924</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_3_bich_hop_so_4-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>3.931358227228526e-17 0.95105651629515631 -0.30901699437493935</Axis>
+</ConstraintGeometry>
+</Parallel>
+<Concentric name="W3_5_Con">
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_3_bich_hop_so_4-1</Uid></InstancePath>
+<Position>0.011186367952017016 -0.020500012499999713 -0.23310747186287037</Position>
+<Axis>-1 6.1232339957368067e-17 6.1232339957366613e-17</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>dc_khau_3_4_5_57J1880EC-2</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>-1 -6.6953528683475645e-17 6.1232339957368116e-17</Axis>
+</ConstraintGeometry>
+</Concentric>
+<Coincident name="W3_5_Coi">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_3_bich_hop_so_4-1</Uid></InstancePath>
+<Position>0.011186367952017016 -0.020500012499999713 -0.23310747186287037</Position>
+<Axis>-1 6.1232339957368067e-17 6.1232339957366613e-17</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>dc_khau_3_4_5_57J1880EC-2</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>-1 -6.6953528683475645e-17 6.1232339957368116e-17</Axis>
+</ConstraintGeometry>
+</Coincident>
+<Parallel name="W3_5_Par">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_3_bich_hop_so_4-1</Uid></InstancePath>
+<Position>0.011186367952017016 -0.020500012499999713 -0.23310747186287037</Position>
+<Axis>3.931358227228526e-17 0.95105651629515631 -0.30901699437493935</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>dc_khau_3_4_5_57J1880EC-2</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>3.7545637727891282e-17 0.30901699437493924 0.9510565162951562</Axis>
+</ConstraintGeometry>
+</Parallel>
+<Concentric name="W3_6_Con">
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_3_bich_hop_so_4-1</Uid></InstancePath>
+<Position>0.019337498798656011 0.012000000000000342 -0.25541119087113412</Position>
+<Axis>-1 6.1232339957368067e-17 6.1232339957366613e-17</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>hop_so_khau_4-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>1 1.187910737847954e-16 -6.1232339957368042e-17</Axis>
+</ConstraintGeometry>
+</Concentric>
+<Coincident name="W3_6_Coi">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_3_bich_hop_so_4-1</Uid></InstancePath>
+<Position>0.019337498798656011 0.012000000000000342 -0.25541119087113412</Position>
+<Axis>-1 6.1232339957368067e-17 6.1232339957366613e-17</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>hop_so_khau_4-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>1 1.187910737847954e-16 -6.1232339957368042e-17</Axis>
+</ConstraintGeometry>
+</Coincident>
+<Parallel name="W3_6_Par">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_3_bich_hop_so_4-1</Uid></InstancePath>
+<Position>0.019337498798656011 0.012000000000000342 -0.25541119087113412</Position>
+<Axis>3.931358227228526e-17 0.95105651629515631 -0.30901699437493935</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>hop_so_khau_4-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>-9.4055191148559572e-17 0.95105651629515631 0.30901699437493935</Axis>
+</ConstraintGeometry>
+</Parallel>
+<Concentric name="W4_1_Con">
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_4_bich_noi_hop_so_4-1</Uid></InstancePath>
+<Position>-0.029999999999999992 0.012000000000000078 0.030000000000000054</Position>
+<Axis>1 1.187910737847975e-16 -2.2204460492503155e-16</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_4_canh_tay_co_tay-2</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>-5.4998762693951456e-31 -1 -3.142412256144264e-31</Axis>
+</ConstraintGeometry>
+</Concentric>
+<Coincident name="W4_1_Coi">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_4_bich_noi_hop_so_4-1</Uid></InstancePath>
+<Position>-0.029999999999999992 0.012000000000000078 0.030000000000000054</Position>
+<Axis>1 1.187910737847975e-16 -2.2204460492503155e-16</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_4_canh_tay_co_tay-2</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>-5.4998762693951456e-31 -1 -3.142412256144264e-31</Axis>
+</ConstraintGeometry>
+</Coincident>
+<Parallel name="W4_1_Par">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_4_bich_noi_hop_so_4-1</Uid></InstancePath>
+<Position>-0.029999999999999992 0.012000000000000078 0.030000000000000054</Position>
+<Axis>-4.4361468369626286e-17 0.9510565162951562 0.30901699437493924</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_4_canh_tay_co_tay-2</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>0.95105651629515608 -4.2126527699997304e-32 0.30901699437493935</Axis>
+</ConstraintGeometry>
+</Parallel>
+<Concentric name="W4_2_Con">
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_4_canh_tay_co_tay-2</Uid></InstancePath>
+<Position>0.13000000000000023 -1.755115603140774e-32 -0.030000000000000221</Position>
+<Axis>-5.4998762693951456e-31 -1 -3.142412256144264e-31</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>hop_so_khau_5-1</Uid></InstancePath>
+<Position>0 0 -0</Position>
+<Axis>2.9582283945787951e-31 1 -1.4231937528298923e-46</Axis>
+</ConstraintGeometry>
+</Concentric>
+<Coincident name="W4_2_Coi">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_4_canh_tay_co_tay-2</Uid></InstancePath>
+<Position>0.13000000000000023 -1.755115603140774e-32 -0.030000000000000221</Position>
+<Axis>-5.4998762693951456e-31 -1 -3.142412256144264e-31</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>hop_so_khau_5-1</Uid></InstancePath>
+<Position>0 0 -0</Position>
+<Axis>2.9582283945787951e-31 1 -1.4231937528298923e-46</Axis>
+</ConstraintGeometry>
+</Coincident>
+<Parallel name="W4_2_Par">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_4_canh_tay_co_tay-2</Uid></InstancePath>
+<Position>0.13000000000000023 -1.755115603140774e-32 -0.030000000000000221</Position>
+<Axis>0.95105651629515608 -4.2126527699997304e-32 0.30901699437493935</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>hop_so_khau_5-1</Uid></InstancePath>
+<Position>0 0 -0</Position>
+<Axis>0.95105651629515608 -2.8134423913535229e-31 -0.30901699437493974</Axis>
+</ConstraintGeometry>
+</Parallel>
+<Concentric name="W4_3_Con">
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_4_canh_tay_co_tay-2</Uid></InstancePath>
+<Position>0.15230371900826445 0.032500012499999995 -0.038151130846639333</Position>
+<Axis>-5.4998762693951456e-31 -1 -3.142412256144264e-31</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>dc_khau_3_4_5_57J1880EC-3</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>1.1102230246251547e-16 -3.0814879110195765e-31 1</Axis>
+</ConstraintGeometry>
+</Concentric>
+<Coincident name="W4_3_Coi">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_4_canh_tay_co_tay-2</Uid></InstancePath>
+<Position>0.15230371900826445 0.032500012499999995 -0.038151130846639333</Position>
+<Axis>-5.4998762693951456e-31 -1 -3.142412256144264e-31</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>dc_khau_3_4_5_57J1880EC-3</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>1.1102230246251547e-16 -3.0814879110195765e-31 1</Axis>
+</ConstraintGeometry>
+</Coincident>
+<Parallel name="W4_3_Par">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_4_canh_tay_co_tay-2</Uid></InstancePath>
+<Position>0.15230371900826445 0.032500012499999995 -0.038151130846639333</Position>
+<Axis>0.95105651629515608 -4.2126527699997304e-32 0.30901699437493935</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>dc_khau_3_4_5_57J1880EC-3</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>0.30901699437493907 -0.95105651629515631 -3.4307778215552224e-17</Axis>
+</ConstraintGeometry>
+</Parallel>
+<Concentric name="W5_1_Con">
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_5_bich_noi_hop_so_5-2</Uid></InstancePath>
+<Position>0.0039439651508925552 0.079000000000000001 -0.08778388936454086</Position>
+<Axis>-6.2908012795274811e-17 -1 2.1294691475214301e-16</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_5_gia_do_dc_khau_6-2</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>1 4.5905205785394499e-16 -2.1294691475214242e-16</Axis>
+</ConstraintGeometry>
+</Concentric>
+<Coincident name="W5_1_Coi">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_5_bich_noi_hop_so_5-2</Uid></InstancePath>
+<Position>0.0039439651508925552 0.079000000000000001 -0.08778388936454086</Position>
+<Axis>-6.2908012795274811e-17 -1 2.1294691475214301e-16</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_5_gia_do_dc_khau_6-2</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>1 4.5905205785394499e-16 -2.1294691475214242e-16</Axis>
+</ConstraintGeometry>
+</Coincident>
+<Parallel name="W5_1_Par">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_5_bich_noi_hop_so_5-2</Uid></InstancePath>
+<Position>0.0039439651508925552 0.079000000000000001 -0.08778388936454086</Position>
+<Axis>1.6653345369377348e-15 -2.1294691475214286e-16 -1</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_5_gia_do_dc_khau_6-2</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>2.1294691475214304e-16 -1.6653345369377348e-15 1</Axis>
+</ConstraintGeometry>
+</Parallel>
+<Concentric name="W5_2_Con">
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_5_gia_do_dc_khau_6-2</Uid></InstancePath>
+<Position>0.029999999999999988 -0.010999999999999914 -0.032499999999999779</Position>
+<Axis>1 4.5905205785394499e-16 -2.1294691475214242e-16</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>dc_khau_6_YK257EC56E1-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>-3.449905665866991e-16 1 4.5905205785394292e-16</Axis>
+</ConstraintGeometry>
+</Concentric>
+<Coincident name="W5_2_Coi">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_5_gia_do_dc_khau_6-2</Uid></InstancePath>
+<Position>0.029999999999999988 -0.010999999999999914 -0.032499999999999779</Position>
+<Axis>1 4.5905205785394499e-16 -2.1294691475214242e-16</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>dc_khau_6_YK257EC56E1-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>-3.449905665866991e-16 1 4.5905205785394292e-16</Axis>
+</ConstraintGeometry>
+</Coincident>
+<Parallel name="W5_2_Par">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_5_gia_do_dc_khau_6-2</Uid></InstancePath>
+<Position>0.029999999999999988 -0.010999999999999914 -0.032499999999999779</Position>
+<Axis>2.1294691475214304e-16 -1.6653345369377348e-15 1</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>dc_khau_6_YK257EC56E1-1</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>1 3.4499056658669945e-16 -1.6653345369377348e-15</Axis>
+</ConstraintGeometry>
+</Parallel>
+<Concentric name="W6_1_Con">
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>khau_6_tool_ga_but-1</Uid></InstancePath>
+<Position>0 0.018999999999999989 0</Position>
+<Axis>0 0 1</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="cylinder">
+<InstancePath><Uid>but_long_thu_phap-2</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>0 0 1</Axis>
+</ConstraintGeometry>
+</Concentric>
+<Coincident name="W6_1_Coi">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_6_tool_ga_but-1</Uid></InstancePath>
+<Position>0 0.018999999999999989 0</Position>
+<Axis>0 0 1</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>but_long_thu_phap-2</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>0 0 1</Axis>
+</ConstraintGeometry>
+</Coincident>
+<Parallel name="W6_1_Par">
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>khau_6_tool_ga_but-1</Uid></InstancePath>
+<Position>0 0.018999999999999989 0</Position>
+<Axis>-1 0 0</Axis>
+</ConstraintGeometry>
+<ConstraintGeometry geomType="plane">
+<InstancePath><Uid>but_long_thu_phap-2</Uid></InstancePath>
+<Position>0 0 0</Position>
+<Axis>-1 0 0</Axis>
+</ConstraintGeometry>
+</Parallel>
+</Constraints>
+</RootAssembly>
+<Assemblies>
+</Assemblies>
+<Parts>
+<Part name="de_robot-1" uid="de_robot-1*:*Default" version="1">
+<ModelUnits mass="kilogram" length="millimeter"/>
+<PartFile name="de_robot.STEP" type="STEP"/>
+<MassProperties>
+<Mass>1.363</Mass>
+<CenterOfMass>2.6888674107672172e-17 0.005911308084527893 1.4523935862394821e-17</CenterOfMass>
+<Inertia>0.0046682074701739863 0.0093038855665358612 0.0046682074701739872 -2.5679322802564753e-21 6.6669459993191356e-19 2.1126911761724366e-21</Inertia>
+</MassProperties>
+<GeometryFile name="de_robot.STEP" type="STEP"/>
+<VisualProperties>
+<Ambient r="0.55" g="0.58" b="0.63" a="1"/>
+<Diffuse r="0.55" g="0.58" b="0.63" a="1"/>
+<Specular r="0.35" g="0.35" b="0.35" a="1"/>
+<Emissive r="0" g="0" b="0" a="1"/>
+<Shininess>0.3125</Shininess>
+</VisualProperties>
+</Part>
+<Part name="khau_1_tam_duoi-1" uid="khau_1_tam_duoi-1*:*Default" version="1">
+<ModelUnits mass="kilogram" length="millimeter"/>
+<PartFile name="khau_1_tam_duoi.STEP" type="STEP"/>
+<MassProperties>
+<Mass>0.81899999999999995</Mass>
+<CenterOfMass>0.00053392376114002151 0.0059999999999999993 0.0074491658427623692</CenterOfMass>
+<Inertia>0.0018476504567755069 0.004036801556291332 0.0022088070995158263 1.2739667386760155e-20 -2.1813702744583409e-06 -8.6848301822716764e-21</Inertia>
+</MassProperties>
+<GeometryFile name="khau_1_tam_duoi.STEP" type="STEP"/>
+<VisualProperties>
+<Ambient r="0.76" g="0.79" b="0.85" a="1"/>
+<Diffuse r="0.76" g="0.79" b="0.85" a="1"/>
+<Specular r="0.35" g="0.35" b="0.35" a="1"/>
+<Emissive r="0" g="0" b="0" a="1"/>
+<Shininess>0.3125</Shininess>
+</VisualProperties>
+</Part>
+<Part name="khau_1_bich_hop_so_2-1" uid="khau_1_bich_hop_so_2-1*:*Default" version="1">
+<ModelUnits mass="kilogram" length="millimeter"/>
+<PartFile name="khau_1_bich_hop_so_2.STEP" type="STEP"/>
+<MassProperties>
+<Mass>0.34699999999999998</Mass>
+<CenterOfMass>-0.043087662211267815 0.0072373605925589194 -0.027757266512452972</CenterOfMass>
+<Inertia>0.00042416548986861329 0.0012498473606616886 0.00083824754238303407 -5.4165968388959679e-07 -0.00023197350721811892 2.0597825026504061e-06</Inertia>
+</MassProperties>
+<GeometryFile name="khau_1_bich_hop_so_2.STEP" type="STEP"/>
+<VisualProperties>
+<Ambient r="0.76" g="0.79" b="0.85" a="1"/>
+<Diffuse r="0.76" g="0.79" b="0.85" a="1"/>
+<Specular r="0.35" g="0.35" b="0.35" a="1"/>
+<Emissive r="0" g="0" b="0" a="1"/>
+<Shininess>0.3125</Shininess>
+</VisualProperties>
+</Part>
+<Part name="khau_1_mat_bich_dc_57-1" uid="khau_1_mat_bich_dc_57-1*:*Default" version="1">
+<ModelUnits mass="kilogram" length="millimeter"/>
+<PartFile name="khau_1_mat_bich_dc_57.STEP" type="STEP"/>
+<MassProperties>
+<Mass>0.044999999999999998</Mass>
+<CenterOfMass>1.861906466042446e-07 0.0047715500720204845 9.5926221270466549e-12</CenterOfMass>
+<Inertia>1.6053965666787301e-05 3.1384885690933527e-05 1.6053965563483169e-05 1.914085791438576e-12 -1.9749328380039859e-10 9.8614548533081822e-17</Inertia>
+</MassProperties>
+<GeometryFile name="khau_1_mat_bich_dc_57.STEP" type="STEP"/>
+<VisualProperties>
+<Ambient r="0.76" g="0.79" b="0.85" a="1"/>
+<Diffuse r="0.76" g="0.79" b="0.85" a="1"/>
+<Specular r="0.35" g="0.35" b="0.35" a="1"/>
+<Emissive r="0" g="0" b="0" a="1"/>
+<Shininess>0.3125</Shininess>
+</VisualProperties>
+</Part>
+<Part name="hop_so_khau_5-1" uid="hop_so_khau_5-1*:*Default" version="1">
+<ModelUnits mass="kilogram" length="millimeter"/>
+<PartFile name="hop_so_khau_5.STEP" type="STEP"/>
+<MassProperties>
+<Mass>0.73899999999999999</Mass>
+<CenterOfMass>1.2592808230515317e-19 0.036034242876570775 -5.6667637037318925e-19</CenterOfMass>
+<Inertia>0.00044597569535370125 0.00042076757191536826 0.00044597569535370125 -5.4079325184662332e-23 -2.9081516507346308e-21 -5.1185476427109946e-21</Inertia>
+</MassProperties>
+<GeometryFile name="hop_so_khau_5.STEP" type="STEP"/>
+<VisualProperties>
+<Ambient r="0.35" g="0.44" b="0.54" a="1"/>
+<Diffuse r="0.35" g="0.44" b="0.54" a="1"/>
+<Specular r="0.35" g="0.35" b="0.35" a="1"/>
+<Emissive r="0" g="0" b="0" a="1"/>
+<Shininess>0.3125</Shininess>
+</VisualProperties>
+</Part>
+<Part name="dc_khau_3_4_5_57J1880EC-1" uid="dc_khau_3_4_5_57J1880EC-1*:*Default" version="1">
+<ModelUnits mass="kilogram" length="millimeter"/>
+<PartFile name="dc_khau_3_4_5_57J1880EC.STEP" type="STEP"/>
+<MassProperties>
+<Mass>1.1439999999999999</Mass>
+<CenterOfMass>0.0089192509867187415 0.022315381489335515 -0.025105841944994278</CenterOfMass>
+<Inertia>0.0011428216423388638 0.0011708530772850786 0.00055972353126713459 4.5129374952145557e-07 -3.0381034845233215e-05 -4.5721533945319105e-07</Inertia>
+</MassProperties>
+<GeometryFile name="dc_khau_3_4_5_57J1880EC.STEP" type="STEP"/>
+<VisualProperties>
+<Ambient r="0.16" g="0.18" b="0.22" a="1"/>
+<Diffuse r="0.16" g="0.18" b="0.22" a="1"/>
+<Specular r="0.35" g="0.35" b="0.35" a="1"/>
+<Emissive r="0" g="0" b="0" a="1"/>
+<Shininess>0.3125</Shininess>
+</VisualProperties>
+</Part>
+<Part name="dc_khau_3_4_5_57J1880EC-3" uid="dc_khau_3_4_5_57J1880EC-3*:*Default" version="1">
+<ModelUnits mass="kilogram" length="millimeter"/>
+<PartFile name="dc_khau_3_4_5_57J1880EC.STEP" type="STEP"/>
+<MassProperties>
+<Mass>1.1499999999999999</Mass>
+<CenterOfMass>0.0089192509867187415 0.022315381489335515 -0.025105841944994278</CenterOfMass>
+<Inertia>0.0011488154621413402 0.0011769939151030074 0.00056265914419336078 4.5366067478118345e-07 -3.0540375937078839e-05 -4.596133220027707e-07</Inertia>
+</MassProperties>
+<GeometryFile name="dc_khau_3_4_5_57J1880EC.STEP" type="STEP"/>
+<VisualProperties>
+<Ambient r="0.16" g="0.18" b="0.22" a="1"/>
+<Diffuse r="0.16" g="0.18" b="0.22" a="1"/>
+<Specular r="0.35" g="0.35" b="0.35" a="1"/>
+<Emissive r="0" g="0" b="0" a="1"/>
+<Shininess>0.3125</Shininess>
+</VisualProperties>
+</Part>
+<Part name="dc_khau_6_YK257EC56E1-1" uid="dc_khau_6_YK257EC56E1-1*:*Default" version="1">
+<ModelUnits mass="kilogram" length="millimeter"/>
+<PartFile name="dc_khau_6_YK257EC56E1.STEP" type="STEP"/>
+<MassProperties>
+<Mass>0.80000000000000004</Mass>
+<CenterOfMass>5.61093435723365e-07 -0.00085825712614179869 -0.022852764832534251</CenterOfMass>
+<Inertia>0.00063614774340289794 0.00061353939282426495 0.00048007148059608457 -1.2220467522796677e-08 -8.4535902963914387e-09 1.3872446042459655e-05</Inertia>
+</MassProperties>
+<GeometryFile name="dc_khau_6_YK257EC56E1.STEP" type="STEP"/>
+<VisualProperties>
+<Ambient r="0.16" g="0.18" b="0.22" a="1"/>
+<Diffuse r="0.16" g="0.18" b="0.22" a="1"/>
+<Specular r="0.35" g="0.35" b="0.35" a="1"/>
+<Emissive r="0" g="0" b="0" a="1"/>
+<Shininess>0.3125</Shininess>
+</VisualProperties>
+</Part>
+<Part name="hop_so_khau_3_CSF17-1" uid="hop_so_khau_3_CSF17-1*:*Default" version="1">
+<ModelUnits mass="kilogram" length="millimeter"/>
+<PartFile name="hop_so_khau_3_CSF17.STEP" type="STEP"/>
+<MassProperties>
+<Mass>0.65100000000000002</Mass>
+<CenterOfMass>-3.6280892726534967e-07 1.1810093643717688e-06 0.01553536755959339</CenterOfMass>
+<Inertia>0.00028033549106728747 0.00028028749072761772 0.00039155674866643483 6.3733518862186728e-13 4.8518348698831411e-09 -1.4190304745067192e-08</Inertia>
+</MassProperties>
+<GeometryFile name="hop_so_khau_3_CSF17.STEP" type="STEP"/>
+<VisualProperties>
+<Ambient r="0.35" g="0.44" b="0.54" a="1"/>
+<Diffuse r="0.35" g="0.44" b="0.54" a="1"/>
+<Specular r="0.35" g="0.35" b="0.35" a="1"/>
+<Emissive r="0" g="0" b="0" a="1"/>
+<Shininess>0.3125</Shininess>
+</VisualProperties>
+</Part>
+<Part name="khau_3_bich_hop_so_4-1" uid="khau_3_bich_hop_so_4-1*:*Default" version="1">
+<ModelUnits mass="kilogram" length="millimeter"/>
+<PartFile name="khau_3_bich_hop_so_4.STEP" type="STEP"/>
+<MassProperties>
+<Mass>0.11600000000000001</Mass>
+<CenterOfMass>0.019795238034012879 0.006091965261675299 -0.25541119075563629</CenterOfMass>
+<Inertia>9.7053312833168828e-05 0.00016563223149367997 7.1346063372368582e-05 -1.3762751522120107e-07 7.827021710706928e-13 -1.2306415225242538e-13</Inertia>
+</MassProperties>
+<GeometryFile name="khau_3_bich_hop_so_4.STEP" type="STEP"/>
+<VisualProperties>
+<Ambient r="0.76" g="0.79" b="0.85" a="1"/>
+<Diffuse r="0.76" g="0.79" b="0.85" a="1"/>
+<Specular r="0.35" g="0.35" b="0.35" a="1"/>
+<Emissive r="0" g="0" b="0" a="1"/>
+<Shininess>0.3125</Shininess>
+</VisualProperties>
+</Part>
+<Part name="khau_4_canh_tay_co_tay-2" uid="khau_4_canh_tay_co_tay-2*:*Default" version="1">
+<ModelUnits mass="kilogram" length="millimeter"/>
+<PartFile name="khau_4_canh_tay_co_tay.STEP" type="STEP"/>
+<MassProperties>
+<Mass>0.25700000000000001</Mass>
+<CenterOfMass>0.08749722852569243 0.0059718534280713284 -0.029999999900718912</CenterOfMass>
+<Inertia>0.00014298207787428828 0.00073383699566087241 0.00059708207420728536 -6.7494482734454444e-08 -1.4459094374511131e-12 -1.9059749227804208e-13</Inertia>
+</MassProperties>
+<GeometryFile name="khau_4_canh_tay_co_tay.STEP" type="STEP"/>
+<VisualProperties>
+<Ambient r="0.76" g="0.79" b="0.85" a="1"/>
+<Diffuse r="0.76" g="0.79" b="0.85" a="1"/>
+<Specular r="0.35" g="0.35" b="0.35" a="1"/>
+<Emissive r="0" g="0" b="0" a="1"/>
+<Shininess>0.3125</Shininess>
+</VisualProperties>
+</Part>
+<Part name="khau_5_bich_noi_hop_so_5-2" uid="khau_5_bich_noi_hop_so_5-2*:*Default" version="1">
+<ModelUnits mass="kilogram" length="millimeter"/>
+<PartFile name="khau_5_bich_noi_hop_so_5.STEP" type="STEP"/>
+<MassProperties>
+<Mass>0.25900000000000001</Mass>
+<CenterOfMass>0.077897278741314552 0.0056438544814161823 -0.055068762141908409</CenterOfMass>
+<Inertia>0.00010489315312382735 0.00062979170483544282 0.00053075431363283762 -5.2591403591745715e-06 -8.8817008918841668e-06 -1.2687936238274851e-07</Inertia>
+</MassProperties>
+<GeometryFile name="khau_5_bich_noi_hop_so_5.STEP" type="STEP"/>
+<VisualProperties>
+<Ambient r="0.76" g="0.79" b="0.85" a="1"/>
+<Diffuse r="0.76" g="0.79" b="0.85" a="1"/>
+<Specular r="0.35" g="0.35" b="0.35" a="1"/>
+<Emissive r="0" g="0" b="0" a="1"/>
+<Shininess>0.3125</Shininess>
+</VisualProperties>
+</Part>
+<Part name="dc_khau_3_4_5_57J1880EC-2" uid="dc_khau_3_4_5_57J1880EC-2*:*Default" version="1">
+<ModelUnits mass="kilogram" length="millimeter"/>
+<PartFile name="dc_khau_3_4_5_57J1880EC.STEP" type="STEP"/>
+<MassProperties>
+<Mass>1.1599999999999999</Mass>
+<CenterOfMass>0.0089192509867187415 0.022315381489335515 -0.025105841944994278</CenterOfMass>
+<Inertia>0.0011588051618121346 0.0011872286447995556 0.00056755183240373797 4.5760555021406342e-07 -3.0805944423488226e-05 -4.6360995958540355e-07</Inertia>
+</MassProperties>
+<GeometryFile name="dc_khau_3_4_5_57J1880EC.STEP" type="STEP"/>
+<VisualProperties>
+<Ambient r="0.16" g="0.18" b="0.22" a="1"/>
+<Diffuse r="0.16" g="0.18" b="0.22" a="1"/>
+<Specular r="0.35" g="0.35" b="0.35" a="1"/>
+<Emissive r="0" g="0" b="0" a="1"/>
+<Shininess>0.3125</Shininess>
+</VisualProperties>
+</Part>
+<Part name="phanh_tu_khau_3-1" uid="phanh_tu_khau_3-1*:*Default" version="1">
+<ModelUnits mass="kilogram" length="millimeter"/>
+<PartFile name="phanh_tu_khau_3.STEP" type="STEP"/>
+<MassProperties>
+<Mass>0.40000000000000002</Mass>
+<CenterOfMass>1.6213593147578331e-16 0.023591233991423797 -6.3473477388036147e-17</CenterOfMass>
+<Inertia>0.00018281633633873595 0.00018560445856841487 0.00018281633633873595 -2.3725752146049213e-19 -1.189568410272164e-19 9.2577092106779785e-20</Inertia>
+</MassProperties>
+<GeometryFile name="phanh_tu_khau_3.STEP" type="STEP"/>
+<VisualProperties>
+<Ambient r="0.55" g="0.26" b="0.2" a="1"/>
+<Diffuse r="0.55" g="0.26" b="0.2" a="1"/>
+<Specular r="0.35" g="0.35" b="0.35" a="1"/>
+<Emissive r="0" g="0" b="0" a="1"/>
+<Shininess>0.3125</Shininess>
+</VisualProperties>
+</Part>
+<Part name="khau_3_canh_tay_tren-1" uid="khau_3_canh_tay_tren-1*:*Default" version="1">
+<ModelUnits mass="kilogram" length="millimeter"/>
+<PartFile name="khau_3_canh_tay_tren.STEP" type="STEP"/>
+<MassProperties>
+<Mass>0.44600000000000001</Mass>
+<CenterOfMass>0.057568790701363587 0.0058877719614783344 -0.057594415834562721</CenterOfMass>
+<Inertia>0.00037403693742784993 0.0018247040762273078 0.0014612796786676783 3.7399602856461815e-06 -1.7641593279515883e-05 -3.2478843724812021e-11</Inertia>
+</MassProperties>
+<GeometryFile name="khau_3_canh_tay_tren.STEP" type="STEP"/>
+<VisualProperties>
+<Ambient r="0.76" g="0.79" b="0.85" a="1"/>
+<Diffuse r="0.76" g="0.79" b="0.85" a="1"/>
+<Specular r="0.35" g="0.35" b="0.35" a="1"/>
+<Emissive r="0" g="0" b="0" a="1"/>
+<Shininess>0.3125</Shininess>
+</VisualProperties>
+</Part>
+<Part name="hop_so_khau_1_GT85C-1" uid="hop_so_khau_1_GT85C-1*:*Default" version="1">
+<ModelUnits mass="kilogram" length="millimeter"/>
+<PartFile name="hop_so_khau_1_GT85C.STEP" type="STEP"/>
+<MassProperties>
+<Mass>1.177</Mass>
+<CenterOfMass>-3.3093463470159902e-06 0.0059795415095091793 0.014707864139588861</CenterOfMass>
+<Inertia>0.0013450530244724075 0.0014473749254424733 0.00084158004872595608 1.5679643972315295e-07 -1.6276723257953271e-06 -0.00029219184883584793</Inertia>
+</MassProperties>
+<GeometryFile name="hop_so_khau_1_GT85C.STEP" type="STEP"/>
+<VisualProperties>
+<Ambient r="0.35" g="0.44" b="0.54" a="1"/>
+<Diffuse r="0.35" g="0.44" b="0.54" a="1"/>
+<Specular r="0.35" g="0.35" b="0.35" a="1"/>
+<Emissive r="0" g="0" b="0" a="1"/>
+<Shininess>0.3125</Shininess>
+</VisualProperties>
+</Part>
+<Part name="khau_4_bich_noi_hop_so_4-1" uid="khau_4_bich_noi_hop_so_4-1*:*Default" version="1">
+<ModelUnits mass="kilogram" length="millimeter"/>
+<PartFile name="khau_4_bich_noi_hop_so_4.STEP" type="STEP"/>
+<MassProperties>
+<Mass>0.091999999999999998</Mass>
+<CenterOfMass>-0.0081790946200407041 0.006000000000000001 6.0093924863349427e-19</CenterOfMass>
+<Inertia>2.6572891830713255e-05 5.9487919710830207e-05 3.5123027880116959e-05 1.324891413531308e-22 -3.0440134208013972e-21 5.3750581765444918e-23</Inertia>
+</MassProperties>
+<GeometryFile name="khau_4_bich_noi_hop_so_4.STEP" type="STEP"/>
+<VisualProperties>
+<Ambient r="0.76" g="0.79" b="0.85" a="1"/>
+<Diffuse r="0.76" g="0.79" b="0.85" a="1"/>
+<Specular r="0.35" g="0.35" b="0.35" a="1"/>
+<Emissive r="0" g="0" b="0" a="1"/>
+<Shininess>0.3125</Shininess>
+</VisualProperties>
+</Part>
+<Part name="khau_1_mat_bich_dc_60-2" uid="khau_1_mat_bich_dc_60-2*:*Default" version="1">
+<ModelUnits mass="kilogram" length="millimeter"/>
+<PartFile name="khau_1_mat_bich_dc_60.STEP" type="STEP"/>
+<MassProperties>
+<Mass>0.042000000000000003</Mass>
+<CenterOfMass>2.1830216543842355e-18 0.0030264447627033303 4.0530117443538428e-18</CenterOfMass>
+<Inertia>1.6221982252291913e-05 3.2192809559363827e-05 1.622198225229192e-05 7.0689545416630548e-23 3.7602831819160181e-21 -1.1089975905612013e-23</Inertia>
+</MassProperties>
+<GeometryFile name="khau_1_mat_bich_dc_60.STEP" type="STEP"/>
+<VisualProperties>
+<Ambient r="0.76" g="0.79" b="0.85" a="1"/>
+<Diffuse r="0.76" g="0.79" b="0.85" a="1"/>
+<Specular r="0.35" g="0.35" b="0.35" a="1"/>
+<Emissive r="0" g="0" b="0" a="1"/>
+<Shininess>0.3125</Shininess>
+</VisualProperties>
+</Part>
+<Part name="khau_5_gia_do_dc_khau_6-2" uid="khau_5_gia_do_dc_khau_6-2*:*Default" version="1">
+<ModelUnits mass="kilogram" length="millimeter"/>
+<PartFile name="khau_5_gia_do_dc_khau_6.STEP" type="STEP"/>
+<MassProperties>
+<Mass>0.12</Mass>
+<CenterOfMass>0.04159361230998377 0.0065714747129639569 -0.032500000000000001</CenterOfMass>
+<Inertia>5.0000105889813481e-05 0.00011696329856518002 6.9672286978292482e-05 -7.9505475204760145e-07 1.290074180966241e-20 -1.0984198104545665e-22</Inertia>
+</MassProperties>
+<GeometryFile name="khau_5_gia_do_dc_khau_6.STEP" type="STEP"/>
+<VisualProperties>
+<Ambient r="0.76" g="0.79" b="0.85" a="1"/>
+<Diffuse r="0.76" g="0.79" b="0.85" a="1"/>
+<Specular r="0.35" g="0.35" b="0.35" a="1"/>
+<Emissive r="0" g="0" b="0" a="1"/>
+<Shininess>0.3125</Shininess>
+</VisualProperties>
+</Part>
+<Part name="phanh_tu_khau_3-2" uid="phanh_tu_khau_3-2*:*Default" version="1">
+<ModelUnits mass="kilogram" length="millimeter"/>
+<PartFile name="phanh_tu_khau_3.STEP" type="STEP"/>
+<MassProperties>
+<Mass>0.40000000000000002</Mass>
+<CenterOfMass>1.6213593147578331e-16 0.023591233991423797 -6.3473477388036147e-17</CenterOfMass>
+<Inertia>0.00018281633633873595 0.00018560445856841487 0.00018281633633873595 -2.3725752146049213e-19 -1.189568410272164e-19 9.2577092106779785e-20</Inertia>
+</MassProperties>
+<GeometryFile name="phanh_tu_khau_3.STEP" type="STEP"/>
+<VisualProperties>
+<Ambient r="0.55" g="0.26" b="0.2" a="1"/>
+<Diffuse r="0.55" g="0.26" b="0.2" a="1"/>
+<Specular r="0.35" g="0.35" b="0.35" a="1"/>
+<Emissive r="0" g="0" b="0" a="1"/>
+<Shininess>0.3125</Shininess>
+</VisualProperties>
+</Part>
+<Part name="hop_so_khau_2_SD64-1" uid="hop_so_khau_2_SD64-1*:*Default" version="1">
+<ModelUnits mass="kilogram" length="millimeter"/>
+<PartFile name="hop_so_khau_2_SD64.STEP" type="STEP"/>
+<MassProperties>
+<Mass>1.6699999999999999</Mass>
+<CenterOfMass>0.0022413084015785374 4.9809149937740438e-06 -3.7911405112976437e-06</CenterOfMass>
+<Inertia>0.00089008921109003721 0.0016855502954340837 0.0016858581055162907 7.4272157591345348e-07 -3.4388993081463484e-07 5.1966357840198065e-07</Inertia>
+</MassProperties>
+<GeometryFile name="hop_so_khau_2_SD64.STEP" type="STEP"/>
+<VisualProperties>
+<Ambient r="0.35" g="0.44" b="0.54" a="1"/>
+<Diffuse r="0.35" g="0.44" b="0.54" a="1"/>
+<Specular r="0.35" g="0.35" b="0.35" a="1"/>
+<Emissive r="0" g="0" b="0" a="1"/>
+<Shininess>0.3125</Shininess>
+</VisualProperties>
+</Part>
+<Part name="khau_1_mat_bich_dc_60_2-1" uid="khau_1_mat_bich_dc_60_2-1*:*Default" version="1">
+<ModelUnits mass="kilogram" length="millimeter"/>
+<PartFile name="khau_1_mat_bich_dc_60_2.STEP" type="STEP"/>
+<MassProperties>
+<Mass>0.091999999999999998</Mass>
+<CenterOfMass>-7.3762409781473058e-18 0.0050596165304715012 9.4481984819249355e-19</CenterOfMass>
+<Inertia>5.6574499127187549e-05 0.00011163460128376945 5.6574499127187522e-05 -1.452643286668009e-22 2.344580755732039e-20 -2.1705791963539406e-22</Inertia>
+</MassProperties>
+<GeometryFile name="khau_1_mat_bich_dc_60_2.STEP" type="STEP"/>
+<VisualProperties>
+<Ambient r="0.76" g="0.79" b="0.85" a="1"/>
+<Diffuse r="0.76" g="0.79" b="0.85" a="1"/>
+<Specular r="0.35" g="0.35" b="0.35" a="1"/>
+<Emissive r="0" g="0" b="0" a="1"/>
+<Shininess>0.3125</Shininess>
+</VisualProperties>
+</Part>
+<Part name="dc_khau_1_YK257EC80E1-4" uid="dc_khau_1_YK257EC80E1-4*:*Default" version="1">
+<ModelUnits mass="kilogram" length="millimeter"/>
+<PartFile name="dc_khau_1_YK257EC80E1.STEP" type="STEP"/>
+<MassProperties>
+<Mass>1.2390000000000001</Mass>
+<CenterOfMass>3.7550126792687346e-07 -0.00057452733045386221 -0.034218610306132026</CenterOfMass>
+<Inertia>0.0013111667590716084 0.001287525650585309 0.00075172630211593088 -1.2805283206285104e-08 -1.511463944650069e-08 2.4075990676806088e-05</Inertia>
+</MassProperties>
+<GeometryFile name="dc_khau_1_YK257EC80E1.STEP" type="STEP"/>
+<VisualProperties>
+<Ambient r="0.16" g="0.18" b="0.22" a="1"/>
+<Diffuse r="0.16" g="0.18" b="0.22" a="1"/>
+<Specular r="0.35" g="0.35" b="0.35" a="1"/>
+<Emissive r="0" g="0" b="0" a="1"/>
+<Shininess>0.3125</Shininess>
+</VisualProperties>
+</Part>
+<Part name="hop_so_khau_4-1" uid="hop_so_khau_4-1*:*Default" version="1">
+<ModelUnits mass="kilogram" length="millimeter"/>
+<PartFile name="hop_so_khau_4.STEP" type="STEP"/>
+<MassProperties>
+<Mass>1.012</Mass>
+<CenterOfMass>8.8668548579376143e-19 0.033526756116166609 -7.0131538014076018e-19</CenterOfMass>
+<Inertia>0.00053757287423124517 0.00058499395054865825 0.00053757287423124495 1.964999122633581e-21 2.0368000478002521e-20 1.5912351528010885e-21</Inertia>
+</MassProperties>
+<GeometryFile name="hop_so_khau_4.STEP" type="STEP"/>
+<VisualProperties>
+<Ambient r="0.35" g="0.44" b="0.54" a="1"/>
+<Diffuse r="0.35" g="0.44" b="0.54" a="1"/>
+<Specular r="0.35" g="0.35" b="0.35" a="1"/>
+<Emissive r="0" g="0" b="0" a="1"/>
+<Shininess>0.3125</Shininess>
+</VisualProperties>
+</Part>
+<Part name="khau_3_mat_bich_dc_60-1" uid="khau_3_mat_bich_dc_60-1*:*Default" version="1">
+<ModelUnits mass="kilogram" length="millimeter"/>
+<PartFile name="khau_3_mat_bich_dc_60.STEP" type="STEP"/>
+<MassProperties>
+<Mass>0.091999999999999998</Mass>
+<CenterOfMass>-6.9913086642883605e-18 0.0050596165304715012 9.3841655856678888e-19</CenterOfMass>
+<Inertia>5.6574499127187556e-05 0.00011163460128376949 5.6574499127187529e-05 -1.4737557493651553e-22 2.3454102553802727e-20 -2.1702279937957393e-22</Inertia>
+</MassProperties>
+<GeometryFile name="khau_3_mat_bich_dc_60.STEP" type="STEP"/>
+<VisualProperties>
+<Ambient r="0.76" g="0.79" b="0.85" a="1"/>
+<Diffuse r="0.76" g="0.79" b="0.85" a="1"/>
+<Specular r="0.35" g="0.35" b="0.35" a="1"/>
+<Emissive r="0" g="0" b="0" a="1"/>
+<Shininess>0.3125</Shininess>
+</VisualProperties>
+</Part>
+<Part name="khau_2_canh_tay_duoi-1" uid="khau_2_canh_tay_duoi-1*:*Default" version="1">
+<ModelUnits mass="kilogram" length="millimeter"/>
+<PartFile name="khau_2_canh_tay_duoi.STEP" type="STEP"/>
+<MassProperties>
+<Mass>1.0740000000000001</Mass>
+<CenterOfMass>0.0464326501604281 0.006000000000000001 0.016409197629284118</CenterOfMass>
+<Inertia>0.017570422447596937 0.018661843370610255 0.0011171969230064876 -3.7424945391132661e-20 -0.0014330605257834748 -1.0573290017008069e-19</Inertia>
+</MassProperties>
+<GeometryFile name="khau_2_canh_tay_duoi.STEP" type="STEP"/>
+<VisualProperties>
+<Ambient r="0.76" g="0.79" b="0.85" a="1"/>
+<Diffuse r="0.76" g="0.79" b="0.85" a="1"/>
+<Specular r="0.35" g="0.35" b="0.35" a="1"/>
+<Emissive r="0" g="0" b="0" a="1"/>
+<Shininess>0.3125</Shininess>
+</VisualProperties>
+</Part>
+<Part name="khau_6_tool_ga_but-1" uid="khau_6_tool_ga_but-1*:*Default" version="1">
+<ModelUnits mass="kilogram" length="millimeter"/>
+<PartFile name="khau_6_tool_ga_but.STEP" type="STEP"/>
+<MassProperties>
+<Mass>0.0071384466415611945</Mass>
+<CenterOfMass>2.2257689113358942e-06 0.018424053454118901 0.0015861674507438521</CenterOfMass>
+<Inertia>0.0010010715554185964 0.005000518251895297 0.0010009561667331478 1.6375059518184353e-10 1.7830301591779947e-10 1.0823780872241529e-07</Inertia>
+</MassProperties>
+<GeometryFile name="khau_6_tool_ga_but.STEP" type="STEP"/>
+<VisualProperties>
+<Ambient r="0.22" g="0.3" b="0.45" a="1"/>
+<Diffuse r="0.22" g="0.3" b="0.45" a="1"/>
+<Specular r="0.35" g="0.35" b="0.35" a="1"/>
+<Emissive r="0" g="0" b="0" a="1"/>
+<Shininess>0.3125</Shininess>
+</VisualProperties>
+</Part>
+<Part name="but_long_thu_phap-2" uid="but_long_thu_phap-2*:*Default" version="1">
+<ModelUnits mass="kilogram" length="millimeter"/>
+<PartFile name="but_long_thu_phap.STEP" type="STEP"/>
+<MassProperties>
+<Mass>0.012463891048815649</Mass>
+<CenterOfMass>0 0.039113290852123971 0</CenterOfMass>
+<Inertia>7.2707346429027285e-06 3.2005959087928178e-07 7.2707346429027285e-06 -2.7539251676085149e-24 1.1248767343918124e-23 -1.5111338387886091e-22</Inertia>
+</MassProperties>
+<GeometryFile name="but_long_thu_phap.STEP" type="STEP"/>
+<VisualProperties>
+<Ambient r="0.12" g="0.1" b="0.09" a="1"/>
+<Diffuse r="0.12" g="0.1" b="0.09" a="1"/>
+<Specular r="0.35" g="0.35" b="0.35" a="1"/>
+<Emissive r="0" g="0" b="0" a="1"/>
+<Shininess>0.3125</Shininess>
+</VisualProperties>
+</Part>
+<Part name="dc_khau_2_60AM30ED-1" uid="dc_khau_2_60AM30ED-1*:*Default" version="1">
+<ModelUnits mass="kilogram" length="millimeter"/>
+<PartFile name="dc_khau_2_60AM30ED.STEP" type="STEP"/>
+<MassProperties>
+<Mass>1.381</Mass>
+<CenterOfMass>0.026667187565421763 0.016605778649303373 0.052828923087472106</CenterOfMass>
+<Inertia>0.0023890002098757271 0.0010230499000601337 0.0022859244994863403 -7.7700278843177601e-08 -1.7769561748976041e-08 -8.7072473884600745e-05</Inertia>
+</MassProperties>
+<GeometryFile name="dc_khau_2_60AM30ED.STEP" type="STEP"/>
+<VisualProperties>
+<Ambient r="0.16" g="0.18" b="0.22" a="1"/>
+<Diffuse r="0.16" g="0.18" b="0.22" a="1"/>
+<Specular r="0.35" g="0.35" b="0.35" a="1"/>
+<Emissive r="0" g="0" b="0" a="1"/>
+<Shininess>0.3125</Shininess>
+</VisualProperties>
+</Part>
+</Parts>
+</SimscapeMultibodyImportXML>

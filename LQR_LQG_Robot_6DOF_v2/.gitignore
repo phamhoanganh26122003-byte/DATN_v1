@@ -1,0 +1,29 @@
+# MATLAB / Simulink runtime outputs & caches
+results/*
+!results/.gitkeep
+03_29_chu_noi_suy_2mm_da_thay_doi_Z/results/
+slprj/
+**/slprj/
+*.slxc
+TIEN_DO.txt
+*.log
+.khoa_matlab.json
+.launch_guard
+~$*
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# STM32 build logs & generated build artifacts (keep Debug makefiles & objects.list)
+stm32/firmware_lqg/build_log.txt
+stm32/firmware_lqg/ENCODER/Debug/**/*.o
+stm32/firmware_lqg/ENCODER/Debug/**/*.d
+stm32/firmware_lqg/ENCODER/Debug/**/*.cyclo
+stm32/firmware_lqg/ENCODER/Debug/**/*.su
+stm32/firmware_lqg/ENCODER/Debug/*.elf
+stm32/firmware_lqg/ENCODER/Debug/*.map
+stm32/firmware_lqg/ENCODER/Debug/*.list
+!stm32/firmware_lqg/ENCODER/Debug/objects.list
+**/makefile.cmd-build
