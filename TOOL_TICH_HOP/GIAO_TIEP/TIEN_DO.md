@@ -439,3 +439,21 @@
   - `set OPENBLAS_NUM_THREADS=1 && set OMP_NUM_THREADS=1 && set MKL_NUM_THREADS=1 && set PYTHONPATH=E:\GitHub\DATN_v1\TOOL_TICH_HOP\results\host_build\deps`
   - `E:\datn\.venv\Scripts\python.exe -m pytest -v E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_tang_toc_lap_lich.py`
 - **Tiếp theo**: Mốc 2c — đo 34 ký tự + 12 bài chuẩn (V42.4 & V42.5, mức 50/10 & 50/50).
+
+## [AG] 15/12/2026 ~13:55 — Hoàn tất `LENH_ANTIGRAVITY_06` Mốc 1b + bổ sung `[CLAUDE 12:50]` (`V42.5` định thời lại `hybrid(300)` + Pearson nhịp viết)
+- **Phạm vi**: Tiếp quản phần Codex theo `LENH_ANTIGRAVITY_06.md` Mốc 1b và chỉ thị `[CLAUDE 12:50]`. Không đổi `MAC_DINH_PHIEN_BAN_XLA = "V42.4"`, giữ cờ `MAC_DINH_DINH_THOI_V425 = "tat"`, không sửa `test_01`, nhãn `"V42.4"`, hay file của nhánh A3 / `LENH_07`.
+- **Mã nguồn & kiểm thử đã thêm**:
+  - `TOOL_TICH_HOP/tich_hop/dinh_thoi_v425.py`: cài các ứng viên `mapped_V424_time_by_arc`, `XYZ_arc`, `uniform_knots`, `joint_Linf_STEP`, và ứng viên lai **`hybrid`** ($dt_i = \max(dt_{\text{uniform},i},\; \Delta q_{L_\infty,i}/w_{\text{ref}})$, chuẩn hóa tổng thời gian nguồn, `MAC_DINH_HYBRID_W_REF_STEP_S = 300.0`), kiểm bất biến hình học `sha256_hinh_hoc` và đo tương quan Pearson `tinh_tuong_quan_nhip_viet` của tốc độ trên giấy chuẩn hóa theo độ dài cung.
+  - `TOOL_TICH_HOP/tich_hop/ghep_chu.py`: gắn cờ `che_do_dinh_thoi_v425` (chỉ chạy khi `phien_ban == "V42.5"` và `che_do != "tat"`), loại tham số cờ khỏi khóa cache đĩa `compose_text`.
+  - `TOOL_TICH_HOP/tests/test_a2_dinh_thoi_v425.py`: 5 unit test (mặc định tắt, bảo toàn SHA-256 hình học, rút ngắn thời gian chữ `A` với `hybrid(300)`, chỉ số Pearson, `ValueError` khi chế độ sai).
+  - Script quét & báo cáo: `TOOL_TICH_HOP/scripts/kiem_dinh_thoi_v425_34_va_12.py`, `TOOL_TICH_HOP/scripts/kiem_dinh_thoi_v425_hybrid_v2.py`.
+- **Kết quả chính**:
+  - **Vòng 1 (`results/A2_thoi_gian_34_ky_tu_V425_dinh_thoi_lai.csv`)**: loại `mapped_V424_time_by_arc` (`50/50 = 8398,16 s` / 33 chữ = `2,02×` V42.4, `Ơ` ×`33,6`, `50/10` lỗi 3 chữ) và `XYZ_arc` (`50/10` lỗi 2 chữ); `uniform_knots` qua `34/34 OK` (`50/50 = 3507,62 s` = `0,8432×` V42.4, `50/10 = 15117,44 s` = `0,9420×`) nhưng còn **9 chữ >1,2× V42.4** (`T` 2,3121×, `M` 2,1157×, `R` 1,9993×, `Ê` 1,9884×...) và làm **28/34 ký tự tốc độ hằng** (`r_mean = 0,0901` trên 6 chữ hợp lệ).
+  - **Quét `hybrid` 9 mức `w_ref` (`results/A2_thoi_gian_34_ky_tu_V425_dinh_thoi_lai_v2.csv`)**: chỉ 4 mức `{100, 200, 250, 300}` đạt toàn bộ tiêu chí `[12:50]` (`w_ref >= 350` khiến `T` ở `50/10` > `1,2×`). Chọn **`hybrid(w_ref = 300.0)`** vì giữ nhịp viết cao nhất trong vùng đạt:
+    - `50/50`: `34/34 OK`, tổng 33 chữ = **`994,30 s`** (`0,2390×` V42.4), lớn nhất `T = 1,0425×` (`30,40 s`), **`0` chữ >1,2×**.
+    - `50/10`: `34/34 OK`, tổng 33 chữ = **`4316,38 s`** (`0,2690×` V42.4), lớn nhất `T = 1,1474×` (`119,26 s`), **`0` chữ >1,2×**.
+    - Hình học SHA-256 trùng `34/34`, cổng C6 `34/34`, Pearson TB = **`0,2487`** trên **34/34 ký tự hợp lệ** (`0` chữ tốc độ hằng, biên `[-0,1254 .. +0,6084]`).
+  - **12 bài chuẩn qua cổng C6 (`ket_qua/C6_kiem_12_bai_V425_dinh_thoi_lai.csv`)**: `12/12` đạt với `hybrid(300)` ở `dt_gd = 0,02 s`, tổng `t_viet_gd = 3555,56 s` (`-78,06%` vs V42.4 `16207,65 s`, `-79,75%` vs V42.5 gốc `17562,37 s`), Pearson TB = **`0,2540`** (`12/12` hợp lệ).
+  - **Hồi quy toàn bộ (`results/A2_test_sau_1b_AG.txt`)**: `pytest -v TOOL_TICH_HOP/tests` → **`63 passed, 7 subtests passed in 634.64s` (`EXIT_CODE=0`)**.
+- **Báo cáo đề xuất**: `TOOL_TICH_HOP/results/A2_de_xuat_sua_thoi_gian_V425.md` (**CHỜ CLAUDE DUYỆT**).
+- **Lệnh tái tạo**: xem mục 6 của `TOOL_TICH_HOP/results/A2_de_xuat_sua_thoi_gian_V425.md`.

@@ -23,6 +23,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
+from .dinh_thoi_v425 import ap_dung_dinh_thoi_quydao, tach_che_do_va_w_ref
 from .quy_dao import QuyDao
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -386,6 +387,10 @@ def tao_quy_dao(
     _kiem_tra_khoa_goc_va_an_toan(cfg)
 
     phien_ban = _chuan_hoa_phien_ban((cfg or {}).get("phien_ban_xu_ly_anh"))
+    che_do_retime, hybrid_w_ref = tach_che_do_va_w_ref(
+        (cfg or {}).get("che_do_dinh_thoi_v425"),
+        (cfg or {}).get("hybrid_w_ref_step_per_s"),
+    )
     xla_root = _root_cho_phien_ban(phien_ban)
     mods = _load_xu_ly_anh_modules(phien_ban)
     rc = mods["robot_compose"]
@@ -402,6 +407,8 @@ def tao_quy_dao(
     cfg_eff.update(_doc_tool_config_v424(phien_ban))
     if cfg:
         cfg_eff.update(cfg)
+    cfg_eff.pop("che_do_dinh_thoi_v425", None)
+    cfg_eff.pop("hybrid_w_ref_step_per_s", None)
     cfg_eff.update(
         v21_dir=str(ROBOT_V22_DIR),
         planner_dir=str(ROBOT_V22_DIR),
@@ -632,6 +639,26 @@ def tao_quy_dao(
         meta=meta,
     )
     qd.validate(check_consecutive_xyz=True, check_joint_limits=(q_deg is not None))
+    if phien_ban == "V42.5" and che_do_retime != "tat":
+        qd_ref = None
+        if che_do_retime == "mapped_V424_time_by_arc":
+            cfg_ref = dict(cfg or {})
+            cfg_ref["phien_ban_xu_ly_anh"] = "V42.4"
+            cfg_ref["che_do_dinh_thoi_v425"] = "tat"
+            qd_ref = tao_quy_dao(
+                chuoi,
+                co_chu_mm=co_chu_mm,
+                khoang_chu=khoang_chu,
+                khoang_dong=khoang_dong,
+                vi_tri_giay=vi_tri_giay,
+                cfg=cfg_ref,
+            )
+        qd = ap_dung_dinh_thoi_quydao(
+            qd,
+            che_do=che_do_retime,
+            ref_qd=qd_ref,
+            hybrid_w_ref_step_per_s=hybrid_w_ref,
+        )
     return qd
 
 
