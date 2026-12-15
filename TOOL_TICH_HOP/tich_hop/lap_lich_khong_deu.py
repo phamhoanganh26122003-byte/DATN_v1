@@ -200,32 +200,28 @@ def _tinh_tran_nut_va_doan(
     return v_seg, a_seg, v_knot
 
 
-def _quet_tien_lui_va_tich_phan(
+def _giai_hinh_thang_topp(
     ds: np.ndarray,
     v_seg_cap: np.ndarray,
     a_seg_cap: np.ndarray,
     v_knot_cap: np.ndarray,
-    dt_us: int,
-) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Quét tiến-lùi tìm biên dạng vận tốc TOPP-RA rồi tích phân giải tích từng đoạn và lấy mẫu đều `dt_us`."""
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Quét tiến-lùi tìm vận tốc nút và tham số biên dạng hình thang từng đoạn."""
     m = len(v_knot_cap)
     n_seg = m - 1
 
     v = v_knot_cap.copy()
     v[0] = 0.0
     v[-1] = 0.0
-    # Quét tiến
     for k in range(n_seg):
         v_reach = math.sqrt(max(0.0, float(v[k]) * float(v[k]) + 2.0 * float(a_seg_cap[k]) * float(ds[k])))
         if v_reach < v[k + 1]:
             v[k + 1] = v_reach
-    # Quét lùi
     for k in range(n_seg - 1, -1, -1):
         v_reach = math.sqrt(max(0.0, float(v[k + 1]) * float(v[k + 1]) + 2.0 * float(a_seg_cap[k]) * float(ds[k])))
         if v_reach < v[k]:
             v[k] = v_reach
 
-    # Tham số biên dạng hình thang / tam giác bên trong từng đoạn [s_k, s_{k+1}]
     t_acc = np.zeros(n_seg, dtype=np.float64)
     t_flat = np.zeros(n_seg, dtype=np.float64)
     t_dec = np.zeros(n_seg, dtype=np.float64)
@@ -280,18 +276,25 @@ def _quet_tien_lui_va_tich_phan(
 
     t_knots = np.concatenate(([0.0], np.cumsum(t_seg)))
     s_knots = np.concatenate(([0.0], np.cumsum(ds)))
-    t_total = float(t_knots[-1])
+    return t_knots, s_knots, v, v_peak, l_acc, l_flat, t_acc, t_flat, t_dec
 
-    dt_s = float(dt_us) * 1e-6
-    n_out_segs = max(1, int(math.ceil(t_total / dt_s)))
-    times = np.arange(n_out_segs + 1, dtype=np.float64) * dt_s
-    t_grid_total = float(times[-1])
-    # Co đều nhẹ (< 1 bước dt) để điểm cuối khớp đúng tổng thời gian và đúng bội dt_us
-    t_eval = times * (t_total / max(t_grid_total, 1e-12))
-    t_eval[0] = 0.0
-    t_eval[-1] = t_total
 
-    # Ánh xạ từng thời điểm t_eval sang vị trí cung s(t_eval), chỉ số đoạn k và hệ số alpha trong đoạn
+def _danh_gia_s_tai_t(
+    t_eval: np.ndarray,
+    t_knots: np.ndarray,
+    s_knots: np.ndarray,
+    ds: np.ndarray,
+    v: np.ndarray,
+    v_peak: np.ndarray,
+    a_seg_cap: np.ndarray,
+    l_acc: np.ndarray,
+    l_flat: np.ndarray,
+    t_acc: np.ndarray,
+    t_flat: np.ndarray,
+    t_dec: np.ndarray,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Đánh giá `(s_eval, seg_idx, alpha)` trên lưới thời gian `t_eval` từ tham số hình thang."""
+    n_seg = len(ds)
     seg_idx = np.clip(np.searchsorted(t_knots, t_eval, side="right") - 1, 0, n_seg - 1)
     tau = np.maximum(0.0, t_eval - t_knots[seg_idx])
 
@@ -334,7 +337,123 @@ def _quet_tien_lui_va_tich_phan(
     s_eval = s_knots[seg_idx] + s_loc
     s_eval[0] = 0.0
     s_eval[-1] = s_knots[-1]
+    return s_eval, seg_idx, alpha
 
+
+def _quet_tien_lui_va_tich_phan(
+    ds: np.ndarray,
+    v_seg_cap: np.ndarray,
+    a_seg_cap: np.ndarray,
+    v_knot_cap: np.ndarray,
+    dt_us: int,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Quét tiến-lùi tìm biên dạng vận tốc TOPP-RA rồi tích phân giải tích từng đoạn và lấy mẫu đều `dt_us`."""
+    t_knots, s_knots, v, v_peak, l_acc, l_flat, t_acc, t_flat, t_dec = _giai_hinh_thang_topp(
+        ds, v_seg_cap, a_seg_cap, v_knot_cap
+    )
+    t_total = float(t_knots[-1])
+    dt_s = float(dt_us) * 1e-6
+    n_out_segs = max(1, int(math.ceil(t_total / dt_s)))
+    times = np.arange(n_out_segs + 1, dtype=np.float64) * dt_s
+    t_grid_total = float(times[-1])
+    # Co đều nhẹ (< 1 bước dt) để điểm cuối khớp đúng tổng thời gian và đúng bội dt_us
+    t_eval = times * (t_total / max(t_grid_total, 1e-12))
+    t_eval[0] = 0.0
+    t_eval[-1] = t_total
+
+    s_eval, seg_idx, alpha = _danh_gia_s_tai_t(
+        t_eval, t_knots, s_knots, ds, v, v_peak, a_seg_cap, l_acc, l_flat, t_acc, t_flat, t_dec
+    )
+    return times, s_eval, seg_idx, alpha, s_knots
+
+
+def _quet_tien_lui_va_tich_phan_scurve(
+    ds: np.ndarray,
+    v_seg_cap: np.ndarray,
+    a_seg_cap: np.ndarray,
+    v_knot_cap: np.ndarray,
+    seg_pd: np.ndarray,
+    dt_us: int,
+    t_giat_s: float,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Biến thể S-curve giới hạn độ giật (tổng chập cửa sổ `t_giat_s`) theo từng pha giữa các lần hạ/nhấc bút."""
+    n_seg = len(ds)
+    s_knots = np.concatenate(([0.0], np.cumsum(ds)))
+    split_knots: List[int] = [0]
+    if len(seg_pd) == n_seg:
+        for k in range(1, n_seg):
+            if bool(seg_pd[k - 1]) != bool(seg_pd[k]):
+                split_knots.append(k)
+    split_knots.append(n_seg)
+
+    t_parts: List[np.ndarray] = [np.array([0.0], dtype=np.float64)]
+    s_parts: List[np.ndarray] = [np.array([0.0], dtype=np.float64)]
+    t_offset = 0.0
+    s_offset = 0.0
+    dt_fine = 0.002
+
+    for i_p in range(len(split_knots) - 1):
+        k0, k1 = split_knots[i_p], split_knots[i_p + 1]
+        if k1 <= k0:
+            continue
+        ds_sub = ds[k0:k1]
+        vk_sub = v_knot_cap[k0 : k1 + 1].copy()
+        vk_sub[0] = 0.0
+        vk_sub[-1] = 0.0
+        t_k_sub, s_k_sub, v_sub, vp_sub, la_sub, lf_sub, ta_sub, tf_sub, td_sub = _giai_hinh_thang_topp(
+            ds_sub, v_seg_cap[k0:k1], a_seg_cap[k0:k1], vk_sub
+        )
+        t_sub = float(t_k_sub[-1])
+        s_sub_tot = float(s_k_sub[-1])
+        if t_sub <= 0.0 or s_sub_tot <= 0.0:
+            continue
+
+        n_f = max(2, int(math.ceil(t_sub / dt_fine)))
+        dt_f = t_sub / float(n_f)
+        t_f = np.arange(n_f + 1, dtype=np.float64) * dt_f
+        t_f[-1] = t_sub
+        s_trap, _, _ = _danh_gia_s_tai_t(
+            t_f, t_k_sub, s_k_sub, ds_sub, v_sub, vp_sub, a_seg_cap[k0:k1], la_sub, lf_sub, ta_sub, tf_sub, td_sub
+        )
+        v_trap = np.diff(s_trap) / dt_f
+        m_win = max(1, int(round(float(t_giat_s) / dt_f)))
+        if m_win > 1:
+            win = np.ones(m_win, dtype=np.float64) / float(m_win)
+            v_sc = np.convolve(v_trap, win, mode="full")
+        else:
+            v_sc = v_trap
+
+        s_sc = np.concatenate(([0.0], np.cumsum(v_sc) * dt_f))
+        if s_sc[-1] > 0.0:
+            s_sc *= s_sub_tot / float(s_sc[-1])
+        s_sc[-1] = s_sub_tot
+        t_sc = np.arange(len(s_sc), dtype=np.float64) * dt_f
+
+        t_parts.append(t_offset + t_sc[1:])
+        s_parts.append(s_offset + s_sc[1:])
+        t_offset += float(t_sc[-1])
+        s_offset += s_sub_tot
+
+    t_all = np.concatenate(t_parts)
+    s_all = np.concatenate(s_parts)
+    s_all[-1] = s_knots[-1]
+    t_total = float(t_all[-1])
+
+    dt_s = float(dt_us) * 1e-6
+    n_out_segs = max(1, int(math.ceil(t_total / dt_s)))
+    times = np.arange(n_out_segs + 1, dtype=np.float64) * dt_s
+    t_eval = times * (t_total / max(float(times[-1]), 1e-12))
+    t_eval[0] = 0.0
+    t_eval[-1] = t_total
+
+    s_eval = np.interp(t_eval, t_all, s_all)
+    s_eval[0] = 0.0
+    s_eval[-1] = s_knots[-1]
+    seg_idx = np.clip(np.searchsorted(s_knots, s_eval, side="right") - 1, 0, n_seg - 1)
+    ds_i = ds[seg_idx]
+    alpha = np.clip((s_eval - s_knots[seg_idx]) / np.maximum(ds_i, 1e-12), 0.0, 1.0)
+    alpha[0] = 0.0
+    alpha[-1] = 1.0
     return times, s_eval, seg_idx, alpha, s_knots
 
 
@@ -519,6 +638,7 @@ def lap_lich_d2_khong_deu(
     interval_us: int = 20000,
     max_points: int = MAX_POINTS_LIMIT,
     v_giay_max_mm_s: Optional[float] = None,
+    t_giat_s: Optional[float] = None,
     max_vong_cuc_bo: int = 35,
     max_vong_toan_cuc: int = 8,
     mods: Optional[Dict[str, Any]] = None,
@@ -589,9 +709,14 @@ def lap_lich_d2_khong_deu(
         v_knot_cur[-1] = 0.0
 
         for l_iter in range(max_vong_cuc_bo):
-            times, s_eval, seg_idx, alpha, s_knots = _quet_tien_lui_va_tich_phan(
-                ds, v_seg_cur, a_seg_cur, v_knot_cur, interval_us
-            )
+            if t_giat_s is not None and float(t_giat_s) > 0.0:
+                times, s_eval, seg_idx, alpha, s_knots = _quet_tien_lui_va_tich_phan_scurve(
+                    ds, v_seg_cur, a_seg_cur, v_knot_cur, seg_pd, interval_us, float(t_giat_s)
+                )
+            else:
+                times, s_eval, seg_idx, alpha, s_knots = _quet_tien_lui_va_tich_phan(
+                    ds, v_seg_cur, a_seg_cur, v_knot_cur, interval_us
+                )
             if len(times) > max_points:
                 raise ValueError(f"Số mẫu d2 ({len(times)}) vượt giới hạn {max_points} ở dt_us={interval_us}")
 
@@ -688,6 +813,7 @@ def lap_lich_d2_khong_deu(
         "so_vong_sua_toan_cuc": int(so_vong_toan_cuc),
         "dt_us": int(interval_us),
         "v_giay_max_mm_s": None if v_giay_max_mm_s is None else float(v_giay_max_mm_s),
+        "t_giat_s": None if (t_giat_s is None or float(t_giat_s) <= 0.0) else float(t_giat_s),
         "max_dz_but_xuong_mm": float(last_dz_pd),
         "max_dxy_but_xuong_mm": float(last_dxy_pd),
     }
@@ -708,6 +834,7 @@ def lap_ke_hoach_khong_deu(
     auto_nang_dt: bool = True,
     max_segments_file: int = MAX_SEGMENTS_TIMER4,
     v_giay_max_mm_s: Optional[float] = None,
+    t_giat_s: Optional[float] = None,
 ) -> KeHoachChay:
     """Lập lịch KHÔNG giãn đều hoàn chỉnh (`d1 + d2_khong_deu + d3`), trả về `KeHoachChay`.
 
@@ -810,6 +937,7 @@ def lap_ke_hoach_khong_deu(
                 interval_us=dt_try,
                 max_points=max_pts_d2,
                 v_giay_max_mm_s=v_giay_max_mm_s,
+                t_giat_s=t_giat_s,
                 mods=mods,
             )
             d3_pts, _ = traj._quintic_transition(q_d2[-1], home, SCALES_STEP_PER_DEG, rates, accels, dt_try)

@@ -243,4 +243,40 @@ def test_2b_hinh_hoc_but_xuong_theo_s_va_toc_do_video():
             assert ss["max_dxy_but_xuong_mm"] <= 0.050
 
 
+def test_2b_scurve_gioi_han_giat_mac_dinh_tat_va_khi_bat():
+    import numpy as np
+
+    qd_a = _lay_qd_mau("A")
+    kh_default = lap_ke_hoach_khong_deu(qd_a, bat_co=True, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02)
+    assert kh_default.info["non_uniform"]["t_giat_s"] is None
+
+    kh_sc = lap_ke_hoach_khong_deu(
+        qd_a,
+        bat_co=True,
+        v_max_rps=50.0,
+        a_max_rps2=50.0,
+        dt_s=0.02,
+        v_giay_max_mm_s=10.0,
+        t_giat_s=0.20,
+    )
+    assert kh_sc.ok
+    assert kh_sc.info["non_uniform"]["t_giat_s"] == 0.20
+    assert kh_sc.info["kiem_2a_fw"]["so_loi"] == 0
+    assert kh_sc.info["kiem_2a_pc"]["so_loi"] == 0
+    assert kh_sc.n_segments <= 29000
+    n1, n2, _ = kh_sc.phase_points
+    i0 = max(0, n1 - 1)
+    pts_d2 = kh_sc.points[i0 : i0 + n2]
+    pd_d2 = kh_sc.but_xuong_planned[i0 : i0 + n2]
+    ss = do_sai_so_but_xuong_theo_s(qd_a, pts_d2)
+    assert ss["max_dz_but_xuong_mm"] <= 0.020
+    assert ss["max_dxy_but_xuong_mm"] <= 0.050
+    # Tại các điểm chuyển bút xuống <-> bút nhấc vận tốc khớp ~ 0
+    trans = np.flatnonzero(pd_d2[:-1] != pd_d2[1:])
+    if len(trans) > 0:
+        dq_trans = np.max(np.abs(np.diff(pts_d2[:, 1:7], axis=0)[trans]), axis=1)
+        assert float(np.max(dq_trans)) < 0.08
+
+
+
 

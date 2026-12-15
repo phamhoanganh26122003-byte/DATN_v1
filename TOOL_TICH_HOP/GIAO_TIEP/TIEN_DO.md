@@ -693,3 +693,21 @@
      - `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\xuat_bo_excel_bang_chu_co60.py --phien-ban V42.5 --out-dir E:\GitHub\DATN_v1\TOOL_TICH_HOP\ket_qua\bang_chu_excel_co60_V425_ung_vien`
      - `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\dong_goi_bo_excel_chinh_co60.py`
      - `E:\datn\.venv\Scripts\python.exe -m pytest E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests -v` (đủ biến Tk/OpenBLAS/PYTHONPATH).
+
+## [AG] 16/12/2026 00:48 — LENH 07 Mốc 2d bổ sung (`3–4 mm/s` + S-curve) & Mốc 2e (`A2_de_xuat_tang_toc.md`) — CHỜ CLAUDE DUYỆT
+- **Trạng thái mặc định giữ nguyên**: `CHO_PHEP_LAP_LICH_KHONG_DEU = False`, `v_giay_max_mm_s = None`, `t_giat_s = None`, `A = 10`, `V42.4`. Không sửa GUI, không sửa firmware, không nới ngưỡng.
+- **Bổ sung mã & test S-curve (`[CLAUDE 20:41]`)**:
+  - `TOOL_TICH_HOP/tich_hop/lap_lich_khong_deu.py`: tách helper `_giai_hinh_thang_topp`, `_danh_gia_s_tai_t` và thêm tùy chọn `t_giat_s: Optional[float] = None` (mặc định TẮT, `_quet_tien_lui_va_tich_phan_scurve` tổng chập trên `dt_fine = 2 ms` giữa từng pha hạ/nhấc bút, `v = 0` và `a = 0` tại biên, qua đủ vòng kiểm khép kín `2a = 0`, `|dZ| ≤ 0,020`, `|dXY| ≤ 0,050`, `Timer4 ≤ 29 000`).
+  - `TOOL_TICH_HOP/tests/test_a2_tang_toc_lap_lich.py`: thêm test `test_2b_scurve_gioi_han_giat_mac_dinh_tat_va_khi_bat` (`7/7 PASS`).
+- **Kết quả quét bổ sung (`TOOL_TICH_HOP/results/A2_rung_scurve_bo_sung.csv`, `112` ca / `224` dòng; tổng cả 2d = `208` ca / `416` dòng)**:
+  - Toàn vẹn: `224/224` không NaN/Inf, `112/112` đạt `2a_fw = 0`, `Timer4 = True`, `max |dZ| = 0,01700 mm`, `max |dXY| = 0,04393 mm`.
+  - **Đạt ĐỒNG THỜI `TCP_load_RMS ≤ +10%` và `PSD ≤ +25%` (`LQG_v2_fw_BT` vs `fit_timing`)**:
+    - Trên toàn `208` ca (`A, B12, B1`), **không có mức chung** đạt cho cả `A` & `B12`; chỉ có duy nhất chữ `A` `V42.4 TOPP_v3` (`v_tran = 3,0 mm/s`): `50/50` đạt `d2 = 81,12 s` (**1,37×**), `BT_RMS = 0,063954 mm` (**+3,63%**), `PSD = 0,073972` (**+3,08%**); `50/10` so với `50/50` đạt `d2 = 84,76 s` (**1,31×**), `BT_RMS = 0,065105 mm` (**+5,50%**), `PSD = +9,10%`.
+    - Nguyên nhân vật lý: S-curve (`T_J = 0,20–0,50 s`) giảm mạnh sai số tải TCP (`A 50/50 v_tran=15`: `0,1179 → 0,0726 mm`, giảm PSD `J1..J3` 3–4×; `B12 V42.5 50/10 TOPP_SC_Tj500_v5`: `d2 = 320,82 s`, `3,52×`, `BT_RMS = 0,064125 mm` = **`+9,03%`**), nhưng đỉnh `e_v_psd_band_rms_max` nằm ở khớp cổ tay `J6` dải `78–100 Hz` (`~0,080–0,105`) nên `PSD_J6` vượt ngưỡng `+25%` so với sàn rất thấp của `fit_timing` (`0,0328–0,0564`).
+  - **Các mức nhanh nhất đạt `TCP_load_RMS ≤ +10%` (bỏ qua `PSD_J6`)**: `B1 V42.4 50/10 TOPP_v15` (`316,00 s`, **4,29×** vs `50/50`, RMS `+3,71%`, PSD `+48,45%`), `B1 V42.4 50/50 TOPP_v5` (`474,58 s`, **2,86×**, RMS `+9,19%`, PSD `+29,22%`), `B12 V42.5 50/10 TOPP_SC_Tj500_v5` (`320,82 s`, **3,52×** vs `50/50`, RMS `+9,03%`, PSD `+65,46%`), `B12 V42.5 50/50 TOPP_v3` (`338,26 s`, **3,33×**, RMS `+9,85%`, PSD `+55,80%`).
+- **Đề xuất 2e & Kiểm thử**:
+  - Đã xuất **`TOOL_TICH_HOP/results/A2_de_xuat_tang_toc.md`** (**CHỜ CLAUDE DUYỆT**).
+  - `pytest -v TOOL_TICH_HOP/tests/test_a2_tang_toc_lap_lich.py TOOL_TICH_HOP/tests/test_a3_so_sanh.py` → **`14 passed in 64.49s` (`EXIT_CODE = 0`)**.
+- **Lệnh tái tạo**:
+  - `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\mo_phong_rung_scurve_bo_sung.py --chunk-s 60.0`
+  - `E:\datn\.venv\Scripts\python.exe -m pytest -v TOOL_TICH_HOP/tests/test_a2_tang_toc_lap_lich.py TOOL_TICH_HOP/tests/test_a3_so_sanh.py`

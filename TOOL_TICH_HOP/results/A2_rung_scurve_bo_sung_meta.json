@@ -1,0 +1,42 @@
+{
+  "thoi_diem": "2026-12-16 00:43:41",
+  "mo_hinh": "Mô hình tuyến tính, tham số k_nom/khối lượng giả định",
+  "cam_bien": "chi_encoder_khong_IMU",
+  "nhan_rung": "rung ước lượng từ encoder",
+  "chunk_s": 60.0,
+  "tau_lqg_fw": 0,
+  "baseline_csv": "E:\\GitHub\\DATN_v1\\TOOL_TICH_HOP\\results\\A2_rung_lap_lich_khong_deu.csv",
+  "so_ca_da_xong": 112,
+  "so_dong": 224,
+  "doi_tuong": {
+    "A": [
+      "A",
+      40.0
+    ],
+    "B12": [
+      "HOA QUẢ",
+      40.0
+    ]
+  },
+  "phien_ban": [
+    "V42.4",
+    "V42.5"
+  ],
+  "t_giat_s_sweep": [
+    0.05,
+    0.1,
+    0.2,
+    0.5
+  ],
+  "v_cap_sc_sweep": [
+    5.0,
+    10.0,
+    15.0
+  ],
+  "v_cap_low_sweep": [
+    4.0,
+    3.0
+  ],
+  "gains_lqg_v2": "E:\\GitHub\\DATN_v1\\TOOL_TICH_HOP\\firmware\\ENCODER\\Core\\Inc\\lqg_gains_v2.h",
+  "gains_lqr_v2": "E:\\GitHub\\DATN_v1\\TOOL_TICH_HOP\\firmware\\ENCODER\\Core\\Inc\\lqr_gains.h"
+}
