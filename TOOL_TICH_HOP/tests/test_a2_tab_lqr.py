@@ -60,10 +60,11 @@ class TestA2TabLqrLqg(unittest.TestCase):
             self.assertEqual(rows[1][4], "Không tác động")
             self.assertEqual(rows[2][4], "Không tác động")
 
-            # Cảnh báo rõ khi bộ điều khiển không tác động vì lượng tử bước
+            # Cảnh báo rõ khi bộ điều khiển không tác động vì lượng tử bước (chưa hiện dòng LQG xấu hơn)
             warn_txt = ui.var_lqr_warn.get()
             self.assertIn("KHÔNG TÁC ĐỘNG", warn_txt)
             self.assertIn("DQ_STEP", warn_txt)
+            self.assertNotIn("LQG v2 chưa mô hình nhiễu phía động cơ", warn_txt)
 
             # Chẩn đoán L1 đủ góc 1 xung và % vượt ngưỡng
             diag = ui.sim_meta_info["diag_l1"]
@@ -108,6 +109,10 @@ class TestA2TabLqrLqg(unittest.TestCase):
             self.assertEqual(rows[1][4], "Tốt")
             self.assertTrue(str(rows[1][3]).startswith("+"))
             self.assertNotIn("KHÔNG TÁC ĐỘNG", ui.var_lqr_warn.get())
+            self.assertIn(
+                "LQG v2 chưa mô hình nhiễu phía động cơ - có thể làm sai lệch TĂNG; dùng LQR khi thử nghiệm",
+                ui.var_lqr_warn.get(),
+            )
 
             # Kiểm ẩn/hiện từng đường trên 1 khớp
             n_lines_all = sum(len(ax.get_lines()) for ax in ui.fig_lqr.axes)

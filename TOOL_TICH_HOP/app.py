@@ -961,19 +961,33 @@ class AppTichHop:
                 float(n_xy[:, 0].max()),
                 float(n_xy[:, 1].max()),
             ]
-            x_min_g = float(blk[0]) - 0.5 * u_mm
-            x_max_g = float(blk[2]) + 0.75 * u_mm
-            # Lưới đứng cách đều 1 ô li (0,5u)
+            bx0, by0, bx1, by1 = float(blk[0]), float(blk[1]), float(blk[2]), float(blk[3])
+            baselines_r = [float(y) for y in (tl_meta.get("baselines_read_y_mm") or [])]
+            has_descender = any(
+                float(r.get("muc_tieu_y_bot_u", r.get("y_bot_u", 0.0))) < -1e-6
+                for r in (tl_meta.get("char_records") or [])
+            ) or (len(baselines_r) > 0 and by1 > max(baselines_r) + 0.15 * u_mm)
+
+            x_pad_l = max(0.35 * u_mm, 8.0)
+            x_pad_r = max(0.95 * u_mm, 24.0)
+            x_lo = bx0 - x_pad_l
+            x_hi = bx1 + x_pad_r
+            x_lbl = bx1 + max(0.15 * u_mm, 4.0)
+
+            # Lưới đứng cách đều 1 ô li (0,5u) ôm gọn theo khung chữ
             if o_li > 1e-6:
-                gx = np.arange(math.floor(x_min_g / o_li) * o_li, x_max_g + 0.5 * o_li, o_li)
+                gx = np.arange(math.floor(x_lo / o_li) * o_li, x_hi + 0.25 * o_li, o_li)
                 for xv in gx:
-                    ax.axvline(float(xv), color="#CBD5E1", linewidth=0.6, alpha=0.72, zorder=0)
+                    if x_lo - 1e-6 <= xv <= x_hi + 1e-6:
+                        ax.axvline(float(xv), color="#CBD5E1", linewidth=0.6, alpha=0.72, zorder=0)
 
             h_cao_u = float(tl_meta.get("he_so_chu_cao_u", 2.5))
             duong_u_raw = list(tl_meta.get("cac_duong_luoi_u") or [-1.5, -1.0, 0.0, 1.0, 1.25, 1.5, 2.0, 2.5])
             duong_u = sorted(set(duong_u_raw + [-0.5, 0.5]))
+            if not has_descender:
+                duong_u = [lv for lv in duong_u if float(lv) >= -0.5 - 1e-6]
             lbl_moc = {round(1.0 - h_cao_u, 4), -1.0, 0.0, 1.0, 1.25, 1.5, 2.0, round(h_cao_u, 4)}
-            for b_idx, y_base in enumerate(tl_meta.get("baselines_read_y_mm") or []):
+            for b_idx, y_base in enumerate(baselines_r):
                 for lv in duong_u:
                     lv_f = float(lv)
                     y_lv = float(y_base) - lv_f * u_mm
@@ -995,7 +1009,13 @@ class AppTichHop:
                     if b_idx == 0 and any(abs(lv_f - m) < 1e-6 for m in lbl_moc):
                         lbl_lv = "0 (chân)" if is_base else f"{lv_f:g}u"
                         fw_l = "bold" if (is_base or is_1u or is_25u) else "normal"
-                        ax.text(x_max_g, y_lv, f" {lbl_lv}", fontsize=6.8, fontweight=fw_l, color=col_l, va="center", ha="left")
+                        ax.text(x_lbl, y_lv, f" {lbl_lv}", fontsize=6.8, fontweight=fw_l, color=col_l, va="center", ha="left")
+
+            y_top_lim = min(by0, (min(baselines_r) - h_cao_u * u_mm) if baselines_r else by0) - 0.25 * u_mm
+            if has_descender:
+                y_bot_lim = max(by1, (max(baselines_r) + (h_cao_u - 1.0) * u_mm) if baselines_r else by1) + 0.25 * u_mm
+            else:
+                y_bot_lim = max(by1, max(baselines_r) if baselines_r else by1) + 0.45 * u_mm
 
             # Khung vùng viết khi chọn khổ giấy A4/A3
             kg_cur = str(tl_meta.get("kho_giay") or "FREE").upper()
@@ -1017,15 +1037,22 @@ class AppTichHop:
                 )
                 ax.add_patch(rect)
 
-        ax.autoscale_view()
-        if is_reading and tl_meta.get("bat"):
-            u_mm = float(tl_meta.get("u_mm", 40.0))
-            blk = tl_meta.get("block_box_read_mm") or [float(n_xy[:, 0].min()), float(n_xy[:, 1].min()), float(n_xy[:, 0].max()), float(n_xy[:, 1].max())]
-            cur_x0, cur_x1 = ax.get_xlim()
-            ax.set_xlim(min(cur_x0, float(blk[0]) - 0.65 * u_mm), max(cur_x1, float(blk[2]) + 1.45 * u_mm))
-        ax.set_aspect("equal", adjustable="datalim")
+            ax.set_aspect("equal", adjustable="box")
+            ax.set_xlim(x_lo, x_hi)
+            ax.set_ylim(y_bot_lim, y_top_lim)
+        else:
+            x0_r, x1_r = float(n_xy[:, 0].min()), float(n_xy[:, 0].max())
+            y0_r, y1_r = float(n_xy[:, 1].min()), float(n_xy[:, 1].max())
+            pad_x = max(0.10 * max(x1_r - x0_r, 1.0), 10.0)
+            pad_y = max(0.10 * max(y1_r - y0_r, 1.0), 10.0)
+            ax.set_aspect("equal", adjustable="box")
+            ax.set_xlim(x0_r - pad_x, x1_r + pad_x)
+            if is_reading:
+                ax.set_ylim(y1_r + pad_y, y0_r - pad_y)
+            else:
+                ax.set_ylim(y0_r - pad_y, y1_r + pad_y)
+
         if is_reading:
-            ax.invert_yaxis()
             ax.set_xlabel("X đọc trên giấy (mm)", fontsize=8)
             ax.set_ylabel("Y trên giấy (mm)", fontsize=8)
             chuoi_tit = self.quy_dao.meta.get("chuoi", "")
@@ -1109,7 +1136,13 @@ class AppTichHop:
         b3x_max = f"{b3x['max']:.3f}" if b3x.get("max") is not None else "-"
         b3x_unt = f"{b3x['untouched_max']:.3f}" if b3x.get("untouched_max") is not None else "-"
         adj_cnt = int(b3x.get("adjusted_samples", int(np.sum(ht.get("adj_mask_nodes", [])))))
-        ok_txt = "ĐẠT" if b3x.get("meets_v31_target") else "CẦN XEM"
+        meets_v31 = b3x.get("meets_v31_target")
+        if meets_v31 is True:
+            ok_txt = "ĐẠT"
+        elif meets_v31 is False:
+            ok_txt = "KHÔNG ĐẠT"
+        else:
+            ok_txt = "Không áp dụng"
         self.tree_b1_b3x.insert("", tk.END, values=(xy_txt, z_txt, ax_txt, b3x_p95, b3x_max, b3x_unt, adj_cnt, ok_txt))
 
     # ------------------------------------------------------------------
@@ -1751,9 +1784,16 @@ class AppTichHop:
                 kh_color = "#B91C1C"
             else:
                 st = "ĐẠT" if kh.ok else "KHÔNG ĐẠT"
-                self.var_banner_kh.set(
-                    f"Khả thi: {st} ({kh.n_segments} MOVE | viết {kh.thoi_gian_viet_s:.1f}s / tổng {kh.duration_s:.1f}s)"
-                )
+                n_ph = int((kh.info or {}).get("so_phan", 1) or 1)
+                if n_ph > 1:
+                    max_mv_p = int((kh.info or {}).get("max_segments_phan", kh.n_segments))
+                    self.var_banner_kh.set(
+                        f"Khả thi: {st} ({n_ph} phần, max {max_mv_p} MOVE/phần ≤ 29.000 | viết {kh.thoi_gian_viet_s:.1f}s / tổng {kh.duration_s:.1f}s)"
+                    )
+                else:
+                    self.var_banner_kh.set(
+                        f"Khả thi: {st} ({kh.n_segments} MOVE | viết {kh.thoi_gian_viet_s:.1f}s / tổng {kh.duration_s:.1f}s)"
+                    )
                 kh_color = "#15803D" if kh.ok else "#B91C1C"
         if getattr(self, "lbl_banner_kh", None) is not None:
             self.lbl_banner_kh.configure(foreground=kh_color)
@@ -1834,6 +1874,14 @@ class AppTichHop:
             entries.append(("-" * 38, False))
             entries.append((f"Khả thi: {'ĐẠT' if kh.ok else 'KHÔNG ĐẠT'} ({kh.che_do_lap_lich}, dt={kh.dt_us_thuc_te / 1000.0:g} ms)", not kh.ok))
             entries.append((f"Lập lịch: {kh.n_points} điểm | {kh.n_segments} khung MOVE (28B)", bool(kh.info.get("vuot_timer4"))))
+            cac_phan_info = (kh.info or {}).get("cac_phan") or []
+            if len(cac_phan_info) > 1 or bool((kh.info or {}).get("chia_phan_tu_dong")):
+                mv_list = [int(p.get("so_move", 0)) for p in cac_phan_info]
+                dts_ms = [float(d) / 1000.0 for d in ((kh.info or {}).get("cac_dt_us") or [kh.dt_us_thuc_te])]
+                entries.append((
+                    f"Chia phần an toàn (nhấc bút): {len(cac_phan_info)} phần | max {kh.info.get('max_segments_phan', kh.n_segments)} MOVE/phần ≤ 29.000 | dt={dts_ms} ms | MOVE/phần={mv_list}",
+                    False,
+                ))
             entries.append((f"Giới hạn: V={kh.v_max_rps:g} vòng/s ({max(kh.max_rate)} step/s), A={kh.a_max_rps2:g} vòng/s² ({max(kh.max_accel)} step/s²)", False))
             entries.append((f"Tổng thời gian: {kh.duration_s:.2f} s", False))
             entries.append((f"  - Thời gian viết (bút xuống): {kh.thoi_gian_viet_s:.2f} s", False))
@@ -2060,10 +2108,16 @@ class AppTichHop:
             if (rms_0 is not None and rms_q is not None)
             else "Mô phỏng xong"
         )
+        n_ph = int((kh.info or {}).get("so_phan", 1) or 1)
+        part_txt = (
+            f"chia {n_ph} phần (max {kh.info.get('max_segments_phan', kh.n_segments)} MOVE/phần ≤ 29.000, dt={(kh.dt_us_thuc_te / 1000.0):g} ms)"
+            if n_ph > 1
+            else f"{kh.n_segments} MOVE"
+        )
         t4_warn = " (Lưu ý: vượt 29.000 đoạn Timer4, nên chọn TOPP khi chạy thật)" if kh.info.get("vuot_timer4") else ""
         txt = (
             f"ĐẠT TOÀN BỘ (XLA {ver}): '{qd.meta.get('chuoi', '')}' (a={qd.meta.get('co_chu_mm'):g} mm) — "
-            f"{kh.n_segments} MOVE, viết {kh.thoi_gian_viet_s:.1f}s / tổng {kh.duration_s:.1f}s. "
+            f"{part_txt}, viết {kh.thoi_gian_viet_s:.1f}s / tổng {kh.duration_s:.1f}s. "
             f"{sim_note}.{t4_warn}\n"
             f"Bước tiếp theo: Bấm 'Xuất Excel...' để lưu file hoặc sang Tab 2/3 để kiểm tra chi tiết (đang GIẢ LẬP - an toàn)."
         )
@@ -2657,6 +2711,7 @@ class AppTichHop:
         sum_xung_lqg = 0.0
         best_lbl = ""
         best_pct = 0.0
+        lqg_worse_than_khong = False
         for name, entry in self.sim_metrics.items():
             m = entry["metrics"]
             if name == "KHONG":
@@ -2682,6 +2737,8 @@ class AppTichHop:
                 sum_xung_lqr = xb_val
             elif name == "LQG":
                 sum_xung_lqg = xb_val
+                if cur_rms is not None and khong_rms is not None and float(cur_rms) > float(khong_rms) + 1e-6:
+                    lqg_worse_than_khong = True
 
             if name == "KHONG" or cur_rms is None or khong_rms is None or float(khong_rms) <= 0.0:
                 improve_str = "—"
@@ -2723,6 +2780,11 @@ class AppTichHop:
             if int(self.var_ctrl_ap_dung.get()) == 0
             else ""
         )
+        lqg_warn_line = (
+            "\nLQG v2 chưa mô hình nhiễu phía động cơ - có thể làm sai lệch TĂNG; dùng LQR khi thử nghiệm"
+            if lqg_worse_than_khong
+            else ""
+        )
         if sum_xung_lqr <= 1e-6 and sum_xung_lqg <= 1e-6:
             lqr_um = diag.get("lqr_u_max_mrad", [0.0] * 6)
             lqg_um = diag.get("lqg_u_max_mrad", [0.0] * 6)
@@ -2734,20 +2796,20 @@ class AppTichHop:
                 f"CẢNH BÁO GIỚI HẠN LƯỢNG TỬ BƯỚC — BỘ ĐIỀU KHIỂN KHÔNG TÁC ĐỘNG (Tổng xung_bu/s = 0,00): "
                 f"Quỹ đạo êm nên u_max[J{j_sel+1}] LQR={lqr_um[j_sel]:.3f} mrad, LQG={lqg_um[j_sel]:.3f} mrad "
                 f"< ngưỡng tạo 1 xung 0,75×DQ_STEP ({thr_m[j_sel]:.3f} mrad; 0% mẫu vượt ngưỡng). "
-                f"Đề xuất (chờ quyết định, không sửa FW): tăng 'Vi bước (MP)' lên 8–16 để thử mô phỏng, tinh chỉnh gain, bật +BT hoặc thử 'Nhiễu ĐC thử = 2 mrad'.{vb_note}{stm32_obs_note}"
+                f"Đề xuất (chờ quyết định, không sửa FW): tăng 'Vi bước (MP)' lên 8–16 để thử mô phỏng, tinh chỉnh gain, bật +BT hoặc thử 'Nhiễu ĐC thử = 2 mrad'.{vb_note}{stm32_obs_note}{lqg_warn_line}"
             )
             self.lbl_lqr_warn.configure(bg="#FFF3CD", fg="#7C4D00")
         else:
             if best_lbl:
                 msg = (
                     f"HOẠT ĐỘNG TỐT: {best_lbl} cải thiện {best_pct:+.2f}% TCP RMS so với KHÔNG "
-                    f"(xung_bu/s: LQR={sum_xung_lqr:.2f}, LQG={sum_xung_lqg:.2f}).{vb_note}{stm32_obs_note}"
+                    f"(xung_bu/s: LQR={sum_xung_lqr:.2f}, LQG={sum_xung_lqg:.2f}).{vb_note}{stm32_obs_note}{lqg_warn_line}"
                 )
                 self.lbl_lqr_warn.configure(bg="#E8F5E9", fg="#1B5E20")
             else:
                 msg = (
                     f"BỘ ĐIỀU KHIỂN CÓ PHÁT XUNG (LQR={sum_xung_lqr:.2f}, LQG={sum_xung_lqg:.2f} xung/s) — "
-                    f"xem cột '% cải thiện' và 'Kết luận' để đối chiếu LQR vs LQG.{vb_note}{stm32_obs_note}"
+                    f"xem cột '% cải thiện' và 'Kết luận' để đối chiếu LQR vs LQG.{vb_note}{stm32_obs_note}{lqg_warn_line}"
                 )
                 self.lbl_lqr_warn.configure(bg="#E3F2FD", fg="#0D47A1")
             self.var_lqr_warn.set(msg)
@@ -2974,12 +3036,12 @@ def _chup_anh_a3_giao_dien(out_dir: Path) -> List[Path]:
     root = tk.Tk()
     app = AppTichHop(root, raise_errors=True)
     app._auto_confirm_for_capture = True
-    app.var_chuoi.set("BI")
+    app.var_chuoi.set("HOA")
     app.var_co_chu.set("40")
     root.geometry("1420x900+30+20")
     root.update()
 
-    # Chạy luồng 1 nút cho người mới (Bước 1 -> Bước 4) với khung Nâng cao thu gọn mặc định
+    # Chạy luồng 1 nút cho người mới (Bước 1 -> Bước 4) với chuỗi mặc định 'HOA' 40 mm
     kl = app.on_chay_kiem_tra_day_du()
     assert kl.get("ok"), f"Luồng 1 nút thất bại khi chụp ảnh: {kl}"
 
@@ -2996,7 +3058,7 @@ def _chup_anh_a3_giao_dien(out_dir: Path) -> List[Path]:
     with tempfile.TemporaryDirectory() as tmp_dir:
         tmp = Path(tmp_dir)
         # Thử Bước 5 Xuất Excel vào thư mục tạm để đèn Bước 5 sáng xanh trong ảnh luồng 1 nút
-        app.xuat_excel_chuoi_hien_tai(tmp / "BI_40mm.xlsx")
+        app.xuat_excel_chuoi_hien_tai(tmp / "HOA_40mm.xlsx")
         app.notebook.select(0)
         root.update_idletasks()
         root.update()

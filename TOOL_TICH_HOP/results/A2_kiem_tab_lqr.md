@@ -168,3 +168,33 @@ Nguồn số liệu: [`results/A2_vi_buoc_mo_phong.csv`](file:///E:/GitHub/DATN_
    - Trên quỹ đạo êm không nhiễu (`0 mrad`), `LQR` bắt đầu vượt vùng chết ở `1/4` (`+0,56..+1,62%`), rõ rệt ở **`1/8`** (`+5,17%` ở `A`, `+4,68%` ở `B12`, `~480 xung/s`, `PSD e_v` giữ nguyên `0,0475 / 0,0330`), lên `1/16` tăng thêm lên `+8,24% / +8,80%` nhưng tần suất bù tăng gần 3× (`1279..1437 xung/s`).
    - Khi có nhiễu động cơ `1–2 mrad`, chuyển từ `1/2 (400)` lên `1/8 (1600)` giúp `LQR` cải thiện từ **`+23% -> +36,5%`** (ở `1 mrad`) và **`+31,4% -> +38,4%`** (ở `2 mrad`); lên `1/16` chỉ lời thêm ~`1%` nữa (`+37,7% / +39,7%`).
 2. **Không đổi driver chỉ để cứu `LQG_v2` trước nhiễu bước phía động cơ**: dù tăng lên `1/16`, `LQG_v2_fw(tau=0)` vẫn xấu hơn `KHONG` (`-11%..-12%`) do Kalman không có trạng thái nhiễu động cơ `d_motor` (Mục 1.4). Nếu cần bật phản hồi để chống trượt/lệch bước phía động cơ trên phần cứng hiện tại, **`LQR v2`** là bộ điều khiển phù hợp hơn.
+
+---
+
+## 6. Giới hạn tốc độ khi đổi vi bước & kiểm tra rung LQR ở `800 step/vòng` (`LENH_08c`)
+
+### 6.1 Giới hạn `V_max`, `A_max` và thời gian viết `d2` (`A`, `B12`) theo trần firmware hiện tại
+Trần cố định của firmware hiện tại (`dieu_khien.py`, chỉ tính — không sửa FW): `STEP_LIMIT = 50 000 step/s` (`CAP_MAX_RATE`) và `ACCEL_LIMIT = 20 000 step/s²` (`CAP_MAX_ACCEL`). Khi đổi `step/vòng`, giới hạn vận tốc/gia tốc cơ học cho phép (`V_max = 50 000 / step_vòng`, `A_max = 20 000 / step_vòng`) và thời gian pha viết `d2` đo trực tiếp bằng `kiem_tra_quy_dao(..., "fit_timing", ti_le_chu_viet=False)` như sau:
+
+| Vi bước | `step/vòng` | `V_max` (vòng/s) | `A_max` (vòng/s²) | `50/10` bị hãm thành | `A V42.4` `d2` (ở `50/10` hãm \| `50/50` hãm) | `B12 V42.4` `d2` (ở `50/10` hãm \| `50/50` hãm) | `A V42.5` `d2` (ở `50/10` hãm \| `50/50` hãm) | `B12 V42.5` `d2` (ở `50/10` hãm \| `50/50` hãm) |
+|---|---:|---:|---:|---|---|---|---|---|
+| `1/2` *(mặc định)* | 400 | 125,000 | 50,000 | `50,000 / 10,00` | `359,72 s` (`1,000×`) \| `111,12 s` | `2962,80 s` (`1,000×`, `dt=0,03`) \| `995,86 s` | `1013,44 s` \| `244,74 s` | `2562,88 s` (`dt=0,04`) \| `1128,08 s` |
+| `1/4` | 800 | 62,500 | 25,000 | `50,000 / 10,00` | `359,72 s` (`1,000×`) \| `225,04 s` | `2962,80 s` (`1,000×`, `dt=0,03`) \| `1690,48 s` | `1013,44 s` \| `421,66 s` | `2562,88 s` (`dt=0,04`) \| `1539,48 s` |
+| `1/8` | 1600 | **31,250** | **12,500** | `31,250 / 10,00` | `359,72 s` (`1,000×`) \| `360,88 s` | `2962,80 s` (`1,000×`, `dt=0,03`) \| `1663,95 s` | `1013,44 s` \| `702,36 s` | `2562,88 s` (`dt=0,04`) \| `2464,38 s` |
+| `1/16` | 3200 | **15,625** | **6,250** | **`15,625 / 6,25`** | **`509,02 s` (`1,415×`)** \| `509,02 s` | **`3380,96 s` (`1,141×`, `dt=0,04`)** \| `3380,96 s` | `894,76 s` (`0,883×`) \| `894,76 s` | **`2814,85 s` (`1,098×`, `dt=0,05`)** \| `2814,85 s` |
+
+- **Nhận xét nhanh**:
+  - Ở chế độ viết an toàn **`50/10`**: mức `800` và `1600 step/vòng` (`1/8`) **không bị hãm gia tốc** (`A = 10 <= 12,5`) và gần như **không làm chậm thời gian `d2`** (`1,000×` cho cả `A` và `B12`, do đoạn viết thư pháp chủ yếu bị hãm bởi gia tốc `A = 10`, hiếm khi chạm `V > 31,25 vòng/s`); chỉ lên `3200 step/vòng` (`1/16`) mới phải hạ trần xuống `15,625 / 6,25`, khiến `d2` tăng `+10%..+41,5%` ở `V42.4` và `B12 V42.5` (riêng `A V42.5` giảm từ `1013,44 -> 894,76 s` do hàm chia đoạn `fit_timing` theo biên `V_max` khác ngưỡng lượng tử tick).
+  - Nếu chạy nhanh **`50/50`**: đổi lên `1/4` (`A_max = 25`), `1/8` (`A_max = 12,5`) hoặc `1/16` (`6,25`) làm `d2` tăng ngay `1,7×..4,6×` (`A V42.4`: `111,12 -> 225,04 -> 360,88 -> 509,02 s`).
+
+### 6.2 Kiểm tra rung `LQR` ở `800` vs `400 step/vòng` (không nhiễu `0 mrad`, `50/10`, `V42.4`)
+Đối chiếu trên toàn pha viết `A` (`359,72 s`) và `B12` (`2962,80 s`), `bu_truoc = TẮT`:
+
+| Bài | Chế độ | `TCP_RMS` (mm) | `TCP_max` (mm) | `xung_bu/s` | `PSD e_v max` (`J6`, 1–100 Hz) | `PSD e_v` 6 khớp `[J1, J2, J3, J4, J5, J6]` | Kết luận rung |
+|---|---|---:|---:|---:|---:|---|---|
+| **A** | `LQR 400` | 0,109044 | 0,164744 | 0,00 | 0,047409 | `[0,00461; 0,00151; 0,00099; 0,00259; 0,00491; 0,04741]` | Mốc gốc (`0` xung) |
+| **A** | `LQR 800` | **0,108437** (`-0,557%`) | 0,165550 | 20,48 | **0,047478** (`+0,145%`) | `[0,00461; 0,00187; 0,00100; 0,00260; 0,00491; 0,04748]` | `PSD max` không tăng (`+0,145%`), chỉ `J2` tăng cục bộ `+23,26%` |
+| **B12** | `LQR 400` | 0,126762 | 0,258732 | 0,00 | 0,032847 | `[0,00370; 0,00138; 0,00097; 0,00290; 0,00469; 0,03285]` | Mốc gốc (`0` xung) |
+| **B12** | `LQR 800` | **0,124709** (`-1,620%`) | **0,238161** | 22,39 | **0,032849** (`+0,005%`) | `[0,00370; 0,00217; 0,00097; 0,00290; 0,00470; 0,03285]` | `PSD max` giữ nguyên (`+0,005%`), `J2` tăng cục bộ `+56,74%` (`0,00138->0,00217`, vẫn nhỏ hơn `15×` so với sàn `J6 = 0,03285`) |
+
+- **Kết luận**: LQR ở `800 step/vòng` **không làm tăng rung tổng thể** (`PSD max` trên `A` chỉ `+0,145%`, trên `B12` `+0,005%`; `TCP RMS` giảm nhẹ `-0,56% / -1,62%`), còn ở khớp `J2` phát xung nhẹ (`~20–22 xung/s`) làm `PSD(J2)` tăng từ `0,00151 -> 0,00187` (`+23,3%`, bài `A`) và `0,00138 -> 0,00217` (`+56,7%`, bài `B12`) nhưng vẫn thấp hơn `15–25×` so với `PSD` nền ở khớp cổ tay `J6` (`0,033–0,047`).
