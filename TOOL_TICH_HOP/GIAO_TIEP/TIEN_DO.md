@@ -757,3 +757,23 @@
   - `E:\datn\.venv\Scripts\python.exe -m pytest -v E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests` (kèm `TCL_LIBRARY`/`TK_LIBRARY`, `OPENBLAS_NUM_THREADS=1`, `PYTHONPATH=TOOL_TICH_HOP\results\host_build\deps`)
   - `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\app.py --capture-a3-ui E:\GitHub\DATN_v1\TOOL_TICH_HOP\ket_qua`
 
+## [AG] 16/12/2026 02:33 — Hoàn tất `LENH 08b`: Giải thích LQG nhiễu `2 mrad`, khảo sát `vi_buoc` (1..16) & Tab 3 mặc định TOÀN PHA
+- **1. Giải thích LQG xấu hơn KHÔNG khi có nhiễu ĐC `2 mrad` (`2,57201` vs `2,39075 mm`, `+7,58%`) dù `Tổng xung_bu/s = 0,70`** (`results/A2_kiem_tab_lqr.md`, Mục 1.4):
+  - **Không phải do `tau_ff = 0`** (`use_tau_lqg=True` và `False` đều cho `2,57201 mm`) và **không phải do lượng tử hóa** (`quantize=False` còn xấu hơn: `2,65341 mm`, `+10,99%`).
+  - `Tổng xung_bu/s = 0,70/s` chỉ đếm số lần nhảy bậc `|Δhold|`, nhưng `J4` (`hold=+1`, `+0,476 mrad`) và `J5` (`hold=+1`, `+0,748 mrad`) giữ chốt dương suốt `20s` **cùng dấu với nhiễu `+2,0 mrad`** -> lỗi tải trung bình tăng (`J4`: `2,003 -> 2,479 mrad`, `J5`: `1,980 -> 2,726 mrad`).
+  - **Nguyên nhân gốc ở mô hình Kalman v2 (`x_hat = [q_m, q_l, w_m, w_l, d_load, u_prev]`)**: Kalman chỉ có trạng thái nhiễu tải `d_load` mà không có `d_motor`; khi encoder lệch dương đều `+2 mrad`, `w_m_hat` bị kéo âm (`-248..-393 mrad/s`) và ở `J4/J5` hệ số tải `K_1 < 0` (`K_0 + K_1 < 0`) làm tổng `-K*x_hat` đổi dấu dương (`u_mean = +0,6814 / +0,8220 mrad`).
+- **2. Tham số mô phỏng `vi_buoc` (1, 2, 4, 8, 16; mặc định `2 = 400 step/vòng`) — CHỈ MÔ PHỎNG**:
+  - Thêm `vi_buoc` vào `tich_hop/lqg/mo_phong.py` và `sim_run_mode_vibuoc` trong `tich_hop/lqg/_sim_fast.c` (build lại `results/host_build/sim_fast_v2.dll` & `sim_fast_v1.dll`, giữ nguyên `firmware/` và `lqr_gains.h`/`lqg_gains*.h`). C-fast khớp Python `<= 7,1e-15` trên cả 5 mức.
+  - Quét `90` dòng (`A` `"A"` `359,72 s` & `B12` `"HOA QUẢ"` `2962,80 s`, `50/10`, `V42.4`, `nhieu_dc = 0/1/2 mrad`) bằng `scripts/quet_vi_buoc_mo_phong.py` -> **`TOOL_TICH_HOP/results/A2_vi_buoc_mo_phong.csv`** & Mục 5 trong **`results/A2_kiem_tab_lqr.md`**:
+    - `LQR` (nhiễu `0 mrad`): cải thiện `0%` (`vb=1,2`) -> `+0,56% / +1,62%` (`vb=4`) -> **`+5,17% / +4,68%`** (`vb=8`, `~480 xung/s`) -> `+8,24% / +8,80%` (`vb=16`, `~1350 xung/s`).
+    - `LQR` (nhiễu `1 / 2 mrad`): từ `+23,16% / +31,47%` (`vb=2`) tăng lên **`+36,55% / +38,45%`** ở `vb=8` (điểm ngọt) và `+37,68% / +39,68%` ở `vb=16` trên `A` (tương tự trên `B12`: `+36,22% / +38,23%` ở `vb=8`).
+    - `LQG_v2_fw(tau=0)`: ngay cả ở `1/16` vẫn `-10,7%..-12,3%` khi có nhiễu động cơ `1–2 mrad` do lệch mô hình Kalman.
+    - **Cảnh báo**: nếu đổi vi bước thật ngoài phần cứng sẽ nhân `4×–8×` số bước, đổi quy đổi `STEP_LIMIT`/`ACCEL` và tải `Timer4` — không áp ra MOVE/firmware.
+- **3. Tab 3 `app.py` (ghép sạch lên đỉnh `1652b3e` của Luồng Dự Án)**:
+  - Mặc định mô phỏng **TOÀN PHA** (`toàn pha 359,7s` trên `A 50/10`, bỏ cắt `120 s`), thêm combobox `Vi bước` (chỉ mô phỏng, mặc định `2 (400 mặc định)`), thanh tiến trình `%` (`pb_lqr` + `100%`), thu hẹp khoảng trống giữa 2 hàng đồ thị (`subplots_adjust`, bỏ lặp `t (s)` hàng trên), giữ nguyên toàn bộ mặc định an toàn.
+  - Cập nhật ảnh đối chiếu **`TOOL_TICH_HOP/ket_qua/A2_tab_lqr_lqg_v2.png`** (`1436×884`) và `tests/test_a2_tab_lqr.py` (3/3 OK).
+- **4. Kiểm thử toàn bộ**: `E:\datn\.venv\Scripts\python.exe -m pytest -v --tb=short E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests` → **`79 passed, 67 subtests passed in 460.58s (0:07:40)` (`EXIT_CODE = 0`)**.
+- **Lệnh tái tạo**:
+  - `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\quet_vi_buoc_mo_phong.py`
+  - `E:\datn\.venv\Scripts\python.exe -m pytest -v --tb=short E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests` (đủ biến Tk Python 3.14, OpenBLAS=1, PYTHONPATH=`results/host_build/deps`).
+

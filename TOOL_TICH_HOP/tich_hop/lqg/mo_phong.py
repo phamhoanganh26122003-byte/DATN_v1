@@ -51,6 +51,9 @@ def _get_sim_dll(g: dict, lqr_gains):
    cp, cp, cp, cp, cp, cp, cp, cp,
   ]
   d.sim_run_mode.restype = None
+  if hasattr(d, 'sim_run_mode_vibuoc'):
+   d.sim_run_mode_vibuoc.argtypes = d.sim_run_mode.argtypes + [cp]
+   d.sim_run_mode_vibuoc.restype = None
   _SIM_DLL_CACHE[key] = d
  return _SIM_DLL_CACHE[key]
 
@@ -113,8 +116,20 @@ def mo_phong_3_che_do(
  motor_disturb_rad=None,
  luu_lich_su=True,
  use_c_fast=True,
+ vi_buoc=2,
 ):
+ if isinstance(vi_buoc, bool):
+  raise ValueError('vi_buoc phai la 1, 2, 4, 8 hoac 16')
+ vi_buoc_i = int(vi_buoc)
+ if vi_buoc_i not in (1, 2, 4, 8, 16) or float(vi_buoc) != float(vi_buoc_i):
+  raise ValueError('vi_buoc phai la 1, 2, 4, 8 hoac 16')
  g = gains or doc_he_so()
+ dqstep = np.ascontiguousarray(np.asarray(g['DQ_STEP'], dtype=np.float64) * (2.0 / float(vi_buoc_i)), dtype=np.float64)
+ if vi_buoc_i == 2:
+  g_ctrl = g
+ else:
+  g_ctrl = dict(g)
+  g_ctrl['DQ_STEP'] = dqstep.astype(g['DQ_STEP'].dtype)
  q = np.asarray(q_ref_t, float)
  tt = np.asarray(t, float)
  if tt.ndim != 1 or len(tt) < 3 or q.shape != (len(tt), 6) or not np.isfinite(q).all() or not np.isfinite(tt).all() or not (np.diff(tt) > 0).all():
@@ -130,7 +145,6 @@ def mo_phong_3_che_do(
  rel = np.ascontiguousarray(qr - qinit, dtype=np.float64)
  phase = np.ascontiguousarray(np.array([.13, .57, .29, .81, .44, .66]) if seed is None else np.random.default_rng(seed).uniform(0, 1, 6), dtype=np.float64)
  delta = np.ascontiguousarray(g['DELTA_ENC'], dtype=np.float64)
- dqstep = np.ascontiguousarray(g['DQ_STEP'], dtype=np.float64)
  sg = np.ascontiguousarray(g['ENC_SIGN'], dtype=np.float64)
 
  if bu_truoc:
@@ -178,8 +192,11 @@ def mo_phong_3_che_do(
  null_p = ctypes.c_void_p(0)
 
  for mode, name in CHE_DO.items():
-  c = BoDieuKhien(mode, 1 if mode else 0, g, lqr_gains=lqr_gains)
+  c = BoDieuKhien(mode, 1 if mode else 0, g_ctrl, lqr_gains=lqr_gains)
   use_tau = bool(use_tau_lqg and bu_truoc and tau_ff is not None)
+  hyst_mode = float(c.lqr_g['HYST']) if (mode == 1 and c.lqr_g is not None) else float(g['HYST'])
+  thr_mode = hyst_mode * dqstep
+  u_over_thr_sum = np.zeros(6, dtype=np.int64)
 
   if luu_lich_su:
    enc = np.zeros((n, 6), dtype=np.float64)
@@ -198,8 +215,9 @@ def mo_phong_3_che_do(
    u_sq_sum = np.zeros(6, dtype=np.float64)
    extra_step_sum = np.zeros(6, dtype=np.int64)
 
-  if sim_dll is not None:
-   sim_dll.sim_run_mode(
+  use_dll_here = (sim_dll is not None) and (hasattr(sim_dll, 'sim_run_mode_vibuoc') or vi_buoc_i == 2)
+  if use_dll_here:
+   common_args = (
     int(n), int(mode), 1 if mode else 0, 1 if quantize else 0, 1 if use_tau else 0,
     1 if bu_truoc else 0, 1 if dist is not None else 0, 1 if luu_lich_su else 0, float(ts),
     A_c.ctypes.data, Bn_c.ctypes.data, Bo_c.ctypes.data, E_c.ctypes.data,
@@ -224,6 +242,12 @@ def mo_phong_3_che_do(
     u_sq_sum.ctypes.data if not luu_lich_su else null_p,
     extra_step_sum.ctypes.data if not luu_lich_su else null_p,
    )
+   if hasattr(sim_dll, 'sim_run_mode_vibuoc'):
+    sim_dll.sim_run_mode_vibuoc(*common_args, u_over_thr_sum.ctypes.data)
+   else:
+    sim_dll.sim_run_mode(*common_args)
+    if luu_lich_su and mode != 0:
+     u_over_thr_sum = np.sum(np.abs(U) > thr_mode[None, :], axis=0, dtype=np.int64)
   else:
    xup = np.zeros(36, dtype=float)
    x = xup[:24]
@@ -260,6 +284,7 @@ def mo_phong_3_che_do(
       u_sig = c.u
       hold_k = c.hold
       u_fb = hold_k * dqstep if quantize else u_sig.astype(float)
+      u_over_thr_sum += (np.abs(u_sig.astype(float)) > thr_mode).astype(np.int64)
 
      u_tot_view[:] = uf + u_fb + dk
      load_k = qr[k] + x[6:12]
@@ -380,6 +405,7 @@ def mo_phong_3_che_do(
     }
    entry = {}
 
+  metrics['u_over_thr_pct'] = (100.0 * u_over_thr_sum / max(1, n)).tolist()
   entry.update({
    'mode': mode,
    'ap_dung': int(bool(mode)),
@@ -393,7 +419,9 @@ def mo_phong_3_che_do(
     'k_scale': k_scale,
     'bu_truoc': bool(bu_truoc),
     'quantize': bool(quantize),
-    'c_fast_used': bool(sim_dll is not None),
+    'vi_buoc': vi_buoc_i,
+    'step_per_rev_sim': 200 * vi_buoc_i,
+    'c_fast_used': bool(use_dll_here),
     'gains_sha256': g['sha256'],
     'lqr_sha256': c.lqr_g['sha256'] if c.lqr_g is not None else None,
    },

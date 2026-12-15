@@ -1218,6 +1218,20 @@ class AppTichHop:
     # Tab 3: LQR/LQG
     # ------------------------------------------------------------------
     def _build_tab_lqr_lqg(self) -> None:
+        self.var_lqr_show_khong = tk.BooleanVar(value=True)
+        self.var_lqr_show_lqr = tk.BooleanVar(value=True)
+        self.var_lqr_show_lqg = tk.BooleanVar(value=True)
+        self.var_lqr_smooth = tk.BooleanVar(value=True)
+        self.var_lqr_show_raw = tk.BooleanVar(value=False)
+        self.var_lqr_disturb_mrad = tk.StringVar(value="0")
+        self.var_lqr_vi_buoc = tk.StringVar(value="2 (400 mặc định)")
+        self.var_lqr_progress = tk.StringVar(value="Sẵn sàng")
+        self.var_lqr_t_start = tk.StringVar(value="")
+        self.var_lqr_t_end = tk.StringVar(value="")
+        self.var_lqr_warn = tk.StringVar(
+            value="Chưa mô phỏng. Nhấn 'Mô phỏng 3 chế độ' để đối chiếu KHÔNG / LQR / LQG."
+        )
+
         top = ttk.Frame(self.tab_lqr)
         top.pack(fill=tk.X, pady=(0, 4))
 
@@ -1229,8 +1243,14 @@ class AppTichHop:
         ttk.Radiobutton(grp_mode, text="0 Quan sát", value=0, variable=self.var_ctrl_ap_dung).grid(row=1, column=0, padx=4, sticky=tk.W)
         ttk.Radiobutton(grp_mode, text="1 Áp dụng", value=1, variable=self.var_ctrl_ap_dung).grid(row=1, column=1, columnspan=2, padx=4, sticky=tk.W)
         ttk.Button(grp_mode, text="Gửi SET_CTRL_MODE (=22)", command=self.on_gui_ctrl_mode).grid(
-            row=2, column=0, columnspan=3, sticky=tk.EW, pady=(6, 0)
+            row=2, column=0, columnspan=3, sticky=tk.EW, pady=(4, 0)
         )
+        ttk.Label(
+            grp_mode,
+            text="(Lưu ý: mô phỏng luôn kiểm ap_dung=1)",
+            foreground="#555555",
+            font=("Segoe UI", 8),
+        ).grid(row=3, column=0, columnspan=3, sticky=tk.W, pady=(2, 0))
 
         grp_sim = ttk.LabelFrame(top, text="Mô phỏng 3 chế độ (tich_hop.lqg.mo_phong — khớp C4_so_sanh.csv)", padding=6)
         grp_sim.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
@@ -1241,9 +1261,9 @@ class AppTichHop:
             textvariable=self.var_gains_profile,
             values=(self.GAINS_V2_LABEL, self.GAINS_V1_LABEL),
             state="readonly",
-            width=36,
+            width=29,
         )
-        cmb_gains.grid(row=0, column=1, sticky=tk.W, padx=(4, 8))
+        cmb_gains.grid(row=0, column=1, sticky=tk.W, padx=(4, 6))
         cmb_gains.bind("<<ComboboxSelected>>", lambda _e: self._update_gains_hint())
 
         ttk.Checkbutton(
@@ -1259,60 +1279,125 @@ class AppTichHop:
         ).grid(row=1, column=0, sticky=tk.W)
         ttk.Checkbutton(
             grp_sim,
-            text="LQG dùng tau_ff (tắt = LQG_v2_fw(tau=0) khớp FW)",
+            text="LQG tau_ff (tắt = tau=0 khớp FW)",
             variable=self.var_sim_tau_lqg,
         ).grid(row=1, column=1, sticky=tk.W, padx=4)
 
         j_box = ttk.Frame(grp_sim)
         j_box.grid(row=1, column=2, sticky=tk.W)
-        ttk.Label(j_box, text="Khớp vẽ:").pack(side=tk.LEFT)
+        ttk.Label(j_box, text="Khớp:").pack(side=tk.LEFT)
         cmb_j = ttk.Combobox(
             j_box,
             textvariable=self.var_sim_joint,
-            values=[f"J{i}" for i in range(1, 7)],
-            width=5,
+            values=[f"J{i}" for i in range(1, 7)] + ["Tất cả 6 khớp"],
+            width=11,
             state="readonly",
         )
-        cmb_j.pack(side=tk.LEFT, padx=4)
+        cmb_j.pack(side=tk.LEFT, padx=(2, 5))
         cmb_j.bind("<<ComboboxSelected>>", lambda _e: self._draw_lqr_plots())
+        ttk.Label(j_box, text="Nhiễu ĐC (mrad):").pack(side=tk.LEFT)
+        ttk.Entry(j_box, textvariable=self.var_lqr_disturb_mrad, width=4).pack(side=tk.LEFT, padx=(2, 5))
+        ttk.Label(j_box, text="Vi bước:").pack(side=tk.LEFT)
+        cmb_vb = ttk.Combobox(
+            j_box,
+            textvariable=self.var_lqr_vi_buoc,
+            values=("1 (200)", "2 (400 mặc định)", "4 (800)", "8 (1600)", "16 (3200)"),
+            width=13,
+            state="readonly",
+        )
+        cmb_vb.pack(side=tk.LEFT, padx=(2, 0))
 
         ttk.Button(grp_sim, text="Mô phỏng 3 chế độ", command=self.on_mo_phong_3_che_do).grid(
-            row=0, column=3, rowspan=2, padx=(10, 0), sticky=tk.NS
+            row=0, column=3, rowspan=2, padx=(6, 0), sticky=tk.NS
         )
         ttk.Label(grp_sim, textvariable=self.var_gains_info, foreground="#1F4E79", font=("Consolas", 8)).grid(
-            row=2, column=0, columnspan=4, sticky=tk.W, pady=(4, 0)
+            row=2, column=0, columnspan=2, sticky=tk.W, pady=(4, 0)
         )
+        pb_box = ttk.Frame(grp_sim)
+        pb_box.grid(row=2, column=2, columnspan=2, sticky=tk.E, pady=(4, 0))
+        self.pb_lqr = ttk.Progressbar(pb_box, mode="determinate", maximum=100.0, length=100)
+        self.pb_lqr.pack(side=tk.LEFT, padx=(0, 5))
+        ttk.Label(pb_box, textvariable=self.var_lqr_progress, font=("Segoe UI", 8), foreground="#374151").pack(side=tk.LEFT)
 
         bot = ttk.LabelFrame(
             self.tab_lqr,
-            text="Bảng chỉ số mô phỏng trên toàn pha viết (Chỉ encoder — KHÔNG IMU; thông số cơ học giả định tạm)",
+            text="Bảng chỉ số mô phỏng trên pha viết (Chỉ encoder — KHÔNG IMU; thông số cơ học giả định tạm)",
             padding=4,
         )
         bot.pack(side=tk.BOTTOM, fill=tk.X, pady=(4, 0))
-        cols = ("mode", "tcp_rms", "tcp_max", "eq_rms", "ev_rms", "psd_rms", "psd_pk", "u_rms", "xung_s")
+
+        self.lbl_lqr_warn = tk.Label(
+            bot,
+            textvariable=self.var_lqr_warn,
+            anchor=tk.W,
+            justify=tk.LEFT,
+            wraplength=1350,
+            bg="#FFF8E1",
+            fg="#7C4D00",
+            padx=6,
+            pady=2,
+            font=("Segoe UI", 8, "bold"),
+        )
+        self.lbl_lqr_warn.pack(fill=tk.X, pady=(0, 2))
+
+        cols = ("mode", "tcp_rms", "tcp_max", "improve", "verdict", "eq_rms", "ev_rms", "psd_rms", "psd_pk", "u_rms", "xung_s")
         self.tree_sim = ttk.Treeview(bot, columns=cols, show="headings", height=3)
         headers = [
-            ("mode", "Chế độ", 175),
-            ("tcp_rms", "TCP RMS (mm)", 105),
-            ("tcp_max", "TCP max (mm)", 105),
-            ("eq_rms", "e_q RMS max (mrad)", 125),
-            ("ev_rms", "e_v RMS max (rad/s)", 130),
-            ("psd_rms", "PSD e_v 1-100Hz", 120),
-            ("psd_pk", "Đỉnh PSD (Hz)", 105),
-            ("u_rms", "u RMS max (mrad)", 120),
-            ("xung_s", "Tổng xung_bu/s", 110),
+            ("mode", "Chế độ", 155),
+            ("tcp_rms", "TCP RMS (mm)", 95),
+            ("tcp_max", "TCP max (mm)", 95),
+            ("improve", "% cải thiện vs KHÔNG", 125),
+            ("verdict", "Kết luận", 115),
+            ("eq_rms", "e_q RMS (mrad)", 100),
+            ("ev_rms", "e_v RMS (rad/s)", 105),
+            ("psd_rms", "PSD e_v 1-100Hz", 105),
+            ("psd_pk", "Đỉnh PSD (Hz)", 90),
+            ("u_rms", "u RMS max (mrad)", 110),
+            ("xung_s", "Tổng xung_bu/s", 100),
         ]
         for c, h, w in headers:
             self.tree_sim.heading(c, text=h)
             self.tree_sim.column(c, width=w, anchor=tk.CENTER)
+        self.tree_sim.tag_configure("verdict_base", background="#F5F5F5", foreground="#333333")
+        self.tree_sim.tag_configure("verdict_good", background="#E8F5E9", foreground="#1B5E20")
+        self.tree_sim.tag_configure("verdict_none", background="#FFF8E1", foreground="#8D6E00")
+        self.tree_sim.tag_configure("verdict_bad", background="#FFEBEE", foreground="#B71C1C")
         self.tree_sim.pack(fill=tk.X)
 
         mid = ttk.Frame(self.tab_lqr)
         mid.pack(fill=tk.BOTH, expand=True)
-        self.fig_lqr = Figure(figsize=(10.5, 3.8), dpi=92)
+
+        plot_ctrl = ttk.Frame(mid, padding=(2, 1))
+        plot_ctrl.pack(fill=tk.X)
+        ttk.Label(plot_ctrl, text="Hiển thị:").pack(side=tk.LEFT, padx=(0, 3))
+        for txt, var in (
+            ("KHÔNG", self.var_lqr_show_khong),
+            ("LQR", self.var_lqr_show_lqr),
+            ("LQG", self.var_lqr_show_lqg),
+            ("Lọc xu hướng (TB trượt)", self.var_lqr_smooth),
+            ("Đường gốc (răng cưa)", self.var_lqr_show_raw),
+        ):
+            ttk.Checkbutton(plot_ctrl, text=txt, variable=var, command=self._draw_lqr_plots).pack(
+                side=tk.LEFT, padx=(0, 6)
+            )
+        ttk.Label(plot_ctrl, text="|  t từ (s):").pack(side=tk.LEFT, padx=(4, 2))
+        ttk.Entry(plot_ctrl, textvariable=self.var_lqr_t_start, width=5).pack(side=tk.LEFT)
+        ttk.Label(plot_ctrl, text="đến:").pack(side=tk.LEFT, padx=(3, 2))
+        ttk.Entry(plot_ctrl, textvariable=self.var_lqr_t_end, width=5).pack(side=tk.LEFT)
+        ttk.Button(plot_ctrl, text="Áp dụng", command=self._draw_lqr_plots, width=7).pack(side=tk.LEFT, padx=(3, 2))
+        ttk.Button(plot_ctrl, text="Toàn pha", command=self._on_lqr_reset_time_window, width=8).pack(side=tk.LEFT)
+
+        self.fig_lqr = Figure(figsize=(10.5, 2.2), dpi=86)
         self.axes_lqr = self.fig_lqr.subplots(2, 2)
         self.canvas_lqr = FigureCanvasTkAgg(self.fig_lqr, master=mid)
+
+        from matplotlib.backends.backend_tkagg import NavigationToolbar2Tk
+
+        self.toolbar_lqr = NavigationToolbar2Tk(self.canvas_lqr, plot_ctrl, pack_toolbar=False)
+        self.toolbar_lqr.update()
+        self.toolbar_lqr.pack(side=tk.RIGHT, padx=(6, 0))
         self.canvas_lqr.get_tk_widget().pack(fill=tk.BOTH, expand=True)
+
         self._draw_lqr_plots()
 
     def _selected_gains_pair(self) -> Tuple[Dict[str, Any], Any, str]:
@@ -1330,43 +1415,183 @@ class AppTichHop:
             txt = f"Bộ gains: LQG v1 gốc (lqg_gains.h, SHA={sha_lqg}) | LQR proxy v1 (lqr_gains=False)"
         self.var_gains_info.set(txt)
 
+    @staticmethod
+    def _lqr_moving_avg(arr: np.ndarray, t_arr: np.ndarray, tau_s: float = 0.25) -> np.ndarray:
+        """Lọc trung bình trượt không trễ pha để đọc xu hướng tín hiệu bị răng cưa lượng tử encoder."""
+        y = np.asarray(arr, dtype=np.float64)
+        if len(y) < 5 or len(t_arr) < 5:
+            return y
+        dt = max(1e-6, float(t_arr[-1] - t_arr[0]) / float(len(t_arr) - 1))
+        win = max(3, int(round(tau_s / dt)) | 1)
+        win = min(win, max(3, (len(y) // 3) | 1))
+        if win < 3:
+            return y
+        pad_l = win // 2
+        pad_r = win - 1 - pad_l
+        y_pad = np.pad(y, (pad_l, pad_r), mode="edge")
+        return np.convolve(y_pad, np.ones(win, dtype=np.float64) / float(win), mode="valid")
+
+    def _on_lqr_reset_time_window(self) -> None:
+        self.var_lqr_t_start.set("")
+        self.var_lqr_t_end.set("")
+        self._draw_lqr_plots()
+
     def _draw_lqr_plots(self) -> None:
-        j_idx = max(0, min(5, int(self.var_sim_joint.get().replace("J", "")) - 1))
-        axes = self.axes_lqr
-        for r in range(2):
-            for c in range(2):
-                axes[r, c].clear()
-                axes[r, c].grid(True, linestyle=":", alpha=0.5)
+        sel_joint = self.var_sim_joint.get().strip()
+        is_all6 = sel_joint == "Tất cả 6 khớp"
+        self.fig_lqr.clear()
+
+        show_map = {
+            "KHONG": bool(self.var_lqr_show_khong.get()),
+            "LQR": bool(self.var_lqr_show_lqr.get()),
+            "LQG": bool(self.var_lqr_show_lqg.get()),
+        }
+        styles = {
+            "KHONG": {"color": "#4A5568", "ls": "-", "lw": 1.6, "alpha": 0.85, "zorder": 2},
+            "LQR": {"color": "#1D4ED8", "ls": "-.", "lw": 1.4, "alpha": 0.95, "zorder": 3},
+            "LQG": {"color": "#DC2626", "ls": ":", "lw": 1.6, "alpha": 0.95, "zorder": 4},
+        }
+        use_smooth = bool(self.var_lqr_smooth.get())
+        show_raw = bool(self.var_lqr_show_raw.get()) or (not use_smooth)
+
+        t_lo = _parse_float(self.var_lqr_t_start.get(), "t từ", default=None)
+        t_hi = _parse_float(self.var_lqr_t_end.get(), "t đến", default=None)
 
         sfx = ""
         if self.sim_meta_info.get("plot_window_note"):
             sfx = f" ({self.sim_meta_info['plot_window_note']})"
-        axes[0, 0].set_title(f"VÀO vị trí q (rad) — J{j_idx + 1}{sfx}", fontsize=9.5)
-        axes[0, 1].set_title(f"VÀO vận tốc v (rad/s) — J{j_idx + 1}", fontsize=9.5)
-        axes[1, 0].set_title(f"RA điều khiển u (mrad) & xung bù — J{j_idx + 1}", fontsize=9.5)
-        axes[1, 1].set_title(f"RA sai lệch e_q (mrad) & e_v (rad/s) — J{j_idx + 1}", fontsize=9.5)
+
+        if is_all6:
+            axes = self.fig_lqr.subplots(2, 3)
+            self.axes_lqr = axes
+            diag = self.sim_meta_info.get("diag_l1", {})
+            thr_mrad = diag.get("u_thr_mrad", [0.0] * 6)
+            for j in range(6):
+                ax = axes[j // 3, j % 3]
+                ax.grid(True, linestyle=":", alpha=0.5)
+                um_lqg = diag.get("lqg_u_max_mrad", [0.0] * 6)[j] if diag else 0.0
+                um_lqr = diag.get("lqr_u_max_mrad", [0.0] * 6)[j] if diag else 0.0
+                ax.set_title(
+                    f"J{j + 1}: e_q (mrad) | u_max LQR={um_lqr:.2f} LQG={um_lqg:.2f} (ngưỡng {thr_mrad[j]:.2f})",
+                    fontsize=7.8,
+                )
+                ax.set_xlabel("t (s)", fontsize=7.5)
+            if self.sim_plot_results:
+                first = next(iter(self.sim_plot_results.values()))
+                t_full = np.asarray(first["t_s"], dtype=np.float64)
+                mask = np.ones(len(t_full), dtype=bool)
+                if t_lo is not None:
+                    mask &= t_full >= float(t_lo)
+                if t_hi is not None:
+                    mask &= t_full <= float(t_hi)
+                if not np.any(mask):
+                    mask[:] = True
+                t_sub = t_full[mask]
+                for j in range(6):
+                    ax = axes[j // 3, j % 3]
+                    for name, entry in self.sim_plot_results.items():
+                        if not show_map.get(name, True):
+                            continue
+                        st = styles.get(name, styles["KHONG"])
+                        eq_m = np.asarray(entry["e_q"], dtype=np.float64)[mask, j] * 1000.0
+                        if show_raw and use_smooth:
+                            ax.plot(t_sub, eq_m, color=st["color"], linewidth=0.5, alpha=0.22, zorder=1)
+                        y_plot = self._lqr_moving_avg(eq_m, t_sub) if use_smooth else eq_m
+                        ax.plot(
+                            t_sub,
+                            y_plot,
+                            color=st["color"],
+                            linestyle=st["ls"],
+                            linewidth=st["lw"],
+                            alpha=st["alpha"],
+                            zorder=st["zorder"],
+                            label=name,
+                        )
+                    if j == 0:
+                        ax.legend(loc="best", fontsize=7, ncol=3)
+            self.fig_lqr.subplots_adjust(left=0.045, right=0.985, top=0.90, bottom=0.11, hspace=0.38, wspace=0.18)
+            self.canvas_lqr.draw()
+            return
+
+        j_idx = max(0, min(5, int(sel_joint.replace("J", "")) - 1))
+        axes = self.fig_lqr.subplots(2, 2)
+        self.axes_lqr = axes
+        for r in range(2):
+            for c in range(2):
+                axes[r, c].grid(True, linestyle=":", alpha=0.5)
+
+        axes[0, 0].set_title(f"VÀO vị trí q (rad) — J{j_idx + 1}{sfx}", fontsize=9.0)
+        v_mode_txt = "TB trượt + nền gốc" if (use_smooth and show_raw) else ("TB trượt" if use_smooth else "gốc")
+        axes[0, 1].set_title(
+            f"VÀO vận tốc v (rad/s) — J{j_idx + 1} ({v_mode_txt})",
+            fontsize=9.0,
+        )
+        axes[1, 0].set_title(f"RA điều khiển u (mrad) & ngưỡng 1 bước / xung bù — J{j_idx + 1}", fontsize=9.0)
+        axes[1, 1].set_title(f"RA sai lệch e_q (mrad) & e_v (rad/s, trục phải) — J{j_idx + 1}", fontsize=9.0)
 
         if self.sim_plot_results:
-            colors = {"KHONG": "#555555", "LQR": "#1F77B4", "LQG": "#D62728"}
             first = next(iter(self.sim_plot_results.values()))
-            t = first["t_s"]
-            stride = max(1, len(t) // 3000)
-            ts = t[::stride]
-            axes[0, 0].plot(ts, first["q_ref"][::stride, j_idx], "k--", linewidth=1.2, label="q_ref")
-            axes[0, 1].plot(ts, first["v_ref"][::stride, j_idx], "k--", linewidth=1.2, label="v_ref")
+            t_full = np.asarray(first["t_s"], dtype=np.float64)
+            mask = np.ones(len(t_full), dtype=bool)
+            if t_lo is not None:
+                mask &= t_full >= float(t_lo)
+            if t_hi is not None:
+                mask &= t_full <= float(t_hi)
+            if not np.any(mask):
+                mask[:] = True
+            ts = t_full[mask]
+
+            axes[0, 0].plot(ts, np.asarray(first["q_ref"], dtype=np.float64)[mask, j_idx], "k--", linewidth=1.3, label="q_ref", zorder=5)
+            axes[0, 1].plot(ts, np.asarray(first["v_ref"], dtype=np.float64)[mask, j_idx], "k--", linewidth=1.3, label="v_ref", zorder=5)
+
+            diag = self.sim_meta_info.get("diag_l1", {})
+            thr_j = float(diag.get("u_thr_mrad", [0.0] * 6)[j_idx]) if diag else 0.0
+            if thr_j > 0.0:
+                axes[1, 0].axhline(thr_j, color="#D97706", linestyle="--", linewidth=1.0, alpha=0.85, label=f"±ngưỡng 1 bước ({thr_j:.3f})")
+                axes[1, 0].axhline(-thr_j, color="#D97706", linestyle="--", linewidth=1.0, alpha=0.85)
+
+            ax_xb = axes[1, 0].twinx()
+            ax_ev = axes[1, 1].twinx()
+            ax_xb.set_ylabel("xung_bu (step)", fontsize=7.5, color="#6B7280")
+            ax_ev.set_ylabel("e_v lọc (rad/s)", fontsize=7.5, color="#6B7280")
+            ax_xb.tick_params(axis="y", labelsize=7.5)
+            ax_ev.tick_params(axis="y", labelsize=7.5)
 
             for name, entry in self.sim_plot_results.items():
-                col = colors.get(name, "#2CA02C")
-                axes[0, 0].plot(ts, entry["q_enc"][::stride, j_idx], color=col, linewidth=1.1, label=f"q_enc {name}")
-                axes[0, 1].plot(ts, entry["v_enc"][::stride, j_idx], color=col, linewidth=1.1, label=f"v_enc {name}")
-                axes[1, 0].plot(ts, entry["u"][::stride, j_idx] * 1000.0, color=col, linewidth=1.1, label=f"u {name}")
-                axes[1, 1].plot(ts, entry["e_q"][::stride, j_idx] * 1000.0, color=col, linewidth=1.1, label=f"e_q {name}")
+                if not show_map.get(name, True):
+                    continue
+                st = styles.get(name, styles["KHONG"])
+                q_e = np.asarray(entry["q_enc"], dtype=np.float64)[mask, j_idx]
+                v_e = np.asarray(entry["v_enc"], dtype=np.float64)[mask, j_idx]
+                u_m = np.asarray(entry["u"], dtype=np.float64)[mask, j_idx] * 1000.0
+                eq_m = np.asarray(entry["e_q"], dtype=np.float64)[mask, j_idx] * 1000.0
+                ev_r = np.asarray(entry["e_v"], dtype=np.float64)[mask, j_idx]
+                xb = np.asarray(entry["xung_bu"], dtype=np.float64)[mask, j_idx]
+
+                axes[0, 0].plot(ts, q_e, color=st["color"], linestyle=st["ls"], linewidth=st["lw"], alpha=st["alpha"], zorder=st["zorder"], label=f"q {name}")
+
+                if show_raw and use_smooth:
+                    axes[0, 1].plot(ts, v_e, color=st["color"], linewidth=0.55, alpha=0.20, zorder=1)
+                v_plot = self._lqr_moving_avg(v_e, ts) if use_smooth else v_e
+                axes[0, 1].plot(ts, v_plot, color=st["color"], linestyle=st["ls"], linewidth=st["lw"], alpha=st["alpha"], zorder=st["zorder"], label=f"v {name}")
+
+                axes[1, 0].plot(ts, u_m, color=st["color"], linestyle=st["ls"], linewidth=st["lw"], alpha=st["alpha"], zorder=st["zorder"], label=f"u {name}")
+                if name != "KHONG" and np.any(xb != 0):
+                    ax_xb.step(ts, xb, where="post", color=st["color"], linestyle="--", linewidth=0.9, alpha=0.55)
+
+                if show_raw and use_smooth:
+                    axes[1, 1].plot(ts, eq_m, color=st["color"], linewidth=0.55, alpha=0.20, zorder=1)
+                eq_plot = self._lqr_moving_avg(eq_m, ts) if use_smooth else eq_m
+                axes[1, 1].plot(ts, eq_plot, color=st["color"], linestyle=st["ls"], linewidth=st["lw"], alpha=st["alpha"], zorder=st["zorder"], label=f"e_q {name}")
+                ev_plot = self._lqr_moving_avg(ev_r, ts) if use_smooth else ev_r
+                ax_ev.plot(ts, ev_plot, color=st["color"], linestyle=":", linewidth=0.9, alpha=0.50)
 
             for r in range(2):
                 for c in range(2):
                     axes[r, c].legend(loc="best", fontsize=7, ncol=2)
-                    axes[r, c].set_xlabel("t (s)", fontsize=8)
-        self.fig_lqr.tight_layout()
+                    if r == 1:
+                        axes[r, c].set_xlabel("t (s)", fontsize=8)
+        self.fig_lqr.subplots_adjust(left=0.055, right=0.935, top=0.91, bottom=0.11, hspace=0.28, wspace=0.20)
         self.canvas_lqr.draw()
 
     # ------------------------------------------------------------------
@@ -2194,24 +2419,30 @@ class AppTichHop:
             g_sel, lqr_sel, tag = self._selected_gains_pair()
             bu_on = bool(self.var_sim_bu_truoc.get())
             tau_on = bool(self.var_sim_tau_lqg.get())
+            disturb_mrad = float(_parse_float(self.var_lqr_disturb_mrad.get(), "Nhiễu động cơ thử (mrad)", default=0.0) or 0.0)
+            disturb_vec = np.full(6, disturb_mrad * 1e-3, dtype=np.float64) if abs(disturb_mrad) > 0.0 else None
+            vb_txt = str(self.var_lqr_vi_buoc.get()).strip().split()[0]
+            vi_buoc = int(vb_txt) if vb_txt in ("1", "2", "4", "8", "16") else 2
             self._update_gains_hint()
             self.sim_metrics = None
             self.sim_plot_results = None
             gc.collect()
 
+            def _upd_prog(pct: float, msg: str) -> None:
+                if hasattr(self, "pb_lqr"):
+                    self.pb_lqr["value"] = max(0.0, min(100.0, float(pct)))
+                if hasattr(self, "var_lqr_progress"):
+                    self.var_lqr_progress.set(msg)
+                try:
+                    self.root.update_idletasks()
+                except tk.TclError:
+                    pass
+
             dur_total = float(t_arr[-1] - t_arr[0])
-            # 1) Tính chỉ số trên toàn pha viết bằng luu_lich_su=False (nếu quá dài >150s hoặc thiếu RAM commit, dùng tối đa 120s đại diện)
+            # 1) Mặc định mô phỏng TOÀN PHA viết bằng luu_lich_su=False (chỉ chia khối khi thiếu RAM)
             t_eval, q_eval, pd_eval = t_arr, q_rad, pd_arr
             metrics_scope = f"toàn pha {dur_total:.1f}s"
-            if dur_total > 150.0:
-                bt_idx_m = np.flatnonzero(pd_arr) if pd_arr is not None else np.array([], dtype=int)
-                m0 = max(0, int(bt_idx_m[0]) - 20) if len(bt_idx_m) else 0
-                t_sub_m = t_arr[m0:] - t_arr[m0]
-                keep_m = t_sub_m <= 120.0
-                t_eval = t_sub_m[keep_m]
-                q_eval = q_rad[m0:][keep_m]
-                pd_eval = pd_arr[m0:][keep_m] if pd_arr is not None else None
-                metrics_scope = f"mẫu {float(t_eval[-1]):.0f}s/{dur_total:.1f}s"
+            _upd_prog(5.0, f"5% — Đang tính chỉ số ({metrics_scope})...")
 
             try:
                 self.sim_metrics = mo_phong_3_che_do(
@@ -2226,74 +2457,168 @@ class AppTichHop:
                     delay_s=0.00048,
                     mass_scale=1.0,
                     k_scale=1.0,
+                    motor_disturb_rad=disturb_vec,
+                    vi_buoc=vi_buoc,
                     luu_lich_su=False,
                 )
             except MemoryError:
                 gc.collect()
-                bt_idx_m = np.flatnonzero(pd_eval) if pd_eval is not None else np.array([], dtype=int)
-                m0 = max(0, int(bt_idx_m[0]) - 20) if len(bt_idx_m) else 0
-                t_sub_m = t_eval[m0:] - t_eval[m0]
-                keep_m = t_sub_m <= 60.0
-                t_eval = t_sub_m[keep_m]
-                q_eval = q_eval[m0:][keep_m]
-                pd_eval = pd_eval[m0:][keep_m] if pd_eval is not None else None
-                metrics_scope = f"mẫu {float(t_eval[-1]):.0f}s/{dur_total:.1f}s"
-                self.sim_metrics = mo_phong_3_che_do(
-                    q_eval,
-                    t_eval,
-                    gains=g_sel,
-                    lqr_gains=lqr_sel,
-                    but_xuong=pd_eval,
-                    bu_truoc=bu_on,
-                    use_tau_lqg=tau_on,
-                    quantize=True,
-                    delay_s=0.00048,
-                    mass_scale=1.0,
-                    k_scale=1.0,
-                    luu_lich_su=False,
-                )
+                # Fallback chia khối 120s để vẫn giữ TOÀN PHA không cắt bớt thời lượng
+                blk_s = 120.0
+                n_blks = max(1, int(math.ceil(dur_total / blk_s)))
+                acc_m: Dict[str, List[Tuple[Dict[str, Any], float, int]]] = {"KHONG": [], "LQR": [], "LQG": []}
+                base_meta: Dict[str, Any] = {}
+                for bi in range(n_blks):
+                    _upd_prog(5.0 + 45.0 * bi / n_blks, f"{5 + int(45 * bi / n_blks)}% — Chỉ số khối {bi+1}/{n_blks}...")
+                    b0 = float(t_eval[0]) + bi * blk_s
+                    b1 = float(t_eval[-1]) if bi == n_blks - 1 else min(float(t_eval[-1]), b0 + blk_s)
+                    j0 = max(0, int(np.searchsorted(t_eval, b0, side="left")))
+                    j1 = min(len(t_eval), int(np.searchsorted(t_eval, b1, side="right")) + 1)
+                    if j1 - j0 < 2:
+                        continue
+                    tc = t_eval[j0:j1] - float(t_eval[j0])
+                    qc = q_eval[j0:j1]
+                    pdc = pd_eval[j0:j1] if pd_eval is not None else None
+                    n_pd_c = int(np.sum(pdc)) if pdc is not None else len(tc)
+                    res_b = mo_phong_3_che_do(
+                        qc,
+                        tc,
+                        gains=g_sel,
+                        lqr_gains=lqr_sel,
+                        but_xuong=pdc,
+                        bu_truoc=bu_on,
+                        use_tau_lqg=tau_on,
+                        quantize=True,
+                        delay_s=0.00048,
+                        mass_scale=1.0,
+                        k_scale=1.0,
+                        motor_disturb_rad=disturb_vec,
+                        vi_buoc=vi_buoc,
+                        luu_lich_su=False,
+                    )
+                    for nm in ("KHONG", "LQR", "LQG"):
+                        acc_m[nm].append((res_b[nm], max(1e-6, float(tc[-1])), max(1, n_pd_c)))
+                        if bi == 0:
+                            base_meta[nm] = dict(res_b[nm].get("meta", {}))
+                merged: Dict[str, Any] = {}
+                for nm in ("KHONG", "LQR", "LQG"):
+                    items = acc_m[nm]
+                    tot_d = sum(d for _, d, _ in items)
+                    tot_pd = sum(npd for _, _, npd in items if items[0][0]["metrics"]["TCP_RMS_mm"] is not None)
+                    m0 = dict(items[0][0]["metrics"])
+                    if m0["TCP_RMS_mm"] is not None:
+                        m0["TCP_RMS_mm"] = math.sqrt(sum((it["metrics"]["TCP_RMS_mm"] ** 2) * npd for it, _, npd in items) / max(1, tot_pd))
+                        m0["TCP_max_mm"] = max(it["metrics"]["TCP_max_mm"] for it, _, _ in items)
+                        m0["e_q_RMS_rad"] = [math.sqrt(sum((it["metrics"]["e_q_RMS_rad"][j] ** 2) * npd for it, _, npd in items) / max(1, tot_pd)) for j in range(6)]
+                        m0["e_v_RMS_rad_s"] = [math.sqrt(sum((it["metrics"]["e_v_RMS_rad_s"][j] ** 2) * npd for it, _, npd in items) / max(1, tot_pd)) for j in range(6)]
+                        m0["e_v_psd_band_rms"] = [max(it["metrics"]["e_v_psd_band_rms"][j] for it, _, _ in items) for j in range(6)]
+                        m0["e_v_psd_peak_hz"] = items[0][0]["metrics"]["e_v_psd_peak_hz"]
+                    m0["u_RMS_rad"] = [math.sqrt(sum((it["metrics"]["u_RMS_rad"][j] ** 2) * d for it, d, _ in items) / max(1e-6, tot_d)) for j in range(6)]
+                    m0["extra_STEP_per_s"] = [sum(it["metrics"]["extra_STEP_per_s"][j] * d for it, d, _ in items) / max(1e-6, tot_d) for j in range(6)]
+                    m0["u_over_thr_pct"] = [sum(it["metrics"]["u_over_thr_pct"][j] * d for it, d, _ in items) / max(1e-6, tot_d) for j in range(6)]
+                    merged[nm] = {"mode": items[0][0]["mode"], "ap_dung": items[0][0]["ap_dung"], "metrics": m0, "meta": base_meta[nm]}
+                self.sim_metrics = merged
+            _upd_prog(50.0, f"50% — Đang vẽ đồ thị ({metrics_scope})...")
 
-            # 2) Lấy đường cong vẽ đồ thị VÀO/RA (cửa sổ tối đa 20s để tiết kiệm RAM X float32)
+            # 2) Thu đường cong vẽ đồ thị trên TOÀN bộ t_eval (chia khối <=30s + giảm mẫu ngay để không tràn RAM)
             dur_eval = float(t_eval[-1] - t_eval[0])
-            if dur_eval <= 20.0:
-                plot_res = mo_phong_3_che_do(
-                    q_eval,
-                    t_eval,
+            dq_step_rad = np.asarray(g_sel["DQ_STEP"], dtype=np.float64) * (2.0 / float(vi_buoc))
+            hyst_lqg = float(g_sel["HYST"])
+            hyst_lqr = float(lqr_sel["HYST"]) if isinstance(lqr_sel, dict) else hyst_lqg
+            dz_lqr_steps = float(lqr_sel["DEADZONE_STEPS"]) if isinstance(lqr_sel, dict) else 0.0
+            thr_lqg_rad = hyst_lqg * dq_step_rad
+            thr_lqr_rad = hyst_lqr * dq_step_rad
+            dz_lqr_rad = dz_lqr_steps * dq_step_rad
+
+            n_tot_est = max(1, int(round(dur_eval / 0.001)))
+            stride_plot = max(1, n_tot_est // 4500)
+            chunk_dur = 30.0
+            n_chunks = max(1, int(math.ceil(dur_eval / chunk_dur))) if dur_eval > chunk_dur else 1
+            plot_acc: Dict[str, Dict[str, List[np.ndarray]]] = {
+                k: {fk: [] for fk in ("t_s", "q_ref", "v_ref", "q_enc", "v_enc", "u", "xung_bu", "e_q", "e_v")}
+                for k in ("KHONG", "LQR", "LQG")
+            }
+            n_samp_diag = 0
+            u_max_acc = {k: np.zeros(6, dtype=np.float64) for k in ("KHONG", "LQR", "LQG")}
+            u_over_cnt = {k: np.zeros(6, dtype=np.int64) for k in ("KHONG", "LQR", "LQG")}
+            eq_over_cnt = {"LQR": np.zeros(6, dtype=np.int64)}
+
+            for ci in range(n_chunks):
+                t0_c = float(t_eval[0]) + ci * chunk_dur
+                t1_c = float(t_eval[-1]) if ci == n_chunks - 1 else min(float(t_eval[-1]), t0_c + chunk_dur)
+                if n_chunks == 1:
+                    tc, qc, pdc = t_eval, q_eval, pd_eval
+                else:
+                    i_lo = max(0, int(np.searchsorted(t_eval, t0_c, side="left")))
+                    i_hi = min(len(t_eval), int(np.searchsorted(t_eval, t1_c, side="right")) + 1)
+                    if i_hi - i_lo < 2:
+                        continue
+                    tc = t_eval[i_lo:i_hi] - float(t_eval[i_lo])
+                    qc = q_eval[i_lo:i_hi]
+                    pdc = pd_eval[i_lo:i_hi] if pd_eval is not None else None
+                t_off = float(t_eval[0] if n_chunks == 1 else t_eval[i_lo])
+                res_c = mo_phong_3_che_do(
+                    qc,
+                    tc,
                     gains=g_sel,
                     lqr_gains=lqr_sel,
-                    but_xuong=pd_eval,
+                    but_xuong=pdc,
                     bu_truoc=bu_on,
                     use_tau_lqg=tau_on,
                     quantize=True,
                     delay_s=0.00048,
                     mass_scale=1.0,
                     k_scale=1.0,
+                    motor_disturb_rad=disturb_vec,
+                    vi_buoc=vi_buoc,
                     luu_lich_su=True,
                 )
-                win_note = metrics_scope
-            else:
-                bt_idx = np.flatnonzero(pd_eval) if pd_eval is not None else np.array([], dtype=int)
-                p0 = max(0, int(bt_idx[0]) - 20) if len(bt_idx) else 0
-                t_sub = t_eval[p0:] - t_eval[p0]
-                keep = t_sub <= 20.0
-                t_win = t_sub[keep]
-                q_win = q_eval[p0:][keep]
-                pd_win = pd_eval[p0:][keep] if pd_eval is not None else None
-                plot_res = mo_phong_3_che_do(
-                    q_win,
-                    t_win,
-                    gains=g_sel,
-                    lqr_gains=lqr_sel,
-                    but_xuong=pd_win,
-                    bu_truoc=bu_on,
-                    use_tau_lqg=tau_on,
-                    quantize=True,
-                    delay_s=0.00048,
-                    mass_scale=1.0,
-                    k_scale=1.0,
-                    luu_lich_su=True,
-                )
-                win_note = f"vẽ {float(t_win[-1]):.0f}s | bảng {metrics_scope}"
+                n_here = len(res_c["KHONG"]["t_s"])
+                sl = slice(1 if ci > 0 else 0, n_here, stride_plot)
+                for name in ("KHONG", "LQR", "LQG"):
+                    ent = res_c[name]
+                    u_arr = np.abs(np.asarray(ent["u"], dtype=np.float64))
+                    u_max_acc[name] = np.maximum(u_max_acc[name], np.max(u_arr, axis=0))
+                    thr_use = thr_lqr_rad if name == "LQR" else thr_lqg_rad
+                    u_over_cnt[name] += np.sum(u_arr > thr_use[None, :], axis=0)
+                    if name == "LQR":
+                        eq_arr = np.abs(np.asarray(ent["e_q"], dtype=np.float64))
+                        eq_over_cnt["LQR"] += np.sum(eq_arr > dz_lqr_rad[None, :], axis=0)
+                    plot_acc[name]["t_s"].append(np.asarray(ent["t_s"][sl], dtype=np.float64) + t_off)
+                    for fk in ("q_ref", "v_ref", "q_enc", "v_enc", "u", "xung_bu", "e_q", "e_v"):
+                        plot_acc[name][fk].append(np.asarray(ent[fk][sl]))
+                n_samp_diag += n_here
+                del res_c
+                gc.collect()
+                pct_here = 50.0 + 46.0 * float(ci + 1) / float(n_chunks)
+                _upd_prog(pct_here, f"{int(round(pct_here))}% — Khối {ci + 1}/{n_chunks}")
+
+            plot_res: Dict[str, Any] = {}
+            for name in ("KHONG", "LQR", "LQG"):
+                plot_res[name] = {fk: np.concatenate(plot_acc[name][fk], axis=0) for fk in plot_acc[name]}
+            win_note = f"vẽ {metrics_scope}"
+            if vi_buoc != 2:
+                win_note += f" | vi bước 1/{vi_buoc}"
+            if abs(disturb_mrad) > 0.0:
+                win_note += f" | nhiễu {disturb_mrad:g} mrad"
+
+            n_diag_eff = max(1, n_samp_diag)
+            diag_l1 = {
+                "n_samples": int(n_samp_diag),
+                "n_gearbox": g_sel["N"].tolist(),
+                "vi_buoc": int(vi_buoc),
+                "step_per_rev_sim": int(200 * vi_buoc),
+                "dq_step_mrad": (dq_step_rad * 1000.0).tolist(),
+                "u_thr_mrad": (thr_lqg_rad * 1000.0).tolist(),
+                "lqr_u_thr_mrad": (thr_lqr_rad * 1000.0).tolist(),
+                "lqr_deadzone_mrad": (dz_lqr_rad * 1000.0).tolist(),
+                "lqr_u_max_mrad": (u_max_acc["LQR"] * 1000.0).tolist(),
+                "lqg_u_max_mrad": (u_max_acc["LQG"] * 1000.0).tolist(),
+                "lqr_pct_u_over_thr": (100.0 * u_over_cnt["LQR"] / n_diag_eff).tolist(),
+                "lqg_pct_u_over_thr": (100.0 * u_over_cnt["LQG"] / n_diag_eff).tolist(),
+                "lqr_pct_eq_over_dz": (100.0 * eq_over_cnt["LQR"] / n_diag_eff).tolist(),
+                "disturb_mrad": float(disturb_mrad),
+            }
 
             self.sim_plot_results = plot_res
             self.sim_meta_info = {
@@ -2304,9 +2629,14 @@ class AppTichHop:
                 "plot_window_note": win_note,
                 "bu_truoc": bu_on,
                 "use_tau_lqg": tau_on,
+                "vi_buoc": int(vi_buoc),
+                "diag_l1": diag_l1,
             }
+            self.var_lqr_t_start.set("")
+            self.var_lqr_t_end.set("")
             self._populate_sim_table()
             self._draw_lqr_plots()
+            _upd_prog(100.0, f"100% ({dur_total:.1f}s)")
             gc.collect()
             return self.sim_metrics
         except Exception as exc:
@@ -2321,6 +2651,12 @@ class AppTichHop:
         tag = self.sim_meta_info.get("gains_tag", "v2")
         bt_sfx = "+BT" if self.var_sim_bu_truoc.get() else ""
         tau_on = bool(self.var_sim_bu_truoc.get() and self.var_sim_tau_lqg.get())
+        khong_rms = self.sim_metrics["KHONG"]["metrics"].get("TCP_RMS_mm")
+
+        sum_xung_lqr = 0.0
+        sum_xung_lqg = 0.0
+        best_lbl = ""
+        best_pct = 0.0
         for name, entry in self.sim_metrics.items():
             m = entry["metrics"]
             if name == "KHONG":
@@ -2332,17 +2668,89 @@ class AppTichHop:
                     lbl = (f"LQG_v2_pc(tau){bt_sfx}" if tau_on else f"LQG_v2_fw(tau=0){bt_sfx}")
                 else:
                     lbl = f"LQG_goc_v1{bt_sfx}"
-            tcp_rms = f"{m['TCP_RMS_mm']:.5f}" if m["TCP_RMS_mm"] is not None else "-"
+            cur_rms = m["TCP_RMS_mm"]
+            tcp_rms = f"{cur_rms:.5f}" if cur_rms is not None else "-"
             tcp_max = f"{m['TCP_max_mm']:.5f}" if m["TCP_max_mm"] is not None else "-"
             eq_rms = f"{float(np.max(m['e_q_RMS_rad'])) * 1000.0:.3f}" if m["e_q_RMS_rad"] is not None else "-"
             ev_rms = f"{float(np.max(m['e_v_RMS_rad_s'])):.4f}" if m["e_v_RMS_rad_s"] is not None else "-"
             psd_rms = f"{float(np.max(m['e_v_psd_band_rms'])):.4f}" if m["e_v_psd_band_rms"] is not None else "-"
             psd_pk = f"{float(np.max(m['e_v_psd_peak_hz'])):.1f}" if m["e_v_psd_peak_hz"] is not None else "-"
             u_rms = f"{float(np.max(m['u_RMS_rad'])) * 1000.0:.3f}"
-            xung_s = f"{float(np.sum(m['extra_STEP_per_s'])):.2f}"
+            xb_val = float(np.sum(m["extra_STEP_per_s"]))
+            xung_s = f"{xb_val:.2f}"
+            if name == "LQR":
+                sum_xung_lqr = xb_val
+            elif name == "LQG":
+                sum_xung_lqg = xb_val
+
+            if name == "KHONG" or cur_rms is None or khong_rms is None or float(khong_rms) <= 0.0:
+                improve_str = "—"
+                verdict_str = "Mốc gốc"
+                row_tag = "verdict_base"
+            else:
+                imp_pct = 100.0 * (float(khong_rms) - float(cur_rms)) / float(khong_rms)
+                if xb_val <= 1e-6 and abs(float(cur_rms) - float(khong_rms)) <= 1e-7:
+                    improve_str = "+0.00%"
+                    verdict_str = "Không tác động"
+                    row_tag = "verdict_none"
+                elif imp_pct >= 0.5:
+                    improve_str = f"+{imp_pct:.2f}%"
+                    verdict_str = "Tốt"
+                    row_tag = "verdict_good"
+                    if imp_pct > best_pct:
+                        best_pct, best_lbl = imp_pct, lbl
+                elif imp_pct <= -0.5:
+                    improve_str = f"{imp_pct:.2f}%"
+                    verdict_str = "Xấu hơn"
+                    row_tag = "verdict_bad"
+                else:
+                    improve_str = f"{imp_pct:+.2f}%"
+                    verdict_str = "Tác động nhỏ"
+                    row_tag = "verdict_none"
+
             self.tree_sim.insert(
-                "", tk.END, values=(lbl, tcp_rms, tcp_max, eq_rms, ev_rms, psd_rms, psd_pk, u_rms, xung_s)
+                "",
+                tk.END,
+                values=(lbl, tcp_rms, tcp_max, improve_str, verdict_str, eq_rms, ev_rms, psd_rms, psd_pk, u_rms, xung_s),
+                tags=(row_tag,),
             )
+
+        diag = self.sim_meta_info.get("diag_l1", {})
+        vb_cur = int(diag.get("vi_buoc", 2)) if diag else 2
+        vb_note = f" | Vi bước MP: 1/{vb_cur} ({200 * vb_cur} step/vòng; đổi thật sẽ đổi STEP_LIMIT/ACCEL/Timer4)" if vb_cur != 2 else ""
+        stm32_obs_note = (
+            " | Lưu ý bảng STM32 đang chọn 0 Quan sát (khi chạy thật không áp xung; mô phỏng luôn thử 1 Áp dụng)."
+            if int(self.var_ctrl_ap_dung.get()) == 0
+            else ""
+        )
+        if sum_xung_lqr <= 1e-6 and sum_xung_lqg <= 1e-6:
+            lqr_um = diag.get("lqr_u_max_mrad", [0.0] * 6)
+            lqg_um = diag.get("lqg_u_max_mrad", [0.0] * 6)
+            thr_m = diag.get("u_thr_mrad", [0.0] * 6)
+            j_sel = 1
+            if self.var_sim_joint.get().startswith("J"):
+                j_sel = max(0, min(5, int(self.var_sim_joint.get()[1:]) - 1))
+            self.var_lqr_warn.set(
+                f"CẢNH BÁO GIỚI HẠN LƯỢNG TỬ BƯỚC — BỘ ĐIỀU KHIỂN KHÔNG TÁC ĐỘNG (Tổng xung_bu/s = 0,00): "
+                f"Quỹ đạo êm nên u_max[J{j_sel+1}] LQR={lqr_um[j_sel]:.3f} mrad, LQG={lqg_um[j_sel]:.3f} mrad "
+                f"< ngưỡng tạo 1 xung 0,75×DQ_STEP ({thr_m[j_sel]:.3f} mrad; 0% mẫu vượt ngưỡng). "
+                f"Đề xuất (chờ quyết định, không sửa FW): tăng 'Vi bước (MP)' lên 8–16 để thử mô phỏng, tinh chỉnh gain, bật +BT hoặc thử 'Nhiễu ĐC thử = 2 mrad'.{vb_note}{stm32_obs_note}"
+            )
+            self.lbl_lqr_warn.configure(bg="#FFF3CD", fg="#7C4D00")
+        else:
+            if best_lbl:
+                msg = (
+                    f"HOẠT ĐỘNG TỐT: {best_lbl} cải thiện {best_pct:+.2f}% TCP RMS so với KHÔNG "
+                    f"(xung_bu/s: LQR={sum_xung_lqr:.2f}, LQG={sum_xung_lqg:.2f}).{vb_note}{stm32_obs_note}"
+                )
+                self.lbl_lqr_warn.configure(bg="#E8F5E9", fg="#1B5E20")
+            else:
+                msg = (
+                    f"BỘ ĐIỀU KHIỂN CÓ PHÁT XUNG (LQR={sum_xung_lqr:.2f}, LQG={sum_xung_lqg:.2f} xung/s) — "
+                    f"xem cột '% cải thiện' và 'Kết luận' để đối chiếu LQR vs LQG.{vb_note}{stm32_obs_note}"
+                )
+                self.lbl_lqr_warn.configure(bg="#E3F2FD", fg="#0D47A1")
+            self.var_lqr_warn.set(msg)
 
     def nap_cac_log_thuc_nghiem(self, paths: List[Path]) -> None:
         for p in paths:

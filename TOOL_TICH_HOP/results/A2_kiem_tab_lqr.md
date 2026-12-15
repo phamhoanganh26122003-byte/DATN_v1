@@ -44,7 +44,35 @@ Mỗi động cơ bước chạy mặc định `400 step/vòng`, qua hộp số 
 ### (c) Chế độ `0 Quan sát` vs `1 Áp dụng`
 - Radio `0 Quan sát / 1 Áp dụng` trên Tab 3 dùng để chuẩn bị gói lệnh `SET_CTRL_MODE (=22)` gửi xuống STM32 khi chạy thật; còn hàm `mo_phong_3_che_do` luôn giả lập với trạng thái áp dụng xung bù (`ap_dung = 1` cho `LQR` và `LQG`) để đánh giá khả năng của bộ điều khiển. Trong giao diện mới đã ghi chú rõ điều này ở khung `Chế độ STM32` và trong dải cảnh báo dưới bảng.
 
-*(Ghi chú chênh lệch số nền giữa 2 ảnh: ảnh cũ `A2_tab_lqr_lqg.png` hiển thị bảng theo cửa sổ mẫu `60s / 359,7s` (`TCP RMS = 0,05066 mm`, `LQG u RMS max = 0,694 mrad`), còn ảnh mới `A2_tab_lqr_lqg_v2.png` dùng cửa sổ `120s / 359,7s` đồng bộ với phần vẽ toàn mẫu `120s` (`TCP RMS = 0,04632 mm`, `LQG u RMS max = 0,741 mrad`), cả 3 chế độ vẫn trùng nhau với `Tổng xung_bu/s = 0,00`.)*
+*(Ghi chú chênh lệch số nền giữa 2 ảnh: ảnh cũ `A2_tab_lqr_lqg.png` hiển thị bảng theo cửa sổ mẫu `60s / 359,7s` (`TCP RMS = 0,05066 mm`, `LQG u RMS max = 0,694 mrad`), còn ảnh mới `A2_tab_lqr_lqg_v2.png` ở bản `LENH_08b` chạy mặc định **TOÀN PHA `359,7s`** (`TCP RMS = 0,10904 mm`, `TCP max = 0,16474 mm`, `LQG u RMS max = 0,587 mrad`, thanh tiến trình `100% (359.7s)`), cả 3 chế độ vẫn trùng nhau với `Tổng xung_bu/s = 0,00`.)*
+
+### 1.4 Giải thích LQG xấu hơn KHÔNG khi có nhiễu động cơ `2 mrad` (`2,57201` vs `2,39075 mm`, `+7,58%`) dù `Tổng xung_bu/s = 0,70`
+
+Kiểm chứng chéo trên pha viết `20s` đầu của chữ `A` (`V42.4`, `50/10`, nhiễu bậc thang phía động cơ `d_motor = +2,0 mrad` ở cả 6 khớp):
+
+1. **Loại trừ `tau_ff = 0` và loại trừ khâu lượng tử bước**:
+   - Chạy `Bật +BT` với `tau_ff = 0` (`2,57201 mm`) và `tau_ff != 0` (`use_tau_lqg=True`, `2,57201 mm`) cho kết quả giống hệt nhau;
+   - Tắt khâu lượng tử (`quantize=False`) còn xấu hơn: `LQG TCP RMS = 2,65341 mm` (`+10,99%` so với `KHONG = 2,39075 mm`), trong khi `LQR` cải thiện từ `1,61603 mm` xuống `1,55892 mm`.
+   -> Nguyên nhân nằm ở **tín hiệu `u` liên tục do Kalman + LQG v2 tạo ra** khi xuất hiện nhiễu phía động cơ, không phải do `tau_ff=0` hay lượng tử bước.
+2. **Vì sao `Tổng xung_bu/s` chỉ `0,70/s` mà lại làm `TCP RMS` tăng `+0,181 mm` (`+7,58%`)?**
+   - Chỉ số `Tổng xung_bu/s` đếm **số lần nhảy bậc `|Δhold|` mỗi giây**, chứ không phải giá trị giữ nguyên `hold`. Trong `20s`:
+     - Khớp `J4` nhảy `hold = 0 -> +1` (`1` bước = `+0,476 mrad`) ngay đầu đoạn và **giữ chốt `hold = +1` suốt ~20s** (`0,05 xung/s`);
+     - Khớp `J5` nhảy `hold = 0 -> +1` (`1` bước = `+0,748 mrad`) và **giữ chốt `hold = +1` suốt ~20s** (`0,05 xung/s`);
+     - Tổng cộng `14` bước chuyển trên cả `20s` chia cho `20s` = `0,70 xung/s`, nhưng `hold = +1` ở `J4` và `J5` mang **cùng dấu dương (`+`) với nhiễu động cơ `+2,0 mrad`**, tức là **bù ngược chiều — cộng thêm sai lệch**: sai số trung bình góc tải `mean(q_load - q_ref)` tăng từ `2,0029 -> 2,4785 mrad` ở `J4` và từ `1,9795 -> 2,7264 mrad` ở `J5`!
+3. **Cơ chế định lượng trong Kalman Observer (`lqg_gains_v2.h`)**:
+   - Bộ quan sát 6 trạng thái của `lqg_gains_v2.h` (`[q_m, q_l, w_m, w_l, d_load, u_prev]`) chỉ mô hình hóa **nhiễu tải `d_load`** (với `L_4,0` lớn ở `J4..J6`), **không có trạng thái nhiễu bước phía động cơ `d_motor`**. Khi encoder đo `e0 = y_q - v0` dương đều `~+2,0 mrad` (`w_m = 0`), Kalman kéo lệch vận tốc ước lượng `w_m_hat` về âm sâu (`-248` đến `-393 mrad/s`) và đẩy `d_load_hat` lên rất dương (`+5,27` ở `J4`, `+22,35` ở `J5`):
+   - Phân tích từng số hạng `-K[j,c] * mean(x_hat[j,c])` (mrad) trung bình trên `20s`:
+
+| Khớp | `q_m` (`-K₀x̂₀`) | `q_l` (`-K₁x̂₁`) | `w_m` (`-K₂x̂₂`) | `w_l` (`-K₃x̂₃`) | `d_load` (`-K₄x̂₄`) | `u_prev` (`-K₅x̂₅`) | Tổng `u_mean` (mrad) | `hold_end` (step) | Ngưỡng 1 xung (mrad) | Hệ quả với nhiễu `+2 mrad` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| J1 | -0,1808 | -0,2839 | +0,0754 | +0,5544 | -0,0194 | -0,0084 | **+0,1373** | 0 | 0,6545 | Không nhảy xung |
+| J2 | -0,6087 | +0,1100 | +0,3312 | +0,1563 | -0,0016 | +0,0009 | **-0,0120** | 0 | 0,1683 | Gần triệt tiêu |
+| J3 | -1,0138 | +0,5236 | +0,4804 | +0,0392 | -0,0018 | -0,0023 | **+0,0252** | 0 | 0,1178 | Gần triệt tiêu |
+| **J4** | -2,3282 | **+2,4681** | **+0,7947** | +0,0059 | -0,0540 | -0,2051 | **+0,6814** | **+1** | 0,3570 | **Dương ngược chiều -> `+0,476 mrad` vào lỗi!** |
+| **J5** | -2,7367 | **+3,1775** | **+0,8605** | -0,0003 | -0,2390 | -0,2402 | **+0,8220** | **+1** | 0,5610 | **Dương ngược chiều -> `+0,748 mrad` vào lỗi!** |
+| J6 | -0,1887 | -0,6557 | +0,0011 | +0,1074 | -1,2725 | +0,0411 | **-1,9674** | 0 | 11,7810 | Đúng chiều nhưng `< ngưỡng 11,78` |
+
+   - Trên `J4` (`K = [1,0979, -1,2010, ...]`) và `J5` (`K = [1,1472, -1,2369, ...]`), hệ số vị trí tải `K_1` âm (`K_0 + K_1 < 0`) nên số hạng tải `q_l` và số hạng lệch `w_m` cộng dồn sang dấu **dương**, lấn át phản hồi vị trí động cơ `-K_0 q_m`. Khi tăng vi bước lên `1/8–1/16`, cả `J1`, `J4`, `J5` đều phát xung dương nhiều hơn nên `LQG_v2_fw(tau=0)` vẫn xấu hơn `KHONG` (`-9%..-12%`, xem Mục 5), chứng minh rõ đây là **lệch mô hình nhiễu của Kalman v2 đối với step disturbance phía động cơ**, không phải lỗi code mô phỏng hay do lượng tử bước. (Ở mô hình thực `nhieu_dc = 0` và `+BT`, LQG v2 tập trung chống nhiễu/rung tải và giữ ổn định 216/216 như nghiệm thu C4.)
 
 ---
 
@@ -52,7 +80,7 @@ Mỗi động cơ bước chạy mặc định `400 step/vòng`, qua hộp số 
 
 | Hạng mục | Trước (`ket_qua/A2_tab_lqr_lqg.png`) | Sau (`ket_qua/A2_tab_lqr_lqg_v2.png`) |
 |---|---|---|
-| **Bị kẹt 20s đầu** | Chỉ mô phỏng & vẽ `20s` đầu | Mô phỏng & vẽ **toàn bộ pha chọn** (chia khối `<= 25s`, giảm mẫu vẽ ổn định), có ô nhập **`t từ (s)` / `đến:` / `Áp dụng` / `Toàn pha`** + thanh **`NavigationToolbar2Tk`** (pan/zoom/lưu hình) |
+| **Bị kẹt 20s đầu** | Chỉ mô phỏng & vẽ `20s` đầu | Mô phỏng & vẽ **TOÀN PHA mặc định** (chia khối `<= 30s`, giảm mẫu vẽ ổn định + thanh tiến trình `%`), có ô nhập **`t từ (s)` / `đến:` / `Áp dụng` / `Toàn pha`** + thanh **`NavigationToolbar2Tk`** (pan/zoom/lưu hình) |
 | **Tách 3 đường `KHONG / LQR / LQG`** | 3 đường chồng lên nhau (đỏ phủ xanh) | Tách màu/nét/z-order rõ: `KHONG` xám xanh nét liền, `LQR` xanh lam nét đứt-chấm, `LQG` đỏ nét chấm, kèm 3 ô tick ẩn/hiện **`KHÔNG / LQR / LQG`** |
 | **Nhiễu răng cưa lượng tử `v`, `e_q`** | Răng cưa encoder dày đặc che xu hướng | Mặc định bật **`Lọc xu hướng (TB trượt)`** (không trễ pha) + ô tick tùy chọn **`Đường gốc (răng cưa)`** |
 | **Chọn khớp vẽ** | Chỉ 1 khớp `J1..J6` | Thêm **`Tất cả 6 khớp`** vẽ lưới `2x3` (`e_q` các khớp) ngay trong Tab 3 |
@@ -73,7 +101,7 @@ Vì nguyên nhân gốc là **giới hạn vật lý 1 bước động cơ = `0,
 
 ## 4. Lệnh tái tạo & kiểm chứng
 
-Chụp lại ảnh Tab 3 (`A2_tab_lqr_lqg_v2.png`) và chạy test `test_a2_tab_lqr.py`:
+Chạy quét vi bước mô phỏng (`A2_vi_buoc_mo_phong.csv`) và toàn bộ `pytest`:
 ```powershell
 $env:TCL_LIBRARY='C:\Users\ADMIN\AppData\Local\Programs\Python\Python314\tcl\tcl8.6'
 $env:TK_LIBRARY='C:\Users\ADMIN\AppData\Local\Programs\Python\Python314\tcl\tk8.6'
@@ -82,5 +110,61 @@ $env:OMP_NUM_THREADS='1'
 $env:MKL_NUM_THREADS='1'
 $env:PYTHONDONTWRITEBYTECODE='1'
 $env:PYTHONPATH='E:\GitHub\DATN_v1\TOOL_TICH_HOP\results\host_build\deps'
+E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\quet_vi_buoc_mo_phong.py
 E:\datn\.venv\Scripts\python.exe -m pytest -v --tb=short E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests
 ```
+
+---
+
+## 5. Khảo sát tham số mô phỏng `vi_buoc` (1, 2, 4, 8, 16) — CHỈ MÔ PHỎNG
+
+Nguồn số liệu: [`results/A2_vi_buoc_mo_phong.csv`](file:///E:/GitHub/DATN_v1/TOOL_TICH_HOP/results/A2_vi_buoc_mo_phong.csv) (`90` dòng = `2` bài × `5` vi bước × `3` mức nhiễu động cơ × `3` chế độ; chạy ở `50/10`, `V42.4`, `Bù trước = TẮT`, `tau_ff = TẮT`, `quantize = True`, `delay = 0,48 ms`, `c_fast_used = True` khớp Python `< 1e-14`).
+
+> **CẢNH BÁO AN TOÀN QUAN TRỌNG (KHÔNG TỰ ÁP DỤNG RA FIRMWARE/MOVE)**:  
+> Mục này chỉ thay đổi `DQ_STEP` bên trong mô phỏng `mo_phong_3_che_do(..., vi_buoc=...)` để người dùng so sánh hiệu quả điều khiển trước khi quyết định phần cứng driver. Nếu đổi driver thật từ cấu hình hiện tại (`400 step/vòng` = `vi_buoc = 2`) sang vi bước **`1/8` (`1600 step/vòng`)** hoặc **`1/16` (`3200 step/vòng`)**, tổng số xung trên giây tăng **4×–8×**: bắt buộc phải đồng bộ quy đổi `MOTOR_STEP_PULSES_PER_REV`, `CAP_MAX_RATE`, `CAP_MAX_ACCEL` và kiểm tra giới hạn chu kỳ **`Timer4` (≤ 29 000)** trên firmware trước khi chạy thật.
+
+### Bảng 5.1 — Bài `A` (`"A"`, `40 mm`, `V42.4`, `50/10`, `dt = 0,02 s`, toàn pha viết `359,72 s`)
+
+| Nhiễu ĐC | `vi_buoc` (`step/vòng`) | `KHONG` RMS (mm) | `LQR` RMS (mm) | `LQR` % cải thiện | `LQR xung/s` (`% > ngưỡng`) | `LQG` RMS (mm) | `LQG` % cải thiện | `LQG xung/s` (`% > ngưỡng`) |
+|---:|---|---:|---:|---:|---|---:|---:|---|
+| `0 mrad` | `1 (200)` | 0,10904 | 0,10904 | `+0,00%` | `0,00` (`0,0% / max 0,0%`) | 0,10904 | `+0,00%` | `0,00` (`0,0% / max 0,0%`) |
+| `0 mrad` | `2 (400)` *(mặc định)* | 0,10904 | 0,10904 | `+0,00%` | `0,00` (`0,0% / max 0,0%`) | 0,10904 | `+0,00%` | `0,00` (`0,0% / max 0,0%`) |
+| `0 mrad` | `4 (800)` | 0,10904 | 0,10844 | `+0,56%` | `20,48` (`0,2% / max 1,0%`) | 0,10904 | `+0,00%` | `0,00` (`0,0% / max 0,0%`) |
+| `0 mrad` | `8 (1600)` | 0,10904 | 0,10340 | **`+5,17%`** | `487,83` (`5,0% / max 18,3%`) | 0,10904 | `+0,00%` | `0,00` (`0,0% / max 0,0%`) |
+| `0 mrad` | `16 (3200)` | 0,10904 | **0,10006** | **`+8,24%`** | `1436,88` (`16,6% / max 53,9%`) | 0,11053 | `-1,36%` | `68,64` (`3,1% / max 15,6%`) |
+| `1 mrad` | `1 (200)` | 1,23623 | 1,04926 | `+15,12%` | `102,31` (`17,9% / max 99,9%`) | 1,23623 | `+0,00%` | `0,01` (`0,0% / max 0,0%`) |
+| `1 mrad` | `2 (400)` *(mặc định)* | 1,23623 | 0,94996 | `+23,16%` | `351,12` (`35,3% / max 100%`) | 1,30298 | `-5,40%` | `0,01` (`16,7% / max 100%`) |
+| `1 mrad` | `4 (800)` | 1,23623 | 0,84215 | `+31,88%` | `510,61` (`55,7% / max 100%`) | 1,33144 | `-7,70%` | `0,04` (`33,3% / max 100%`) |
+| `1 mrad` | `8 (1600)` | 1,23623 | 0,78441 | **`+36,55%`** | `937,97` (`83,1% / max 100%`) | 1,34752 | `-9,00%` | `6,61` (`33,7% / max 100%`) |
+| `1 mrad` | `16 (3200)` | 1,23623 | **0,77037** | **`+37,68%`** | `2498,06` (`83,3% / max 100%`) | 1,38812 | `-12,29%` | `63,15` (`44,7% / max 100%`) |
+| `2 mrad` | `1 (200)` | 2,42416 | 1,86536 | `+23,05%` | `296,69` (`35,2% / max 100%`) | 2,55864 | `-5,55%` | `0,01` (`16,7% / max 100%`) |
+| `2 mrad` | `2 (400)` *(mặc định)* | 2,42416 | 1,66122 | `+31,47%` | `204,41` (`54,3% / max 100%`) | 2,61119 | `-7,72%` | `0,04` (`33,3% / max 100%`) |
+| `2 mrad` | `4 (800)` | 2,42416 | 1,52384 | `+37,14%` | `292,85` (`83,3% / max 100%`) | 2,70659 | `-11,65%` | `0,12` (`33,3% / max 100%`) |
+| `2 mrad` | `8 (1600)` | 2,42416 | 1,49212 | **`+38,45%`** | `1034,63` (`83,3% / max 100%`) | 2,71887 | `-12,16%` | `20,04` (`40,0% / max 100%`) |
+| `2 mrad` | `16 (3200)` | 2,42416 | **1,46230** | **`+39,68%`** | `2302,97` (`83,3% / max 100%`) | 2,69691 | `-11,25%` | `129,52` (`74,0% / max 100%`) |
+
+### Bảng 5.2 — Bài `B12` (`"HOA QUẢ"`, `40 mm`, `V42.4`, `50/10`, `dt = 0,03 s`, toàn pha viết `2962,80 s`)
+
+| Nhiễu ĐC | `vi_buoc` (`step/vòng`) | `KHONG` RMS (mm) | `LQR` RMS (mm) | `LQR` % cải thiện | `LQR xung/s` (`% > ngưỡng`) | `LQG` RMS (mm) | `LQG` % cải thiện | `LQG xung/s` (`% > ngưỡng`) |
+|---:|---|---:|---:|---:|---|---:|---:|---|
+| `0 mrad` | `1 (200)` | 0,12676 | 0,12676 | `+0,00%` | `0,00` (`0,0% / max 0,0%`) | 0,12676 | `+0,00%` | `0,00` (`0,0% / max 0,0%`) |
+| `0 mrad` | `2 (400)` *(mặc định)* | 0,12676 | 0,12676 | `+0,00%` | `0,00` (`0,0% / max 0,0%`) | 0,12676 | `+0,00%` | `0,00` (`0,0% / max 0,0%`) |
+| `0 mrad` | `4 (800)` | 0,12676 | 0,12471 | `+1,62%` | `22,39` (`0,2% / max 1,2%`) | 0,12676 | `+0,00%` | `0,00` (`0,0% / max 0,0%`) |
+| `0 mrad` | `8 (1600)` | 0,12676 | 0,12083 | **`+4,68%`** | `477,67` (`4,9% / max 19,6%`) | 0,12676 | `-0,00%` | `0,00` (`0,0% / max 0,0%`) |
+| `0 mrad` | `16 (3200)` | 0,12676 | **0,11560** | **`+8,80%`** | `1279,26` (`18,1% / max 60,4%`) | 0,13226 | `-4,34%` | `77,67` (`4,8% / max 18,0%`) |
+| `1 mrad` | `1 (200)` | 1,28456 | 1,09200 | `+14,99%` | `107,46` (`17,9% / max 100%`) | 1,28456 | `+0,00%` | `0,00` (`0,0% / max 0,0%`) |
+| `1 mrad` | `2 (400)` *(mặc định)* | 1,28456 | 0,99626 | `+22,44%` | `350,31` (`35,4% / max 100%`) | 1,34205 | `-4,48%` | `0,00` (`16,7% / max 100%`) |
+| `1 mrad` | `4 (800)` | 1,28456 | 0,88041 | `+31,46%` | `525,46` (`56,4% / max 100%`) | 1,37919 | `-7,37%` | `0,01` (`33,3% / max 100%`) |
+| `1 mrad` | `8 (1600)` | 1,28456 | 0,81933 | **`+36,22%`** | `879,51` (`83,1% / max 100%`) | 1,39975 | `-8,97%` | `5,85` (`33,7% / max 100%`) |
+| `1 mrad` | `16 (3200)` | 1,28456 | **0,80370** | **`+37,43%`** | `2050,21` (`83,3% / max 100%`) | 1,43979 | `-12,08%` | `82,18` (`44,2% / max 100%`) |
+| `2 mrad` | `1 (200)` | 2,52126 | 1,95439 | `+22,48%` | `304,29` (`35,2% / max 100%`) | 2,63677 | `-4,58%` | `0,00` (`16,7% / max 100%`) |
+| `2 mrad` | `2 (400)` *(mặc định)* | 2,52126 | 1,72995 | `+31,39%` | `217,53` (`54,3% / max 100%`) | 2,70715 | `-7,37%` | `0,01` (`33,3% / max 100%`) |
+| `2 mrad` | `4 (800)` | 2,52126 | 1,59133 | `+36,88%` | `266,74` (`83,3% / max 100%`) | 2,80185 | `-11,13%` | `0,01` (`33,3% / max 100%`) |
+| `2 mrad` | `8 (1600)` | 2,52126 | 1,55746 | **`+38,23%`** | `888,14` (`83,3% / max 100%`) | 2,82168 | `-11,92%` | `14,44` (`39,6% / max 100%`) |
+| `2 mrad` | `16 (3200)` | 2,52126 | **1,52799** | **`+39,40%`** | `2024,16` (`83,3% / max 100%`) | 2,79044 | `-10,68%` | `100,47` (`73,9% / max 100%`) |
+
+### Kết luận hỗ trợ quyết định cho người dùng
+1. **Đổi driver sang vi bước `1/8` (`1600`) hoặc `1/16` (`3200`) CÓ ích rõ cho `LQR` — điểm ngọt kỹ thuật là `1/8`**:
+   - Trên quỹ đạo êm không nhiễu (`0 mrad`), `LQR` bắt đầu vượt vùng chết ở `1/4` (`+0,56..+1,62%`), rõ rệt ở **`1/8`** (`+5,17%` ở `A`, `+4,68%` ở `B12`, `~480 xung/s`, `PSD e_v` giữ nguyên `0,0475 / 0,0330`), lên `1/16` tăng thêm lên `+8,24% / +8,80%` nhưng tần suất bù tăng gần 3× (`1279..1437 xung/s`).
+   - Khi có nhiễu động cơ `1–2 mrad`, chuyển từ `1/2 (400)` lên `1/8 (1600)` giúp `LQR` cải thiện từ **`+23% -> +36,5%`** (ở `1 mrad`) và **`+31,4% -> +38,4%`** (ở `2 mrad`); lên `1/16` chỉ lời thêm ~`1%` nữa (`+37,7% / +39,7%`).
+2. **Không đổi driver chỉ để cứu `LQG_v2` trước nhiễu bước phía động cơ**: dù tăng lên `1/16`, `LQG_v2_fw(tau=0)` vẫn xấu hơn `KHONG` (`-11%..-12%`) do Kalman không có trạng thái nhiễu động cơ `d_motor` (Mục 1.4). Nếu cần bật phản hồi để chống trượt/lệch bước phía động cơ trên phần cứng hiện tại, **`LQR v2`** là bộ điều khiển phù hợp hơn.
