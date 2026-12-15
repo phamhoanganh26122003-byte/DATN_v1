@@ -1,6 +1,7 @@
 """Unit test cho bộ kiểm MOVE firmware (2a) và lập lịch không giãn đều (2b) — LENH_ANTIGRAVITY_07."""
 from __future__ import annotations
 
+import gc
 import os
 from pathlib import Path
 import sys
@@ -29,10 +30,27 @@ from tich_hop.lap_lich_khong_deu import (  # noqa: E402
     CHO_PHEP_LAP_LICH_KHONG_DEU,
     MAX_POINTS_LIMIT,
     MAX_SEGMENTS_TIMER4,
+    do_sai_so_but_xuong_theo_s,
     do_sai_so_hinh_hoc_quy_dao,
     do_toc_do_dau_but_tren_giay,
+    do_toc_do_video_nguon,
     lap_ke_hoach_khong_deu,
 )
+
+_QD_CACHE = {}
+
+
+def _lay_qd_mau(ky_tu: str):
+    if ky_tu not in _QD_CACHE:
+        _QD_CACHE[ky_tu] = tao_quy_dao(ky_tu, co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.4"})
+        v21 = sys.modules.get("core.v21_plan")
+        if v21 is not None:
+            for attr in ("_PLAN_CACHE", "_IK_CACHE"):
+                obj = getattr(v21, attr, None)
+                if isinstance(obj, dict):
+                    obj.clear()
+        gc.collect()
+    return _QD_CACHE[ky_tu]
 
 
 def test_2a_bat_dung_reason_3_5_7():
@@ -75,7 +93,7 @@ def test_2a_bat_dung_reason_3_5_7():
 
 
 def test_2a_ke_hoach_fit_timing_hien_co_0_loi():
-    qd = tao_quy_dao("A", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.4"})
+    qd = _lay_qd_mau("A")
     for a_rps2 in (50.0, 10.0):
         kh = kiem_tra_quy_dao(qd, v_max_rps=50.0, a_max_rps2=a_rps2, dt_s=0.02, che_do_lap_lich="fit_timing")
         assert kh.ok
@@ -95,7 +113,7 @@ def test_2a_ke_hoach_fit_timing_hien_co_0_loi():
 
 def test_2b_co_mac_dinh_tat():
     assert CHO_PHEP_LAP_LICH_KHONG_DEU is False
-    qd = tao_quy_dao("A", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.4"})
+    qd = _lay_qd_mau("A")
     try:
         lap_ke_hoach_khong_deu(qd, v_max_rps=50.0, a_max_rps2=50.0)
         raise AssertionError("Phải từ chối khi không bật cờ CHO_PHEP_LAP_LICH_KHONG_DEU")
@@ -104,7 +122,7 @@ def test_2b_co_mac_dinh_tat():
 
 
 def test_2b_chu_A_va_H_nhanh_hon_0_loi_2a_va_trung_hinh_hoc():
-    qd_a = tao_quy_dao("A", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.4"})
+    qd_a = _lay_qd_mau("A")
     for a_rps2 in (50.0, 10.0):
         kh_cu = kiem_tra_quy_dao(qd_a, v_max_rps=50.0, a_max_rps2=a_rps2, dt_s=0.02, che_do_lap_lich="fit_timing")
         kh_moi = lap_ke_hoach_khong_deu(qd_a, bat_co=True, v_max_rps=50.0, a_max_rps2=a_rps2, dt_s=0.02)
@@ -157,7 +175,7 @@ def test_2b_chu_A_va_H_nhanh_hon_0_loi_2a_va_trung_hinh_hoc():
         assert err_goc["z_but_xuong_moi_max_mm"] < 0.0
 
     # Chữ H V42.4 từng lỗi >100k mẫu ở fit_timing do dt nguồn 5e-6s -> lập lịch mới phải OK
-    qd_h = tao_quy_dao("H", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.4"})
+    qd_h = _lay_qd_mau("H")
     kh_h = lap_ke_hoach_khong_deu(qd_h, bat_co=True, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02)
     assert kh_h.ok
     assert kh_h.info["kiem_2a_fw"]["so_loi"] == 0
@@ -165,7 +183,7 @@ def test_2b_chu_A_va_H_nhanh_hon_0_loi_2a_va_trung_hinh_hoc():
 
 
 def test_2b_tran_toc_do_tren_giay_mac_dinh_tat_va_khi_bat():
-    qd_a = tao_quy_dao("A", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.4"})
+    qd_a = _lay_qd_mau("A")
     z_lim = float(qd_a.xyz_mm[qd_a.but_xuong, 2].max()) + 1.0
 
     # Mặc định v_giay_max_mm_s=None (TẮT) -> không giới hạn tốc độ bút trên giấy
@@ -196,5 +214,28 @@ def test_2b_tran_toc_do_tren_giay_mac_dinh_tat_va_khi_bat():
     assert vd_cap["v_giay_max_mm_s"] <= 7.0
     assert kh_cap.phase_durations_s[1] > kh_topp.phase_durations_s[1]
     assert kh_cap.phase_durations_s[1] < 111.12
+
+
+def test_2b_hinh_hoc_but_xuong_theo_s_va_toc_do_video():
+    for ch in ("A", "Ă", "Ê", "H"):
+        qd = _lay_qd_mau(ch)
+        vv = do_toc_do_video_nguon(qd)
+        assert 10.0 <= vv["v_video_p50_mm_s"] <= 120.0
+        assert vv["v_video_p95_mm_s"] >= vv["v_video_p50_mm_s"]
+
+        for vg in (None, vv["v_video_p95_mm_s"]):
+            kh = lap_ke_hoach_khong_deu(
+                qd, bat_co=True, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02, v_giay_max_mm_s=vg
+            )
+            assert kh.ok
+            assert kh.info["kiem_2a_fw"]["so_loi"] == 0
+            assert kh.info["kiem_2a_pc"]["so_loi"] == 0
+            n1, n2, _ = kh.phase_points
+            i0 = max(0, n1 - 1)
+            pts_d2 = kh.points[i0 : i0 + n2]
+            ss = do_sai_so_but_xuong_theo_s(qd, pts_d2)
+            assert ss["max_dz_but_xuong_mm"] <= 0.020
+            assert ss["max_dxy_but_xuong_mm"] <= 0.050
+
 
 

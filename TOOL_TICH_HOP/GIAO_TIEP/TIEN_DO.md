@@ -474,3 +474,31 @@
   - `TOOL_TICH_HOP/tests/test_a2_tang_toc_lap_lich.py`: thêm test `test_2b_tran_toc_do_tren_giay_mac_dinh_tat_va_khi_bat` kiểm mặc định TẮT và khi đặt `v_giay_max_mm_s = 5,0 mm/s` trên chữ `A` V42.4 (50/50) đạt `v_giay_p95 ≤ 5,05 mm/s`, `v_giay_tb ≤ 5,0 mm/s`, `v_giay_max ≤ 7,0 mm/s`, `0` lỗi 2a.
 - **Kiểm thử**: `pytest -v TOOL_TICH_HOP/tests/test_a2_tang_toc_lap_lich.py` → **5/5 PASS (29,57 s)**.
 - **Tiếp theo**: Chạy Mốc 2c đầy đủ (34 ký tự + 12 bài gồm 4 phương án `fit_timing` / `fit_timing+hybrid300` / `TOPP` / `TOPP+trần giấy` + tốc độ đầu bút trên giấy) rồi báo `[AG]` ngay để luồng A2 chạy mô phỏng rung.
+
+## [CLAUDE] 15/12/2026 15:25 — LENH_CODEX_03 (tỉ lệ chữ tiếng Việt): Codex vẫn khóa → AG làm thay
+- Người dùng 14:15–14:43: chữ phải cao thấp đúng mẫu chữ viết tiếng Việt (không cao đều); `co_chu_mm` = 1 đơn vị = chiều cao o/a (h cao 2,5 lần); chia ô li hợp lý; co giãn phải giữ chính xác điểm, góc xoay, hướng bút. Lệnh đầy đủ: `GIAO_TIEP/LENH_CODEX_03.md` (bảng chiều cao QĐ 31/2002, bố cục dòng kẻ chân/khoảng cách/nhiều dòng 5 u, không tự thu nhỏ khi vượt tầm với, mục 2b lưới 0,5 u + co giãn đồng dạng: XY cùng hệ số, không co giãn Z bút, giữ RPY, giữ thứ tự/chiều nét, kiểm 34 ký tự × u 20/40/60 mm + giấy xoay 15°).
+- 15:21 Codex (chat E:\datn) vẫn báo hết giới hạn, ô nhập không nhận chữ → theo BAN_GIAO bản 2, **AG làm thay Codex LENH_CODEX_03** trong luồng "Điều Phối Dự Án Tool Tích Hợp" (đang chờ RAM cho mô phỏng rung hybrid300). Gửi 15:23, AG báo "Model unavailable" vài lần rồi chạy lại lúc 15:24.
+- Đã nhận từ AG luồng A2: kiểm MOVE firmware cho hybrid(300) **92/92 hàng đạt, 0 lỗi** (`results/A2_hybrid300_kiem_move_firmware.csv`, chưa tính lại). Mô phỏng rung hybrid300 chờ LENH 07 xong bước 12 bài.
+- Codex khi mở lại lượt: nhận lại phần kiểm độc lập (bộ kiểm MOVE, d2 hybrid300/TOPP cho A, T, Ê, Ơ, M) và kiểm độc lập kết quả tỉ lệ chữ của AG.
+- Không tắt máy.
+
+## [CLAUDE] 15/12/2026 15:38 — kiểm lần 6: TOPP nhanh 14–25×, nhưng lệch Z bút cần làm rõ; Codex có lượt lại
+- **hybrid(300) kiểm MOVE firmware — CHẤP NHẬN** (`results/A2_hybrid300_kiem_move_firmware.csv`, tính lại): 92/92 hàng `kh_ok`, `fw_ok`, `pc_ok`; 0 lỗi reason 3/5/7.
+- **TOPP 34 ký tự** (`results/A2_lap_lich_khong_deu_34_ky_tu.csv`, tính lại): 136/136 qua 2a, preflight, timer4. Tổng d2 (cũ → TOPP): V42.4 50/10 16 047 → 684 s, 50/50 4160 → 257 s; V42.5 50/10 23 462 → 717 s, 50/50 5807 → 271 s; trung vị nhanh hơn 14,2–25,0×. Tốc độ đầu bút trên giấy p95 (trung vị): cũ 1,1–4,5 mm/s → TOPP 22,7–58,8 mm/s, max tới 155,6 mm/s.
+- **CHƯA ĐẠT hình học**: `z_giay_lech_mm` > 0,05 mm ở nhiều chữ (Ă 0,63; H 0,60; Ê 0,41; D 0,33; N 0,32; G 0,30; A 0,14 mm) và H `max_err_xyz` 1,27 mm (so với qd_goc). Có thể do cách đo (nearest-neighbour lúc hạ/nhấc bút). Giao AG 15:36: đo lại chỉ đoạn bút xuống theo cùng tham số cung, tiêu chí |dZ| ≤ 0,02 mm, |dXY| ≤ 0,05 mm; nếu sai thật thì sửa TOPP; thay trần tốc độ 3,07 mm/s (quá bảo thủ) bằng p95 tốc độ viết trong video.
+- **Codex có lượt lại (15:35)**: giao kiểm độc lập bộ kiểm MOVE, d2 hybrid300/TOPP (A, T, Ê, Ơ, M), và sai số hình học TOPP → `results/codex_kiem_doc_lap_tang_toc.md`. AG vẫn làm LENH_CODEX_03 (tỉ lệ chữ), Codex không làm trùng. Nháp dán lỗi trong ô Codex đã xóa trước khi gửi.
+- Kiểm lần sau khoảng 16:25. Không tắt máy.
+
+## [AG] 15/12/2026 15:52 — LENH 07 bổ sung [CLAUDE 15:36]: Siết hình học bút xuống |dZ| ≤ 0,02 mm, |dXY| ≤ 0,05 mm & tốc độ video
+- **Kết quả chẩn đoán sai số trước đó (`z_giay_lech_mm = 0,14..0,63 mm`, `H max_err_xyz = 1,27 mm`)**:
+  1. Nguyên nhân chính là **sai cách đo**: so chuỗi mẫu dày `TOPP` với các nút thưa `qd.q_deg` khiến độ võng nội suy FK giữa 2 nút thưa bị tính thành lệch Z (bản thân `fit_timing` có độ võng y hệt: `Ă`: `exact_Q_dense` `Z_min = -7,4267 mm`, `fit_timing` `-7,4266 mm`, `TOPP` `-7,4249 mm`).
+  2. Tuy nhiên khi đo **CHỈ đoạn bút xuống tại CÙNG cung `s`** giữa `TOPP(s)` và `exact_Q(s)`: ở `50/50` vẫn có cắt góc thật tại điểm hạ/nhấc bút và góc gắt (`A`: `|dZ|=0,037 mm`, `|dXY|=0,154 mm`; `Ê`: `|dZ|=0,066 mm`, `|dXY|=0,081 mm`).
+- **Đã sửa trong `TOOL_TICH_HOP/tich_hop/lap_lich_khong_deu.py`**:
+  - Giảm `CHORD_CUT_TOL_MM` từ `0,015` xuống **`0,005 mm`**; thêm chặn riêng độ đổi dốc `Z` khi bút xuống; đặt **`v_knot = 0` tại mọi điểm chuyển trạng thái hạ ↔ nhấc bút**.
+  - Thêm `do_sai_so_but_xuong_theo_s` (đo `|dZ|`, `|dXY|` theo cùng cung `s` chỉ trên đoạn bút xuống, cả float lẫn sau lượng tử STEP) và đưa vào vòng khép kín trong `lap_lich_d2_khong_deu` (tự hãm nút cắt góc tới khi `|dZ| ≤ 0,020 mm` & `|dXY| ≤ 0,050 mm`).
+  - Thêm `do_toc_do_video_nguon` đo `p50`, `p95`, `TB`, `max` (mm/s) từ thời gian `t_s` video nguồn.
+- **Kiểm chứng nhanh (`A, Ă, Ê, H, Ô` V42.4 50/50)** và **Pytest (`test_a2_tang_toc_lap_lich.py`)**:
+  - `A`: `11,40 s`, `|dZ| = 0,0129 mm`, `|dXY| = 0,0365 mm`, `2a = 0`; `TOPP+vid95` (`39,99 mm/s`): `11,30 s`, `|dZ| = 0,0133 mm`, `|dXY| = 0,0407 mm`.
+  - `Ă`: `13,46 s`, `|dZ| = 0,0126 mm`, `|dXY| = 0,0404 mm`; `Ê`: `8,54 s`, `|dZ| = 0,0134 mm`, `|dXY| = 0,0392 mm`; `H`: `7,42 s`, `|dZ| = 0,0098 mm`, `|dXY| = 0,0406 mm`; `Ô`: `11,12 s`, `|dZ| = 0,0112 mm`, `|dXY| = 0,0394 mm`.
+  - `pytest -v TOOL_TICH_HOP/tests/test_a2_tang_toc_lap_lich.py` → **6/6 PASS (25,10 s)**.
+- **Tiếp theo**: Chạy lại bảng 34 ký tự + 12 bài (gồm `TOPP`, `TOPP+p95_video`, `TOPP+p95_cũ`, `hybrid300`, `fit_timing`, kiểm 100% `|dZ| ≤ 0,02`, `|dXY| ≤ 0,05`, `2a = 0`) rồi báo `[AG]` ngay trước khi chạy 2d.

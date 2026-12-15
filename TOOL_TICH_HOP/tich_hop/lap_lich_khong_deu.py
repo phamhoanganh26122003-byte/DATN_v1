@@ -44,7 +44,9 @@ CHO_PHEP_LAP_LICH_KHONG_DEU: bool = False
 
 MAX_POINTS_LIMIT: int = 100_000
 MAX_SEGMENTS_TIMER4: int = 29_000
-CHORD_CUT_TOL_MM: float = 0.015
+CHORD_CUT_TOL_MM: float = 0.005
+PEN_DOWN_DZ_TOL_MM: float = 0.020
+PEN_DOWN_DXY_TOL_MM: float = 0.050
 
 
 def cho_phep_lap_lich_khong_deu(bat_co: Optional[bool] = None) -> bool:
@@ -179,7 +181,21 @@ def _tinh_tran_nut_va_doan(
                 denom = np.maximum(dt_s * mm_step_loc[need_geom] * sin_half[need_geom], 1e-12)
                 v_geom[need_geom] = (2.0 * CHORD_CUT_TOL_MM) / denom
 
-        v_knot[1:-1] = np.minimum.reduce([v_knot[1:-1], v_corner, v_curve, v_geom])
+        # Trần riêng bảo toàn cao độ Z khi bút xuống (tránh cắt góc Z > 0,02 mm)
+        dz_per_step = d_xyz[:, 2] / np.maximum(ds, 1e-12)
+        dz_turn = np.abs(dz_per_step[1:] - dz_per_step[:-1])
+        v_z_geom = np.full(m - 2, np.inf, dtype=np.float64)
+        need_z = dz_turn > 1e-7
+        if np.any(need_z):
+            v_z_geom[need_z] = (4.0 * 0.004) / np.maximum(dt_s * dz_turn[need_z], 1e-12)
+
+        v_knot[1:-1] = np.minimum.reduce([v_knot[1:-1], v_corner, v_curve, v_geom, v_z_geom])
+
+        # Dừng êm về 0 tại mọi điểm chuyển trạng thái hạ bút <-> nhấc bút để không cắt góc chuyển bút
+        if seg_pd is not None and len(seg_pd) == m - 1:
+            trans = np.asarray(seg_pd[:-1], dtype=bool) != np.asarray(seg_pd[1:], dtype=bool)
+            if np.any(trans):
+                v_knot[1:-1][trans] = 0.0
 
     return v_seg, a_seg, v_knot
 
@@ -435,6 +451,64 @@ def _kiem_tra_d2_va_tim_vi_pham(
     return (len(bad_indices) == 0) and res_fw.ok and res_pc.ok and bool(pf.get("is_valid", False)), sorted(set(bad_indices))
 
 
+def _tao_luoi_s_but_xuong(seg_pd: np.ndarray, s_knots: np.ndarray, n_sub: int = 10) -> np.ndarray:
+    """Tạo lưới tham số cung s phủ tất cả các đoạn bút xuống (gồm mọi nút và n_sub điểm trong đoạn)."""
+    pd_segs = np.flatnonzero(seg_pd)
+    if len(pd_segs) == 0:
+        return np.zeros((0,), dtype=np.float64)
+    fracs = np.linspace(0.0, 1.0, n_sub + 1, dtype=np.float64)
+    s0 = s_knots[pd_segs][:, None]
+    ds_pd = (s_knots[pd_segs + 1] - s_knots[pd_segs])[:, None]
+    s_mat = s0 + ds_pd * fracs[None, :]
+    return np.unique(s_mat.ravel())
+
+
+def _kiem_sai_so_but_xuong_noi_bo(
+    q_u: np.ndarray,
+    seg_pd: np.ndarray,
+    s_knots: np.ndarray,
+    s_eval: np.ndarray,
+    q_out: np.ndarray,
+    dh_thuan: Any,
+    *,
+    dz_lim_mm: float = 0.017,
+    dxy_lim_mm: float = 0.044,
+) -> Tuple[bool, List[int], float, float]:
+    """Kiểm sai số |dZ| và |dXY| trên chỉ các đoạn bút xuống tại cùng tọa độ s; trả (ok, bad_knots, max_dz, max_dxy)."""
+    s_grid = _tao_luoi_s_but_xuong(seg_pd, s_knots, n_sub=10)
+    if len(s_grid) == 0:
+        return True, [], 0.0, 0.0
+
+    q_exact = np.column_stack([np.interp(s_grid, s_knots, q_u[:, j]) for j in range(6)])
+    q_topp = np.column_stack([np.interp(s_grid, s_eval, q_out[:, j]) for j in range(6)])
+
+    # Chia khối nhẹ RAM khi lưới rất lớn
+    n_g = len(s_grid)
+    xyz_e = np.empty((n_g, 3), dtype=np.float64)
+    xyz_t = np.empty((n_g, 3), dtype=np.float64)
+    for st in range(0, n_g, 4096):
+        en = min(n_g, st + 4096)
+        xyz_e[st:en] = dh_thuan.fk_batch(np.radians(q_exact[st:en]))
+        xyz_t[st:en] = dh_thuan.fk_batch(np.radians(q_topp[st:en]))
+
+    dz = np.abs(xyz_t[:, 2] - xyz_e[:, 2])
+    dxy = np.linalg.norm(xyz_t[:, :2] - xyz_e[:, :2], axis=1)
+    max_dz = float(np.max(dz))
+    max_dxy = float(np.max(dxy))
+
+    bad_grid = np.flatnonzero((dz > dz_lim_mm) | (dxy > dxy_lim_mm))
+    if len(bad_grid) == 0:
+        return True, [], max_dz, max_dxy
+
+    # Ánh xạ mọi điểm lưới vượt ngưỡng về các nút gần nhất để giảm tốc cục bộ
+    s_bad = s_grid[bad_grid]
+    pos = np.searchsorted(s_knots, s_bad)
+    pos_lo = np.clip(pos - 1, 0, len(s_knots) - 1)
+    pos_hi = np.clip(pos, 0, len(s_knots) - 1)
+    bad_knots = sorted(set(pos_lo.tolist() + pos_hi.tolist()))
+    return False, bad_knots, max_dz, max_dxy
+
+
 def lap_lich_d2_khong_deu(
     q_d2_deg: np.ndarray,
     but_xuong: np.ndarray,
@@ -445,7 +519,7 @@ def lap_lich_d2_khong_deu(
     interval_us: int = 20000,
     max_points: int = MAX_POINTS_LIMIT,
     v_giay_max_mm_s: Optional[float] = None,
-    max_vong_cuc_bo: int = 25,
+    max_vong_cuc_bo: int = 35,
     max_vong_toan_cuc: int = 8,
     mods: Optional[Dict[str, Any]] = None,
 ) -> Tuple[np.ndarray, np.ndarray, Dict[str, Any]]:
@@ -503,6 +577,8 @@ def lap_lich_d2_khong_deu(
     best_pts: Optional[np.ndarray] = None
     best_pd: Optional[np.ndarray] = None
     ok_cuoi = False
+    last_dz_pd = 0.0
+    last_dxy_pd = 0.0
 
     for g_iter in range(max_vong_toan_cuc):
         g_scale = 0.88**g_iter
@@ -526,7 +602,6 @@ def lap_lich_d2_khong_deu(
 
             # Ánh xạ chính xác mặt nạ bút xuống trên đoạn & nút gốc
             pd_out = seg_pd[seg_idx].copy()
-            # Nếu mẫu rơi cực sát một nút có bút xuống (hoặc tại hai đầu), lấy nhãn nút
             at_start = alpha <= 1e-6
             at_end = alpha >= 1.0 - 1e-6
             if np.any(at_start):
@@ -542,8 +617,29 @@ def lap_lich_d2_khong_deu(
             best_pts = pts_d2
             best_pd = pd_out
             if ok_check:
-                ok_cuoi = True
-                break
+                ok_geom, bad_geom_knots, last_dz_pd, last_dxy_pd = _kiem_sai_so_but_xuong_noi_bo(
+                    q_u, seg_pd, s_knots, s_eval, q_out, dh_thuan
+                )
+                if ok_geom:
+                    ok_cuoi = True
+                    break
+                # Chưa đạt |dZ| <= 0,02 hoặc |dXY| <= 0,05 trên đoạn bút xuống -> hãm cục bộ tại đúng nút cắt góc
+                so_vong_cuc_bo += 1
+                for kh in bad_geom_knots:
+                    if 0 < kh < m_knots - 1:
+                        v_knot_cur[kh] *= 0.55
+                        # Nếu nút đã gần về 0 mà vẫn cắt góc qua 1 tick dt_s -> hạ gia tốc đoạn kề
+                        if kh - 1 >= 0 and kh < len(a_seg_cur):
+                            if v_knot_cur[kh] < 0.25 * max(a_seg_cur[kh - 1], a_seg_cur[kh]) * dt_s:
+                                a_seg_cur[kh - 1] *= 0.72
+                                a_seg_cur[kh] *= 0.72
+                                v_seg_cur[kh - 1] *= 0.88
+                                v_seg_cur[kh] *= 0.88
+                    if kh - 1 > 0:
+                        v_knot_cur[kh - 1] *= 0.78
+                    if kh + 1 < m_knots - 1:
+                        v_knot_cur[kh + 1] *= 0.78
+                continue
 
             so_vong_cuc_bo += 1
             # Giảm cục bộ trần nút/đoạn tại đúng các tick lỗi lượng tử hóa
@@ -581,7 +677,8 @@ def lap_lich_d2_khong_deu(
 
     if not ok_cuoi or best_pts is None or best_pd is None:
         raise RuntimeError(
-            f"Không hội tụ 0 lỗi 2a sau {max_vong_toan_cuc}x{max_vong_cuc_bo} vòng sửa ở dt_us={interval_us}"
+            f"Không hội tụ 0 lỗi 2a & hình học bút xuống ở dt_us={interval_us} "
+            f"(cuối: dZ={last_dz_pd:.4f}mm, dXY={last_dxy_pd:.4f}mm)"
         )
 
     return best_pts, best_pd, {
@@ -591,6 +688,8 @@ def lap_lich_d2_khong_deu(
         "so_vong_sua_toan_cuc": int(so_vong_toan_cuc),
         "dt_us": int(interval_us),
         "v_giay_max_mm_s": None if v_giay_max_mm_s is None else float(v_giay_max_mm_s),
+        "max_dz_but_xuong_mm": float(last_dz_pd),
+        "max_dxy_but_xuong_mm": float(last_dxy_pd),
     }
 
 
@@ -1122,4 +1221,129 @@ def do_toc_do_dau_but_tren_giay(
         "so_doan_but_xuong": int(len(v_pd)),
         "tong_chieu_dai_giay_mm": tot_l,
         "tong_thoi_gian_but_xuong_s": tot_t,
+    }
+
+
+def do_toc_do_video_nguon(qd: QuyDao) -> Dict[str, float]:
+    """Đo tốc độ viết thật từ thời gian video nguồn (`qd.t_s`, `qd.xyz_mm`) khi bút xuống (p50, p95, TB, max mm/s)."""
+    dt = np.diff(np.asarray(qd.t_s, dtype=np.float64))
+    xyz = np.asarray(qd.xyz_mm, dtype=np.float64)
+    pd = np.asarray(qd.but_xuong, dtype=bool)
+    dist = np.linalg.norm(np.diff(xyz, axis=0), axis=1)
+    # Lọc bỏ đoạn trùng/nhiễu dt <= 1e-4 s (ví dụ dt=5e-6s trong nguồn V42.4)
+    mask = pd[:-1] & pd[1:] & (dt > 1e-4)
+    if not np.any(mask):
+        return {
+            "v_video_p50_mm_s": 0.0,
+            "v_video_p95_mm_s": 0.0,
+            "v_video_tb_mm_s": 0.0,
+            "v_video_max_mm_s": 0.0,
+            "so_doan_video_but_xuong": 0,
+        }
+    dt_pd = dt[mask]
+    dist_pd = dist[mask]
+    v_pd = dist_pd / dt_pd
+    return {
+        "v_video_p50_mm_s": float(np.percentile(v_pd, 50.0)),
+        "v_video_p95_mm_s": float(np.percentile(v_pd, 95.0)),
+        "v_video_tb_mm_s": float(np.sum(dist_pd) / max(float(np.sum(dt_pd)), 1e-12)),
+        "v_video_max_mm_s": float(np.max(v_pd)),
+        "so_doan_video_but_xuong": int(len(v_pd)),
+    }
+
+
+def do_sai_so_but_xuong_theo_s(
+    qd: QuyDao,
+    points_d2: np.ndarray,
+    *,
+    scales: Sequence[float] = SCALES_STEP_PER_DEG,
+    dh_thuan: Any = None,
+) -> Dict[str, float]:
+    """Đo chính xác max |dZ| và max |dXY| CHỈ trong đoạn bút xuống tại CÙNG tham số cung khớp `s`.
+
+    So sánh đường gấp khúc khớp nguồn chính xác `exact_Q(s)` với đường gấp khúc sau lập lịch `Q_moi(s)`
+    (cả trước lẫn sau lượng tử hóa STEP nguyên STM32).
+    """
+    if qd.q_deg is None:
+        raise ValueError("QuyDao chưa có q_deg")
+    dh = dh_thuan if dh_thuan is not None else _load_giao_dien_modules()["dh_thuan"]
+    sc = np.asarray(scales, dtype=np.float64)
+    q_u, _, seg_pd, ds, _ = _loc_nut_trung(np.asarray(qd.q_deg, dtype=np.float64), np.asarray(qd.but_xuong, dtype=bool), sc)
+    if len(q_u) < 2 or len(ds) == 0 or not np.any(seg_pd):
+        return {
+            "max_dz_but_xuong_mm": 0.0,
+            "max_dxy_but_xuong_mm": 0.0,
+            "max_dxyz_but_xuong_mm": 0.0,
+            "max_dz_step_quant_mm": 0.0,
+            "max_dxy_step_quant_mm": 0.0,
+            "z_exact_min_mm": 0.0,
+            "z_exact_max_mm": 0.0,
+            "z_moi_min_mm": 0.0,
+            "z_moi_max_mm": 0.0,
+        }
+
+    s_knots = np.concatenate([[0.0], np.cumsum(ds)])
+    pts_arr = np.asarray(points_d2, dtype=np.float64)
+    q_m = pts_arr[:, 1:7]
+
+    # Chiếu từng mẫu q_m lên các đoạn gần nhất của q_u để khôi phục s_eval đơn điệu
+    p_u = q_u * sc[None, :]
+    dp = np.diff(p_u, axis=0)
+    dp2 = np.sum(dp * dp, axis=1)
+    s_eval = np.zeros(len(q_m), dtype=np.float64)
+    k_cur = 0
+    n_seg = len(ds)
+    for m in range(1, len(q_m)):
+        pm = q_m[m] * sc
+        best_k = k_cur
+        best_a = 0.0
+        best_e = float("inf")
+        k_hi = min(n_seg, k_cur + 24)
+        for k in range(k_cur, k_hi):
+            denom = float(dp2[k])
+            a = float(np.clip(np.dot(pm - p_u[k], dp[k]) / denom, 0.0, 1.0)) if denom > 1e-18 else 0.0
+            diff = pm - (p_u[k] + a * dp[k])
+            err = float(np.dot(diff, diff))
+            if err < best_e:
+                best_e = err
+                best_k = k
+                best_a = a
+                if err < 1e-8:
+                    break
+        k_cur = best_k
+        s_eval[m] = s_knots[best_k] + best_a * ds[best_k]
+    s_eval = np.maximum.accumulate(s_eval)
+
+    s_grid = _tao_luoi_s_but_xuong(seg_pd, s_knots, n_sub=10)
+    q_exact = np.column_stack([np.interp(s_grid, s_knots, q_u[:, j]) for j in range(6)])
+    q_moi_at_s = np.column_stack([np.interp(s_grid, s_eval, q_m[:, j]) for j in range(6)])
+    q_quant = np.rint(q_m * sc[None, :]) / sc[None, :]
+    q_quant_at_s = np.column_stack([np.interp(s_grid, s_eval, q_quant[:, j]) for j in range(6)])
+
+    n_g = len(s_grid)
+    xyz_e = np.empty((n_g, 3), dtype=np.float64)
+    xyz_t = np.empty((n_g, 3), dtype=np.float64)
+    xyz_q = np.empty((n_g, 3), dtype=np.float64)
+    for st in range(0, n_g, 4096):
+        en = min(n_g, st + 4096)
+        xyz_e[st:en] = dh.fk_batch(np.radians(q_exact[st:en]))
+        xyz_t[st:en] = dh.fk_batch(np.radians(q_moi_at_s[st:en]))
+        xyz_q[st:en] = dh.fk_batch(np.radians(q_quant_at_s[st:en]))
+
+    dz = np.abs(xyz_t[:, 2] - xyz_e[:, 2])
+    dxy = np.linalg.norm(xyz_t[:, :2] - xyz_e[:, :2], axis=1)
+    dxyz = np.linalg.norm(xyz_t - xyz_e, axis=1)
+    dz_q = np.abs(xyz_q[:, 2] - xyz_e[:, 2])
+    dxy_q = np.linalg.norm(xyz_q[:, :2] - xyz_e[:, :2], axis=1)
+
+    return {
+        "max_dz_but_xuong_mm": float(np.max(dz)),
+        "max_dxy_but_xuong_mm": float(np.max(dxy)),
+        "max_dxyz_but_xuong_mm": float(np.max(dxyz)),
+        "max_dz_step_quant_mm": float(np.max(dz_q)),
+        "max_dxy_step_quant_mm": float(np.max(dxy_q)),
+        "z_exact_min_mm": float(np.min(xyz_e[:, 2])),
+        "z_exact_max_mm": float(np.max(xyz_e[:, 2])),
+        "z_moi_min_mm": float(np.min(xyz_t[:, 2])),
+        "z_moi_max_mm": float(np.max(xyz_t[:, 2])),
     }
