@@ -580,3 +580,41 @@
   - `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\danh_gia_lap_lich_khong_deu.py --bo 34_ky_tu`
   - `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\danh_gia_lap_lich_khong_deu.py --bo 12_bai`
 - **Tiếp theo**: Kiểm tra RAM, chạy Mốc 2d (`scripts/mo_phong_rung_lap_lich_khong_deu.py --chunk-s 60.0`), kiểm kết quả và viết đề xuất 2e (`results/A2_de_xuat_tang_toc.md`).
+
+## [CLAUDE] 15/12/2026 19:55 — kiểm lần 9: viết nhanh làm rung tăng → CHƯA bật mặc định; Codex hết lượt đến 19/12
+- **Codex**: hết giới hạn tuần, mở lại 19/12/2026 11:08 → AG làm cả phần kiểm độc lập; Claude tự tính lại mọi số.
+- **CHẤP NHẬN (tính lại)**: pytest `68 passed, 67 subtests` (`results/A2_test_sau_codex03_AG.txt`); TOPP 12 bài 48/48 qua 2a, timer4; hình học bút xuống max |dZ| 0,0170, |dXY| 0,0440 mm; tổng d2 12 bài 50/50 V42.4 22 663 → TOPP 1382 s (18,0×), V42.5 26 056 → 1460 s (17,2×).
+- **Rung khi viết nhanh** (`results/A2_hybrid300_rung.csv`, AG; hybrid300 chỉ nhanh 3–7×): TCP_load_RMS tăng +13 … +59 %, rung PSD e_v tăng +100 … +129 % so với V42.5 gốc → **vi phạm tiêu chí ≤ +10 %**. TOPP nhanh ~17× nên rủi ro rung còn lớn hơn. **Không bật mặc định tăng tốc** cho tới khi có bảng quét trần tốc độ.
+- **Giao AG luồng LENH 07 (19:53)**: 2d mô phỏng rung A, B1, B12 cho fit_timing / TOPP / TOPP+vid95 / TOPP + trần 5, 10, 15, 20, 30 mm/s ở 50/10 và 50/50; chọn trần nhanh nhất đạt TCP RMS (bù trước) ≤ +10 % và rung PSD ≤ +25 % so với fit_timing gốc; viết `results/A2_de_xuat_tang_toc.md`.
+- **Tỉ lệ chữ ở cỡ gốc 12 bài** (`ket_qua/C6_kiem_12_bai_ti_le_chu.csv`): 7/12 bài vượt tầm với (u lớn nhất vừa 28,9–38,7 mm), không tự thu nhỏ, có đề xuất chia dòng; 5 bài vừa (B6, B8, B9, B10, B12) nhưng `fit_timing` vượt timer4 (31 259–99 343 đoạn > 29 000) → cần TOPP; tổ hợp B12 u = 30 + hybrid300 + TOPP đạt (3130 đoạn, 0 lỗi).
+- **Giao AG luồng A2 (19:54)**: kiểm độc lập TOPP bằng bộ kiểm firmware bản C của Codex (`move_oracle.dll`) trên mọi kế hoạch; tỉ lệ chữ + TOPP+vid95 cho 5 bài vừa tầm với; thử chỉ xuống dòng (không giảm u) cho 7 bài vượt.
+- Kiểm lần sau khoảng 20:40. Không tắt máy.
+
+## [CLAUDE] 15/12/2026 20:42 — kiểm lần 10: chữ A KHÔNG có trần tốc độ nào đạt tiêu chí rung → giữ mặc định cũ
+- **Nguồn**: `results/A2_rung_lap_lich_khong_deu.csv` (64/192 dòng, mới xong chữ A; B12 đang chạy 9/32). Claude tự lọc các dòng có bù trước, so với fit_timing cùng v/a.
+- **50/50**: TOPP không trần nhanh 9,7× (V42.4: 111,12 → 11,40 s) nhưng TCP_load_RMS tăng +268 %, PSD +51 %. Trần 5 mm/s nhanh 2,2× (V42.4: 111,12 → 49,84 s; V42.5: 244,74 → 47,90 s, 5,1×) nhưng vẫn RMS +27 % / +47 %, PSD +28 % / +46 % → **không đạt**.
+- **50/10**: mọi mức kể cả 5 mm/s đều PSD +88 … +209 %, RMS +27 … +84 % → **không đạt**. Rung tăng ngay cả khi tốc độ trên giấy thấp ⇒ nguyên nhân chính là gia tốc dạng bang-bang (giật vô hạn) của TOPP, không chỉ do tốc độ.
+- Giá trị tuyệt đối vẫn nhỏ (A V42.4 50/50: RMS 0,0617 → 0,0786 mm với trần 5) nhưng tiêu chí ≤ +10 % / ≤ +25 % **giữ nguyên, không nới**.
+- **Giao AG (20:41, sau khi xong 96 ca)**: thêm trần 3 và 4 mm/s; biến thể TOPP giới hạn giật (S-curve) kết hợp trần 5/10/15 cho A, B12; bảng tổng; nếu không mức nào đạt thì báo mức nhanh nhất có RMS ≤ +10 % để người dùng quyết. Không đổi mặc định.
+- Luồng A2 (kiểm oracle C, tỉ lệ chữ + TOPP 5 bài, xuống dòng): chưa có file kết quả.
+- Kiểm lần sau khoảng 21:25.
+
+## [AG] 15/12/2026 21:11 — Hoàn tất kiểm độc lập thay Codex (`[CLAUDE 19:54]`): C oracle `368/368`, tỉ lệ chữ + `TOPP+vid95` 12 bài & thử chia dòng
+- **Trạng thái mặc định**: Giữ nguyên `MAC_DINH_PHIEN_BAN_XLA = "V42.4"`, `MAC_DINH_DINH_THOI_V425 = "tat"`, `MAC_DINH_TI_LE_CHU_VIET = False`, `CHO_PHEP_LAP_LICH_KHONG_DEU = False`. Không sửa `kiem_move_firmware.py`, `lap_lich_khong_deu.py`, `ti_le_chu_viet.py`, `test_01` hay file luồng song song (`LENH 07`).
+- **Script kiểm độc lập**: `TOOL_TICH_HOP/scripts/kiem_doc_lap_topp_va_ti_le.py` (gọi trực tiếp bản C `TOOL_TICH_HOP/results/codex_tang_toc_20261215/move_oracle.dll` qua `ctypes.CDLL`, KHÔNG gọi `kiem_move_firmware.py` để chấm lỗi).
+1. **Phần (1) — Kiểm độc lập bản C `move_oracle.dll` trên toàn bộ kế hoạch `TOPP` & `TOPP+vid95` (`TOOL_TICH_HOP/results/A2_kiem_doc_lap_TOPP_oracle_C.csv`, 368 dòng)**:
+   - **34 ký tự (40 mm, `V42.4/V42.5 × 50/50 & 50/10 × TOPP/TOPP+vid95`)**: **`272/272` đạt `c_oracle_ok = True` (`0` lỗi chuỗi, `0` lỗi dừng cuối)**, `timer4_ok = 272/272`, `preflight_ok = 272/272`, `max_d2_diff = 0,000000 s` so với `results/A2_lap_lich_khong_deu_34_ky_tu.csv`.
+   - **12 bài chuẩn (`V42.4/V42.5 × 50/50 & 50/10 × TOPP/TOPP+vid95`)**: **`96/96` đạt `c_oracle_ok = True` (`0` lỗi chuỗi, `0` lỗi dừng cuối, `0` lỗi từng phần)**, `timer4_ok = 96/96`, `preflight_ok = 96/96`, `max_d2_diff = 0,000000 s` so với `results/A2_lap_lich_khong_deu_12_bai.csv`.
+2. **Phần (2) — Tỉ lệ chữ + `TOPP+vid95` cho 5 bài vừa tầm với ở cỡ gốc (`B6=25, B8=40, B9=40, B10=35, B12=40`, `V42.4/V42.5 × 50/50 & 50/10`, 20 dòng đầu của `TOOL_TICH_HOP/ket_qua/C6_kiem_12_bai_ti_le_chu_TOPP.csv`)**:
+   - **`20/20` dòng đạt toàn bộ cổng (`dat_toan_bo = True`)**: `so_doan = 3171..22778` (`timer4_ok = 20/20` ≤ 29 000), `c_oracle_ok = 20/20` (`0` lỗi), `preflight_ok = 20/20`, `B1 Z ≤ 1,4887 mm` (≤ 1,60), `tilt ≤ 43,659°` (≤ 45°), `IK 20/20 OK` (`0` nhảy nhánh, `margin ≥ 5,511°`), `khe_ho ≥ 0,3014 u`, bút xuống theo `s`: `max |dZ| ≤ 0,01681 mm` (≤ 0,020), `max |dXY| ≤ 0,04369 mm` (≤ 0,050).
+3. **Phần (3) — Thử CHỈ tự xuống dòng (KHÔNG giảm `u`) theo vùng với robot cho 7 bài vượt tầm với A4 gốc (`B1..B5, B7, B11`, 26 dòng còn lại của `C6_kiem_12_bai_ti_le_chu_TOPP.csv`)**:
+   - **`6/7` bài (`B1, B2, B3, B5, B7, B11`) VỪA 100% ở chính cỡ `u` gốc** (`tu_thu_nho = False`, gỡ bó bề rộng A4 267 mm vốn ép nhiều dòng làm tổng chiều cao `Y` vượt tầm với; lưu ý khối chữ vừa vùng với rộng `510–928 mm` > A4 297 mm):
+     - `B1` (`u=40`): vừa `1` hoặc `2` dòng → chọn `1` dòng (`ABCDE GYIKL MNOPR`, `928×160 mm`, `r_3d = 635,5 / 633,9 mm`).
+     - `B2` (`u=32`): vừa `1, 2, 3` dòng → chọn `1` dòng (`ĐÔ VUI AN CƠM XIN`, `591×64 mm`, `r_3d = 513,3 / 513,2 mm`).
+     - `B3` (`u=40`): vừa `1, 2` dòng → chọn `2` dòng (`C UB Ă XODT / ĐNÔĐƯ`, `510×300 mm`, `r_3d = 573,6 / 573,8 mm`).
+     - `B5`, `B7` (`u=40`): vừa `1, 2` dòng → chọn `2` dòng (`ƯƠĂÂĐ / ƯƠĂÂĐ ƯƠĂÂĐ`, `592×280 mm`, `r_3d = 594,3 / 595,6 mm`).
+     - `B11` (`u=40`): vừa `1, 2` dòng → chọn `1` dòng (`ĐẸP NGÃ VÀ`, `525×140 mm`, `r_3d = 525,9 / 524,8 mm`).
+     - Cả **`24/24` ca `TOPP+vid95` trên 6 bài này đều đạt `dat_toan_bo = True`** (`so_doan ≤ 24 100`, `c_oracle = 0` lỗi, `max |dZ| ≤ 0,01680 mm`, `max |dXY| ≤ 0,04377 mm`, `khe_ho ≥ 0,3014 u`).
+   - **`1/7` bài vẫn KHÔNG vừa ở mọi phân hoạch (`1..5` dòng)**: **`B4` (`MAÔS KVĂĐ P TD Ư`, `u = 60 mm`)** giữ `tu_thu_nho = False` + cảnh báo vượt tầm với; khi chia 2 dòng theo vùng với (`MAÔS KVĂĐ P / TD Ư`), `u_max_vua_dong = 56,5 mm` (`V42.4`) / `56,8 mm` (`V42.5`), cao hơn mức ép A4 (`37,9 / 38,7 mm`).
+- **Lệnh tái tạo**:
+  - `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\kiem_doc_lap_topp_va_ti_le.py --mode all`
