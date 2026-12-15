@@ -1,0 +1,662 @@
+{
+  "rows": 104,
+  "dropped_near_duplicates": 18,
+  "path_length_mm": 254.66,
+  "duration_s": 10.565,
+  "tilt_from_vertical_deg_max": 38.47,
+  "z_robot_mm_min": -8.0,
+  "z_robot_mm_max": 9.129,
+  "z_press_cap_mm": 8.0,
+  "press_capped_rows": 0,
+  "dry_run": false,
+  "effective_z_offset_mm": 0.0,
+  "T_robot_paper": {
+    "R": [
+      [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    ],
+    "t_mm": [
+      400.0,
+      0.0,
+      0.0
+    ]
+  },
+  "ink_dip": {
+    "enabled": false,
+    "dip_count": 0,
+    "status": "DISABLED_DEFAULT"
+  },
+  "tracking_denoise": [],
+  "angle_filter": {
+    "level": "V31_K100_S0P0",
+    "tilt_keep": 1.0,
+    "axis_sigma_mm": 0.0,
+    "vertical_bias": 0.0,
+    "d1_chosen_mm": 3.0,
+    "touchdown_lift_2a": true,
+    "aruco_denoise_2b": true,
+    "reason": "V31 khóa 100% góc thật video (k=1,0, σ=0,0 mm toàn bài); an toàn Z bằng 2a (hạ/nhấc trên không) + 2b (lọc nhiễu ArUco) + 2c (kẹp cục bộ chỉ tại chỗ vượt 1,6 mm)."
+  },
+  "letter_travel_order": {
+    "mode": "LTR",
+    "reordered": false,
+    "air_xy_before_mm": null,
+    "air_xy_after_mm": null
+  },
+  "control_params": {
+    "letter_height_mm": 40.0,
+    "body_height_median_mm": 40.0,
+    "gap_mm": 8.0,
+    "line_gap_mm": 15.0,
+    "letter_center_robot_mm": [
+      400.0,
+      0.0
+    ],
+    "press_scale": 1.0,
+    "z_press_cap_mm": 8.0,
+    "v22_speed_scale": 1.0,
+    "dry_run": false,
+    "size_status": "VỪA KHỔ A4"
+  },
+  "v22_speed_scale": 1.0,
+  "d1_step_mm": 3.0,
+  "small_letter": [
+    {
+      "token": "A",
+      "active": true,
+      "lift_ratio": 0.4,
+      "lift_mm": 10.0,
+      "axis_sigma_mm": 0.0,
+      "tilt_keep": 1.0
+    }
+  ],
+  "path_select": [
+    {
+      "token": "A",
+      "status": "TEARDROP_OFF_IN_CONFIG",
+      "chosen": "NO_TEARDROP",
+      "scores": null
+    }
+  ],
+  "layout_check": {
+    "overlap_count": 0,
+    "min_horizontal_gap_mm": null,
+    "min_required_gap_mm": 3.0,
+    "passes_non_overlap": true
+  },
+  "planner_name": "v2_2",
+  "planner_dir": "E:\\GitHub\\DATN_v1\\xu_ly_anh\\GOI_THU_PHAP_V42_4_20261213\\HE_THONG\\ROBOT_V2_2",
+  "b1_opt_3mm": {
+    "method": "QUINTIC_AIR_PHASE_ALIGN_0MM_PAPER_DEV",
+    "adopted": false,
+    "segs_before": 2413,
+    "segs_after": 2523,
+    "b1_before": {
+      "xy": {
+        "p50": 0.0406,
+        "p95": 0.4625,
+        "max": 1.193
+      },
+      "z": {
+        "p50": 0.0607,
+        "p95": 0.4788,
+        "max": 1.2327
+      },
+      "ax": {
+        "p50": 0.084,
+        "p95": 1.75,
+        "max": 7.436
+      }
+    },
+    "b1_after": {
+      "xy": {
+        "p50": 0.0382,
+        "p95": 0.4044,
+        "max": 1.3787
+      },
+      "z": {
+        "p50": 0.0478,
+        "p95": 0.3862,
+        "max": 1.3152
+      },
+      "ax": {
+        "p50": 0.096,
+        "p95": 1.281,
+        "max": 6.429
+      }
+    },
+    "score_before": 2.4944,
+    "score_after": 2.5143
+  },
+  "local_z_cap": {
+    "applied": false,
+    "n_capped_segments": 0,
+    "capped_length_mm": 0.0,
+    "total_on_paper_mm": 0.0,
+    "capped_frac": 0.0,
+    "min_rate_cap_deg_per_mm": null,
+    "b1_z_max_mm": null,
+    "passes_z_1p6": true,
+    "fallback_2c_used": false
+  },
+  "full_file_z_min": {
+    "status": "OK",
+    "planner_name": "v2_2",
+    "timing_mode": "NON_UNIFORM_V22",
+    "seg_vel_max_pulse_s": 1226.95,
+    "z_min_full_mm": -8.585,
+    "z_min_phase_d_mm": 44.432,
+    "z_min_phase_d1_mm": -8.585,
+    "z_min_phase_d2_mm": 45.118,
+    "press_max_knots_mm": 8.0,
+    "press_max_sim_full_mm": 8.585,
+    "z_overshoot_beyond_press_max_mm": 0.585,
+    "z_safety_limit_mm": -9.6,
+    "worst_phase": "d1 (viết)",
+    "passes_z_safety_gate": true
+  },
+  "one_file": {
+    "status": "MOT_FILE",
+    "step_mm": 3.0,
+    "z_fallback_from_3mm_reason": null,
+    "shave": null,
+    "tried": []
+  },
+  "split_plan": {
+    "status": "MOT_FILE",
+    "files": 1,
+    "step_mm": 3.0,
+    "max_segments_per_file": 29000,
+    "total_s": 48.2,
+    "estimate": "whole text verified with the real planner chain (V32 <=29000 segs, Z-safe)"
+  },
+  "d1_knots": {
+    "status": "D1_KNOTS",
+    "step_mm": 3.0,
+    "n_dense": 1321,
+    "n_knots": 104,
+    "chord_mm_min_max": [
+      3.0,
+      3.0
+    ],
+    "remainder_mm": 1.733603,
+    "remainder_end": "cuối",
+    "tail_extension_up_mm": 0.0,
+    "reverse_march": false,
+    "v21_resample_identity_max_mm": 3.0000020245779524e-09,
+    "v21_resample_identity_max_deg": 1.2908259350297158e-08
+  },
+  "timer4_v2_1": {
+    "status": "TIMER4_OK",
+    "manual_T": {
+      "status": "OK",
+      "T_d_s": 3.0,
+      "T_d1_s": 129.0,
+      "T_d2_s": 3.0,
+      "auto_min_s": [
+        2.002,
+        128.314,
+        2.728
+      ],
+      "tries": 1
+    },
+    "shift_xy_mm": [
+      0.0,
+      0.0
+    ],
+    "tries": 1,
+    "step_mm": 3.0,
+    "first_try": {
+      "shift_mm": [
+        0.0,
+        0.0
+      ],
+      "status": "TIMER4_OK",
+      "per_info": {
+        "FIRMWARE_INFO": "OK",
+        "V21_OFFLINE": "OK (mô phỏng; Timer4 không áp dụng)"
+      },
+      "error": null
+    },
+    "n_d1": 104,
+    "arduino": {
+      "segments": 2413,
+      "maxdoan": 30000,
+      "tach_file_theo_su_kien": false,
+      "seg_ticks_max": 400,
+      "seg_ticks_min": 301,
+      "delta_abs_max": 6282,
+      "seg_vel_max_pulse_s": 1226.95,
+      "events_per_axis": [
+        2285,
+        9834,
+        10691,
+        5066,
+        3402,
+        1541
+      ],
+      "event_gap_max": 65535,
+      "v_total": 965402,
+      "pulse_spacing_min_ticks": 1630
+    },
+    "arduino_limits": {
+      "segments": 30000,
+      "seg_ticks": 65535,
+      "delta": 32000,
+      "ev_gap": 65535,
+      "ev_count": 2000000,
+      "v_total": 39000000,
+      "min_spacing": 40
+    },
+    "realtime_v2_1": {
+      "status": "CHAY_DUOC",
+      "step_mm": 3.0,
+      "n_excel": 104,
+      "n_d1": 104,
+      "path_mm": 307.7,
+      "t_den_s": 2.0,
+      "t_viet_s": 42.9,
+      "t_ve_s": 3.3,
+      "toc_do_ngoi_mm_s": 7.17,
+      "segments": 2413,
+      "d1_dt_min": 0.0526,
+      "d1_dt_p50": 0.3716,
+      "d1_dt_max": 1.3052,
+      "timing_mode": "NON_UNIFORM_V22",
+      "limiting_joint": 2,
+      "planner_name": "v2_2",
+      "firmware_max_segments": 30000,
+      "speed_scale": 1.0,
+      "vmax_pulse_s": 1227.0,
+      "amax_pulse_s2": 1191.4,
+      "v39_toc_do": {
+        "robot_json": "E:\\GitHub\\DATN_v1\\xu_ly_anh\\GOI_THU_PHAP_V42_4_20261213\\HE_THONG\\ROBOT_V2_2\\ho_tro\\toc_do_v39.json",
+        "robot_bat": false,
+        "tool_config_bat": false,
+        "khop": true,
+        "trang_thai": "TAT_DUNG_V38"
+      }
+    },
+    "planner_name": "v2_2",
+    "firmware_max_segments": 30000,
+    "note": "Đã chạy đủ chuỗi v2_2 tới compile_events (Timer4) với giới hạn firmware và giới hạn offline; chỉ đúng khi v2_2 Realtime dùng T tự động và bước d1 = step_mm."
+  },
+  "realtime_v2_1": {
+    "status": "CHAY_DUOC",
+    "step_mm": 3.0,
+    "n_excel": 104,
+    "n_d1": 104,
+    "path_mm": 307.7,
+    "t_den_s": 2.0,
+    "t_viet_s": 42.9,
+    "t_ve_s": 3.3,
+    "toc_do_ngoi_mm_s": 7.17,
+    "segments": 2413,
+    "d1_dt_min": 0.0526,
+    "d1_dt_p50": 0.3716,
+    "d1_dt_max": 1.3052,
+    "timing_mode": "NON_UNIFORM_V22",
+    "limiting_joint": 2,
+    "planner_name": "v2_2",
+    "firmware_max_segments": 30000,
+    "speed_scale": 1.0,
+    "vmax_pulse_s": 1227.0,
+    "amax_pulse_s2": 1191.4,
+    "v39_toc_do": {
+      "robot_json": "E:\\GitHub\\DATN_v1\\xu_ly_anh\\GOI_THU_PHAP_V42_4_20261213\\HE_THONG\\ROBOT_V2_2\\ho_tro\\toc_do_v39.json",
+      "robot_bat": false,
+      "tool_config_bat": false,
+      "khop": true,
+      "trang_thai": "TAT_DUNG_V38"
+    }
+  },
+  "workspace_safety": {
+    "status": "WORKSPACE_OK",
+    "sheet_overflow": false,
+    "sheet_overflow_warning": null,
+    "dry_run": false,
+    "z_press_cap_mm": 8.0,
+    "z_press_cap_status": "PROVISIONAL_DEFAULT_SAFETY_CAP",
+    "effective_z_offset_mm": 0.0,
+    "z_floor_mm": -8.0,
+    "z_min_mm": -8.0,
+    "z_max_mm": 45.0,
+    "xy_checked": true,
+    "sheet_xy_abs_max_mm": [
+      25.39,
+      23.51
+    ]
+  },
+  "feasibility": {
+    "status": "DAT_CO_CANH_BAO",
+    "model_status": "OFFLINE_V2_2_READONLY_PROVISIONAL",
+    "planner_name": "v2_2",
+    "timing_mode": "NON_UNIFORM_V22",
+    "limiting_joint": 2,
+    "speed_scale": 1.0,
+    "step_mm": 3.0,
+    "n_d1_knots": 104,
+    "ik_failed_count": 0,
+    "ik_jump_count": 0,
+    "joint_min_margin_deg": [
+      161.22,
+      59.32,
+      40.89,
+      161.27,
+      24.18,
+      343.34
+    ],
+    "joint_min_margin_overall_deg": 24.18,
+    "joint_min_margin_worst": "q5",
+    "q5_abs_min_deg": 63.95,
+    "dt_real_s": 0.4165,
+    "d1_dt_min": 0.0526,
+    "d1_dt_p50": 0.3716,
+    "d1_dt_max": 1.3052,
+    "vmax_pulse_s": 1227.0,
+    "amax_pulse_s2": 1191.4,
+    "t_viet_s": 42.9,
+    "tip_speed_p10_mm_s": 3.69,
+    "tip_speed_p50_mm_s": 8.07,
+    "tip_speed_p90_mm_s": 40.15,
+    "pen_down_strokes": 1,
+    "max_continuous_stroke_mm": 213.0,
+    "max_continuous_stroke_s": 39.34,
+    "total_ink_length_mm": 213.0,
+    "min_air_clearance_mm": 45.0,
+    "press_p50_mm": 3.653,
+    "press_p95_mm": 8.0,
+    "press_max_mm": 8.0,
+    "z_min_mm": -8.0,
+    "effective_press_limit_mm": 8.0,
+    "press_over_limit_count": 0,
+    "max_tilt_deg": 38.44,
+    "brush_hair_length_mm": 40.0,
+    "ferrule_clearance_required_mm": 12.0,
+    "ferrule_min_clearance_mm": 28.85,
+    "paper_plane_status": "FLAT_ASSUMED_PROVISIONAL",
+    "ink_dip_enabled": false,
+    "ink_dip_count": 0,
+    "thresholds": {
+      "min_joint_margin_deg": 15.0,
+      "min_q5_abs_deg": 15.0,
+      "min_tip_speed_p50_mm_s": 10.0,
+      "max_continuous_stroke_s": 20.0,
+      "max_ink_without_dip_mm": 600.0,
+      "min_air_clearance_mm": 6.0,
+      "warn_if_flat_paper": true,
+      "warn_if_provisional_brush": true
+    },
+    "warning_count": 4,
+    "warnings": [
+      "CẢNH BÁO tốc độ đầu bút chậm (R1): p50 = 8.07 mm/s (< ngưỡng 10.0 mm/s, Δt chung v2_1 = 0.417 s) — nguy cơ loang mực nếu giữ lâu trên giấy.",
+      "CẢNH BÁO nét liên tục lâu trên giấy (R1): dài nhất 213.0 mm mất 39.34 s (> ngưỡng 20.0 s).",
+      "LƯU Ý mặt giấy chưa đo 3 điểm (R4, PROVISIONAL): đang giả định phẳng 1 mốc Z — chạy tools\\do_mat_giay_3_diem.py trước khi viết thật.",
+      "LƯU Ý thông số ngòi bút PROVISIONAL (R5): hair=40.0 mm, ferrule_clearance=12.0 mm — cần đo bút thật."
+    ],
+    "full_file_z_min": {
+      "status": "OK",
+      "planner_name": "v2_2",
+      "timing_mode": "NON_UNIFORM_V22",
+      "seg_vel_max_pulse_s": 1226.95,
+      "z_min_full_mm": -8.585,
+      "z_min_phase_d_mm": 44.432,
+      "z_min_phase_d1_mm": -8.585,
+      "z_min_phase_d2_mm": 45.118,
+      "press_max_knots_mm": 8.0,
+      "press_max_sim_full_mm": 8.585,
+      "z_overshoot_beyond_press_max_mm": 0.585,
+      "z_safety_limit_mm": -9.6,
+      "worst_phase": "d1 (viết)",
+      "passes_z_safety_gate": true
+    },
+    "accuracy_b1": {
+      "status": "OK",
+      "step_mm": 3.0,
+      "n_per_knot": 20,
+      "on_paper_samples": 1442,
+      "xy_mm": {
+        "p50": 0.0406,
+        "p95": 0.4625,
+        "max": 1.193
+      },
+      "z_mm": {
+        "p50": 0.0607,
+        "p95": 0.4788,
+        "max": 1.2327
+      },
+      "axis_deg": {
+        "p50": 0.084,
+        "p95": 1.75,
+        "max": 7.436
+      },
+      "worst_xy": {
+        "err_mm": 1.193,
+        "letter": "A",
+        "stroke_no": 1,
+        "corner_type": "góc gấp/móc (75°)",
+        "xyz_robot_mm": [
+          405.9,
+          16.85,
+          -6.96
+        ],
+        "press_mm": 6.96
+      },
+      "worst_z": {
+        "err_mm": 1.2327,
+        "letter": "A",
+        "stroke_no": 1,
+        "corner_type": "góc gấp/móc (75°)",
+        "xyz_robot_mm": [
+          405.9,
+          16.85,
+          -6.96
+        ],
+        "press_mm": 6.96
+      },
+      "worst_axis": {
+        "err_deg": 7.436,
+        "letter": "A",
+        "stroke_no": 1,
+        "corner_type": "thân nét cong (24°)",
+        "xyz_robot_mm": [
+          387.73,
+          -3.89,
+          -4.33
+        ],
+        "press_mm": 4.33
+      },
+      "thresholds_v30": {
+        "xy_p95_mm": 0.1,
+        "xy_max_mm": 0.3,
+        "z_max_mm": 0.2,
+        "axis_max_deg": 0.5
+      },
+      "meets_v30_targets": {
+        "xy_p95": false,
+        "xy_max": false,
+        "z_max": false,
+        "axis_max": false
+      },
+      "b2_sim_vs_b1": {
+        "status": "EXACT_SAME_V21_CURVE",
+        "max_xyz_diff_mm": 0.0,
+        "max_axis_diff_deg": 1.479e-06
+      }
+    },
+    "accuracy_b3x": {
+      "status": "OK",
+      "samples": 72,
+      "p50": 0.0,
+      "p95": 0.0,
+      "max": 0.002,
+      "untouched_samples": 72,
+      "untouched_p50": 0.0,
+      "untouched_p95": 0.0,
+      "untouched_max": 0.002,
+      "adjusted_samples": 0,
+      "adjusted_p50": null,
+      "adjusted_p95": null,
+      "adjusted_max": null,
+      "threshold_p95_deg": 1.0,
+      "threshold_max_deg": 3.0,
+      "meets_v31_target": true
+    },
+    "accuracy_b345": {
+      "status": "SKIPPED_IN_MEMORY"
+    },
+    "angle_filter": {
+      "level": "V31_K100_S0P0",
+      "tilt_keep": 1.0,
+      "axis_sigma_mm": 0.0,
+      "vertical_bias": 0.0,
+      "d1_chosen_mm": 3.0,
+      "touchdown_lift_2a": true,
+      "aruco_denoise_2b": true,
+      "reason": "V31 khóa 100% góc thật video (k=1,0, σ=0,0 mm toàn bài); an toàn Z bằng 2a (hạ/nhấc trên không) + 2b (lọc nhiễu ArUco) + 2c (kẹp cục bộ chỉ tại chỗ vượt 1,6 mm)."
+    },
+    "shave_report": null,
+    "b1_opt_3mm": {
+      "method": "QUINTIC_AIR_PHASE_ALIGN_0MM_PAPER_DEV",
+      "adopted": false,
+      "segs_before": 2413,
+      "segs_after": 2523,
+      "b1_before": {
+        "xy": {
+          "p50": 0.0406,
+          "p95": 0.4625,
+          "max": 1.193
+        },
+        "z": {
+          "p50": 0.0607,
+          "p95": 0.4788,
+          "max": 1.2327
+        },
+        "ax": {
+          "p50": 0.084,
+          "p95": 1.75,
+          "max": 7.436
+        }
+      },
+      "b1_after": {
+        "xy": {
+          "p50": 0.0382,
+          "p95": 0.4044,
+          "max": 1.3787
+        },
+        "z": {
+          "p50": 0.0478,
+          "p95": 0.3862,
+          "max": 1.3152
+        },
+        "ax": {
+          "p50": 0.096,
+          "p95": 1.281,
+          "max": 6.429
+        }
+      },
+      "score_before": 2.4944,
+      "score_after": 2.5143
+    },
+    "control_params": {
+      "letter_height_mm": 40.0,
+      "body_height_median_mm": 40.0,
+      "gap_mm": 8.0,
+      "line_gap_mm": 15.0,
+      "letter_center_robot_mm": [
+        400.0,
+        0.0
+      ],
+      "press_scale": 1.0,
+      "z_press_cap_mm": 8.0,
+      "v22_speed_scale": 1.0,
+      "dry_run": false,
+      "size_status": "VỪA KHỔ A4"
+    },
+    "local_z_cap": {
+      "applied": false,
+      "n_capped_segments": 0,
+      "capped_length_mm": 0.0,
+      "total_on_paper_mm": 0.0,
+      "capped_frac": 0.0,
+      "min_rate_cap_deg_per_mm": null,
+      "b1_z_max_mm": null,
+      "passes_z_1p6": true,
+      "fallback_2c_used": false
+    },
+    "tracking_denoise": []
+  },
+  "ik_check_v2_1": {
+    "status": "IK_OK"
+  },
+  "tilt_clamp_report": {
+    "limit_deg": 45.0,
+    "clamped_dense_samples": 0,
+    "max_raw_video_tilt_deg": 38.47,
+    "exported_knots_total": 104,
+    "exported_knots_at_limit": 0,
+    "exported_on_paper_knots_at_limit": 0,
+    "exported_max_tilt_deg": 38.44,
+    "clamped_letters": []
+  },
+  "d1_curve": {
+    "status": "DIAGNOSTIC_NOT_ACCEPTANCE",
+    "reference": "DENSE_EXCEL_TCP_CLIPPED_AT_PAPER_PLANE_NOT_INDEPENDENT_INK",
+    "metric_version": "CONTACT_CLIP_V2",
+    "overshoot_ink_mm_max": null,
+    "cusp_status": "REQUIRES_VIDEO_CONFIRMATION",
+    "ideal_xyz": {
+      "p95_mm": 0.6305041072709215,
+      "max_mm": 1.7154050556397897,
+      "samples": 1444
+    },
+    "xyz": {
+      "p95_mm": 0.630023896764949,
+      "max_mm": 1.7154978347508203,
+      "samples": 1443
+    },
+    "joint_step_deg_max": [
+      6.550207408155388,
+      9.216034591268631,
+      8.850757218083002,
+      11.505491354221514,
+      11.574271093555684,
+      11.630559680259573
+    ],
+    "ik_fk_knots_max_mm": 2.8432809493092535e-13,
+    "writing_time_s": 42.939032619197256,
+    "prediction_status": "V21_OFFLINE_IDEAL_AND_LSPB_NOT_PHYSICAL",
+    "step_mm": 3.0,
+    "model_status": "OFFLINE_PROVISIONAL_NOT_PHYSICAL",
+    "planner_name": "v2_2",
+    "timing_mode": "NON_UNIFORM_V22",
+    "input_array_sha256": "1bedf0d7eeaeb032e7b67d9b04ebad8a82d7210843491f81fc723d63db0085f6",
+    "provenance": {
+      "E:\\GitHub\\DATN_v1\\xu_ly_anh\\GOI_THU_PHAP_V42_4_20261213\\HE_THONG\\ROBOT_V2_2\\tinh_quy_dao.py": "7e57e5b7d4cfe52884d4abb1ef575e36ab6d90e515e984e751e8cb2a47cce741",
+      "E:\\GitHub\\DATN_v1\\xu_ly_anh\\GOI_THU_PHAP_V42_4_20261213\\HE_THONG\\ROBOT_V2_2\\ho_tro\\realtime.py": "4ef63b328bf8d38de798c36c4a45d3d85758d2f6b54d1d2f9396fc7505956962",
+      "E:\\GitHub\\DATN_v1\\xu_ly_anh\\GOI_THU_PHAP_V42_4_20261213\\HE_THONG\\ROBOT_V2_2\\ho_tro\\dh_thuan.py": "35ce7809f69cfc07be8c3794452e77fa4f2613017b332f9d0cc74e347ede0cf7",
+      "E:\\GitHub\\DATN_v1\\xu_ly_anh\\GOI_THU_PHAP_V42_4_20261213\\HE_THONG\\ROBOT_V2_2\\ho_tro\\thong_so_robot.py": "7dc812ba78b8c2e989b0169461a935d325b67411ee735fdbe8e6b882e90cc522"
+    },
+    "intervals_gt_03_mm": 26,
+    "review_points": 199,
+    "review_intervals": 24,
+    "deviation_rel_max": 0.3631173300335592,
+    "review_light_touch_share": 0.5125628140703518,
+    "overshoot_status": "NOT_CLASSIFIED_REQUIRES_INK_AND_VIDEO_REVIEW",
+    "acceptance_status": "REVIEW_REQUIRED",
+    "ink_acceptance": "NOT_ASSESSED_BY_THIS_PREVIEW"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "created_utc": "2026-12-15T03:36:53.996Z",
+  "reference_commit": "5ce14c073ab59d1ecce5949ba514cb09371b101a",
+  "protected_files_git_diff_exit_code": 0,
+  "files": {
+    "tich_hop/ghep_chu.py": "dab6f3b5120e23d31c6807ad083b7acfb6a957337124d2ffcf58c9432eeeeb71",
+    "tests/test_a2_dieu_khien_app.py": "b99f09474eb30a3456d0ecee8220795512580872e74ef8404726820dd8a3e69f",
+    "tests/test_c6_v425_goc_chuan.py": "a618b989a67ec7f730d83f8a10132df7c1c84c1c94303fcb75c34eb5d9b56550",
+    "results/C4_so_sanh.csv": "ee531331d9ca407a1244bffe07ae604226e3a802327f7752bab3193c10033a5a",
+    "results/C4_meta.json": "eae5ae7f1a86d269967b43891cd2941c8d2a8119da003b2a7acd1f76032583cb",
+    "results/C4_so_sanh_V425.csv": "a462f874beb3d2e5134ba7f264dd670fa2ed3703dd5cede88f20e91052e3c72b",
+    "results/C4_meta_V425.json": "1ccb87f8b78cedcdb132852548feb0c7fdbc2f1438e17e2ba82a818983f9268b",
+    "results/A2_chan_doan_chu_A_V424_vs_V425.csv": "ceba850d159f2f8f65307dc20f800c1c240e44b1baf59b7d7ca1381018e686b9",
+    "results/A2_de_xuat_sua_test_V425.md": "47fef4ca262df361271d285a21adc4482fec41ca78c73c4e464f0797d592a918",
+    "scripts/codex_chan_doan_a2_v425.py": "0db4e63019968c91350ec9bbece88f77de1c2701a420b147fb28a38e295889e3",
+    "scripts/codex_phan_tich_chi_tiet_a2.py": "be72af7c5ecf177240b03ad27d3addc2f071c157f357872abaad2d0903aad21c"
+  }
+}

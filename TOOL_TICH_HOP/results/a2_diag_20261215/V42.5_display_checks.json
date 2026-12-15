@@ -1,0 +1,148 @@
+{
+  "node_mask_sum": 0,
+  "ref_mask_sum": 0,
+  "b1": {
+    "status": "OK",
+    "step_mm": 3.0,
+    "n_per_knot": 20,
+    "on_paper_samples": 1442,
+    "xy_mm": {
+      "p50": 0.0406,
+      "p95": 0.4625,
+      "max": 1.193
+    },
+    "z_mm": {
+      "p50": 0.0607,
+      "p95": 0.4788,
+      "max": 1.2327
+    },
+    "axis_deg": {
+      "p50": 0.084,
+      "p95": 1.75,
+      "max": 7.436
+    },
+    "worst_xy": {
+      "err_mm": 1.193,
+      "letter": "A",
+      "stroke_no": 1,
+      "corner_type": "góc gấp/móc (75°)",
+      "xyz_robot_mm": [
+        405.9,
+        16.85,
+        -6.96
+      ],
+      "press_mm": 6.96
+    },
+    "worst_z": {
+      "err_mm": 1.2327,
+      "letter": "A",
+      "stroke_no": 1,
+      "corner_type": "góc gấp/móc (75°)",
+      "xyz_robot_mm": [
+        405.9,
+        16.85,
+        -6.96
+      ],
+      "press_mm": 6.96
+    },
+    "worst_axis": {
+      "err_deg": 7.436,
+      "letter": "A",
+      "stroke_no": 1,
+      "corner_type": "thân nét cong (24°)",
+      "xyz_robot_mm": [
+        387.73,
+        -3.89,
+        -4.33
+      ],
+      "press_mm": 4.33
+    },
+    "thresholds_v30": {
+      "xy_p95_mm": 0.1,
+      "xy_max_mm": 0.3,
+      "z_max_mm": 0.2,
+      "axis_max_deg": 0.5
+    },
+    "meets_v30_targets": {
+      "xy_p95": false,
+      "xy_max": false,
+      "z_max": false,
+      "axis_max": false
+    },
+    "b2_sim_vs_b1": {
+      "status": "EXACT_SAME_V21_CURVE",
+      "max_xyz_diff_mm": 0.0,
+      "max_axis_diff_deg": 1.479e-06
+    }
+  },
+  "b3x": {
+    "status": "OK",
+    "samples": 72,
+    "p50": 0.0,
+    "p95": 0.0,
+    "max": 0.002,
+    "untouched_samples": 72,
+    "untouched_p50": 0.0,
+    "untouched_p95": 0.0,
+    "untouched_max": 0.002,
+    "adjusted_samples": 0,
+    "adjusted_p50": null,
+    "adjusted_p95": null,
+    "adjusted_max": null,
+    "threshold_p95_deg": 1.0,
+    "threshold_max_deg": 3.0,
+    "meets_v31_target": true
+  },
+  "checks": {
+    "line295_b1_status": {
+      "pass": true
+    },
+    "line296_b3x_status": {
+      "pass": true
+    },
+    "line297_b3x_p95_le_0p1": {
+      "pass": true
+    },
+    "line298_meets_v31": {
+      "pass": true
+    },
+    "line301_reading_width_gt30": {
+      "pass": true
+    },
+    "line302_reading_height_gt30": {
+      "pass": true
+    },
+    "C6_b3x_max_le1": {
+      "pass": true
+    },
+    "C6_B1_Z_le1p6": {
+      "pass": true
+    }
+  },
+  "ui": {
+    "table": [
+      [
+        "0.463 / 1.193",
+        "0.479 / 1.233",
+        "1.750 / 7.436",
+        "0.000",
+        "0.002",
+        "0.002",
+        "0",
+        "ĐẠT"
+      ]
+    ],
+    "path_legend": [
+      "Bề rộng mực mô phỏng",
+      "Đã xử lý dày (k=1,0)",
+      "Đường robot v2_1",
+      "Nhấc bút",
+      "Nút d1",
+      "Đầu",
+      "Cuối"
+    ]
+  },
+  "stabilizer_P_on_delta_max": 0.0,
+  "stabilizer_A_on_delta_max": 1.1102230246251565e-16,
+  "stabilizer_adjusted_count": 0
+}
