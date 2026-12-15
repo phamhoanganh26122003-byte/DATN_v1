@@ -425,3 +425,17 @@
   - `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\tu_kiem_move_firmware.py`
   - `E:\datn\.venv\Scripts\python.exe -m pytest -v E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_tang_toc_lap_lich.py`
 - **Tiếp theo**: Mốc 2b — bộ lập lịch không giãn đều sau cờ mặc định TẮT (`tich_hop/lap_lich_khong_deu.py`).
+
+## [AG] 15/12/2026 13:45 — LENH 07 Mốc 2b: Hoàn thành bộ lập lịch không giãn đều sau cờ mặc định TẮT
+- **Đã tạo / cập nhật**:
+  - `TOOL_TICH_HOP/tich_hop/lap_lich_khong_deu.py`: bộ lập lịch TOPP-RA theo cung đường khớp $L_\infty$ trong không gian step (`CHO_PHEP_LAP_LICH_KHONG_DEU = False`, mặc định TẮT; không sửa `giao_dien_dieu_khien_stm32`, `dieu_khien.py`, `app.py` hay firmware). Giữ nguyên đường đi khớp `Q`, tự động hãm tại góc cua/độ cong/bảo toàn dây cung (`CHORD_CUT_TOL_MM = 0,015 mm`), quét tiến-lùi + tích phân giải tích hình thang từng đoạn + sửa cục bộ lượng tử hóa bảo đảm 0 lỗi 2a (cả 50k/20k lẫn PC limits) + qua `to_segments` / `preflight_check_batch` + `≤ 100 000` mẫu + `timer4 ≤ 29 000` đoạn/file. Kèm hàm `do_sai_so_hinh_hoc_quy_dao` tăng tốc `cKDTree` đo sai số XYZ (mm), góc khớp (độ), Z bút xuống (mm), góc nghiêng (độ).
+  - `TOOL_TICH_HOP/tests/test_a2_tang_toc_lap_lich.py`: bổ sung kiểm cờ mặc định TẮT, kiểm chữ `A` V42.4 (50/50 và 50/10) và chữ `H` V42.4 (từng lỗi >100k mẫu ở `fit_timing`).
+- **Kết quả kiểm thử**:
+  - `pytest -v TOOL_TICH_HOP/tests/test_a2_tang_toc_lap_lich.py` → **4/4 PASS (27,45 s)**.
+  - Chữ `A` V42.4 (50/50): `d2` từ `111,12 s` (5640 đoạn) xuống **`9,44 s`** (556 đoạn cả chuỗi, nhanh hơn **11,8 lần**), `0` lỗi 2a, sai số đường đi so với `fit_timing` `max_err_xyz_mm = 0,0717 mm`, `z_but_xuong_lech = 0,0028 mm`, `tilt_lech = 0,00003°`.
+  - Chữ `A` V42.4 (50/10): `d2` từ `359,72 s` xuống **`25,72 s`** (1486 đoạn, nhanh hơn **14,0 lần**), `0` lỗi 2a, `max_err_xyz_mm = 0,0210 mm`.
+  - Chữ `H` V42.4: hết lỗi `>100000 mẫu`, chạy **`6,34 s`** (50/50) và **`16,86 s`** (50/10), `0` lỗi 2a.
+- **Lệnh tái tạo**:
+  - `set OPENBLAS_NUM_THREADS=1 && set OMP_NUM_THREADS=1 && set MKL_NUM_THREADS=1 && set PYTHONPATH=E:\GitHub\DATN_v1\TOOL_TICH_HOP\results\host_build\deps`
+  - `E:\datn\.venv\Scripts\python.exe -m pytest -v E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_tang_toc_lap_lich.py`
+- **Tiếp theo**: Mốc 2c — đo 34 ký tự + 12 bài chuẩn (V42.4 & V42.5, mức 50/10 & 50/50).

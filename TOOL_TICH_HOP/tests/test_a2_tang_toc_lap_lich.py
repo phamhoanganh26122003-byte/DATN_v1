@@ -17,11 +17,20 @@ if str(TOOL_ROOT) not in sys.path:
 from tich_hop.dieu_khien import SCALES_STEP_PER_DEG, kiem_tra_quy_dao  # noqa: E402
 from tich_hop.ghep_chu import tao_quy_dao  # noqa: E402
 from tich_hop.kiem_move_firmware import (  # noqa: E402
+    ACCEL_LIMIT_HZ_S,
     REASON_ACCEL_JUMP,
     REASON_BAD_DT,
     REASON_STEP_RATE,
+    STEP_LIMIT_HZ,
     kiem_tra_chuoi_move,
     kiem_tra_points_firmware,
+)
+from tich_hop.lap_lich_khong_deu import (  # noqa: E402
+    CHO_PHEP_LAP_LICH_KHONG_DEU,
+    MAX_POINTS_LIMIT,
+    MAX_SEGMENTS_TIMER4,
+    do_sai_so_hinh_hoc_quy_dao,
+    lap_ke_hoach_khong_deu,
 )
 
 
@@ -81,3 +90,75 @@ def test_2a_ke_hoach_fit_timing_hien_co_0_loi():
         )
         assert res_pc.ok
         assert res_pc.so_loi == 0
+
+
+def test_2b_co_mac_dinh_tat():
+    assert CHO_PHEP_LAP_LICH_KHONG_DEU is False
+    qd = tao_quy_dao("A", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.4"})
+    try:
+        lap_ke_hoach_khong_deu(qd, v_max_rps=50.0, a_max_rps2=50.0)
+        raise AssertionError("Phải từ chối khi không bật cờ CHO_PHEP_LAP_LICH_KHONG_DEU")
+    except RuntimeError:
+        pass
+
+
+def test_2b_chu_A_va_H_nhanh_hon_0_loi_2a_va_trung_hinh_hoc():
+    qd_a = tao_quy_dao("A", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.4"})
+    for a_rps2 in (50.0, 10.0):
+        kh_cu = kiem_tra_quy_dao(qd_a, v_max_rps=50.0, a_max_rps2=a_rps2, dt_s=0.02, che_do_lap_lich="fit_timing")
+        kh_moi = lap_ke_hoach_khong_deu(qd_a, bat_co=True, v_max_rps=50.0, a_max_rps2=a_rps2, dt_s=0.02)
+
+        assert kh_moi.ok
+        assert kh_moi.n_points <= MAX_POINTS_LIMIT
+        assert kh_moi.n_segments <= MAX_SEGMENTS_TIMER4
+        assert kh_moi.phase_durations_s[1] < 0.5 * kh_cu.phase_durations_s[1]
+
+        res_fw = kiem_tra_points_firmware(
+            kh_moi.points,
+            SCALES_STEP_PER_DEG,
+            step_limit_hz=STEP_LIMIT_HZ,
+            accel_limit_hz_s=ACCEL_LIMIT_HZ_S,
+            kiem_tra_dung_cuoi=True,
+        )
+        assert res_fw.ok and res_fw.so_loi == 0
+
+        res_pc = kiem_tra_points_firmware(
+            kh_moi.points,
+            SCALES_STEP_PER_DEG,
+            step_limit_hz=kh_moi.max_rate,
+            accel_limit_hz_s=kh_moi.max_accel,
+            kiem_tra_dung_cuoi=True,
+        )
+        assert res_pc.ok and res_pc.so_loi == 0
+
+        n1, n2, _ = kh_moi.phase_points
+        i0 = max(0, n1 - 1)
+        i1 = i0 + n2
+        m1, m2, _ = kh_cu.phase_points
+        j0 = max(0, m1 - 1)
+        j1 = j0 + m2
+        # So sánh trực tiếp đường đi đã lập lịch cũ (fit_timing) vs mới (cùng nội suy tuyến tính Q)
+        err_h = do_sai_so_hinh_hoc_quy_dao(
+            kh_cu.points[j0:j1, 1:7],
+            kh_moi.points[i0:i1, 1:7],
+        )
+        assert err_h["max_err_xyz_mm"] < 0.10
+        assert err_h["max_err_q_deg"] < 0.10
+        assert err_h["z_but_xuong_lech_mm"] < 0.02
+        assert err_h["tilt_lech_deg"] < 0.05
+        # Đối chiếu thêm Z bút xuống thực của lịch mới với q_deg nguồn ở pha bút xuống
+        err_goc = do_sai_so_hinh_hoc_quy_dao(
+            qd_a.q_deg,
+            kh_moi.points[i0:i1, 1:7],
+            but_xuong_goc=qd_a.but_xuong,
+            but_xuong_moi=kh_moi.but_xuong_planned[i0:i1],
+        )
+        assert err_goc["z_but_xuong_moi_max_mm"] < 0.0
+
+    # Chữ H V42.4 từng lỗi >100k mẫu ở fit_timing do dt nguồn 5e-6s -> lập lịch mới phải OK
+    qd_h = tao_quy_dao("H", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.4"})
+    kh_h = lap_ke_hoach_khong_deu(qd_h, bat_co=True, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02)
+    assert kh_h.ok
+    assert kh_h.info["kiem_2a_fw"]["so_loi"] == 0
+    assert kh_h.info["kiem_2a_pc"]["so_loi"] == 0
+
