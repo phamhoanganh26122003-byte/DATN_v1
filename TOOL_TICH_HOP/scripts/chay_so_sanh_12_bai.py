@@ -14,7 +14,9 @@ import gc
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
+import tempfile
 import time
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -33,8 +35,6 @@ if str(TOOL_ROOT) not in sys.path:
     sys.path.insert(0, str(TOOL_ROOT))
 
 from scripts.kiem_12_bai_a1 import BAI_CHUAN_12  # noqa: E402
-from tich_hop.dieu_khien import kiem_tra_quy_dao  # noqa: E402
-from tich_hop.ghep_chu import tao_quy_dao  # noqa: E402
 from tich_hop.lqg.gains import DEFAULT_LQG_V2_HEADER, DEFAULT_LQR_HEADER, doc_he_so, doc_he_so_lqr  # noqa: E402
 from tich_hop.lqg.mo_phong import mo_phong_3_che_do  # noqa: E402
 from tich_hop.so_sanh import (  # noqa: E402
@@ -61,6 +61,8 @@ CAU_HINH_6: Tuple[Tuple[str, str, bool, int], ...] = (
 
 def _lap_lich_bai(qd: Any, *, v_rps: float = 50.0, a_rps2: float = 50.0) -> Tuple[Any, int]:
     """Lập lịch đúng theo giao_dien (fit_timing); tự nâng dt_s nếu bài rất dài chạm ngưỡng 100k mẫu."""
+    from tich_hop.dieu_khien import kiem_tra_quy_dao
+
     for dt_s in (0.03, 0.04, 0.05, 0.06):
         kh = kiem_tra_quy_dao(
             qd,
@@ -73,6 +75,57 @@ def _lap_lich_bai(qd: Any, *, v_rps: float = 50.0, a_rps2: float = 50.0) -> Tupl
         if kh.ok:
             return kh, int(round(dt_s * 1_000_000))
     raise RuntimeError(f"Lập lịch thất bại trên cả 4 mức dt_s: {kh.issues}")
+
+
+def _chuan_bi_mot_bai_ra_file(
+    bid: str,
+    phien_ban_yc: str,
+    v_rps: float,
+    a_rps2: float,
+    out_npz: Path,
+) -> None:
+    """Chạy ghép chữ + lập lịch cho 1 bài rồi xuất .npz/.json (dùng trong subprocess để trả RAM cho HĐH)."""
+    from tich_hop.ghep_chu import tao_quy_dao
+
+    by_id = {b[0]: b for b in BAI_CHUAN_12}
+    if bid not in by_id:
+        raise KeyError(f"Không tìm thấy bài {bid}")
+    _, chuoi, co = by_id[bid]
+    cfg_xla = {"phien_ban_xu_ly_anh": phien_ban_yc} if phien_ban_yc else None
+    qd = tao_quy_dao(chuoi, co_chu_mm=co, cfg=cfg_xla)
+    ver_that = str(qd.meta.get("phien_ban_xu_ly_anh", "")) if isinstance(qd.meta, dict) else ""
+    sha1_xla = qd.meta.get("sha1_xu_ly_anh") if isinstance(qd.meta, dict) else None
+    if phien_ban_yc and ver_that and ver_that != phien_ban_yc:
+        raise RuntimeError(f"Phiên bản thực tế từ qd.meta ({ver_that}) không khớp yêu cầu ({phien_ban_yc}) ở bài {bid}")
+
+    so_phan = len(qd.tach_cac_phan())
+    so_diem_goc = len(qd.t_s)
+    kh, dt_us_sched = _lap_lich_bai(qd, v_rps=v_rps, a_rps2=a_rps2)
+
+    n1, n2, _ = kh.phase_points
+    i_d2_start = max(0, int(n1) - 1) if n2 > 0 else 0
+    i_d2_end = min(len(kh.points), i_d2_start + int(n2)) if n2 > 0 else len(kh.points)
+    t_sched = np.ascontiguousarray(kh.points[i_d2_start:i_d2_end, 0] - float(kh.points[i_d2_start, 0]), dtype=np.float64)
+    q_sched_rad = np.ascontiguousarray(np.radians(kh.points[i_d2_start:i_d2_end, 1:7]), dtype=np.float64)
+    pd_sched = np.ascontiguousarray(kh.but_xuong_planned[i_d2_start:i_d2_end], dtype=bool)
+
+    out_npz.parent.mkdir(parents=True, exist_ok=True)
+    np.savez(out_npz, t_sched=t_sched, q_sched_rad=q_sched_rad, pd_sched=pd_sched)
+    meta_out = {
+        "id": bid,
+        "chuoi": chuoi,
+        "co_chu_mm": float(co),
+        "so_phan": int(so_phan),
+        "so_diem_goc": int(so_diem_goc),
+        "n_points": int(kh.n_points),
+        "duration_s": float(kh.duration_s),
+        "n_segments": int(kh.n_segments),
+        "ok": bool(kh.ok),
+        "dt_us_sched": int(dt_us_sched),
+        "ver_that": ver_that,
+        "sha1_xu_ly_anh": sha1_xla,
+    }
+    out_npz.with_suffix(".json").write_text(json.dumps(meta_out, ensure_ascii=False), encoding="utf-8")
 
 
 def _chia_khoi_theo_thoi_gian(
@@ -464,9 +517,23 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--hau-to", type=str, default="", help="Hậu tố tên file kết quả (ví dụ V425)")
     parser.add_argument("--phien-ban", type=str, default="", help="Phiên bản xử lý ảnh truyền vào tao_quy_dao (V42.4 hoặc V42.5)")
     parser.add_argument("--log-file", type=str, default="", help="Đường dẫn file log ghi kèm đầu ra")
+    parser.add_argument("--chuan-bi-bai", type=str, default="", help="Nội bộ: ghép chữ + lập lịch 1 bài trong subprocess")
+    parser.add_argument("--ra-npz", type=str, default="", help="Nội bộ: đường dẫn file .npz đầu ra khi dùng --chuan-bi-bai")
     args = parser.parse_args(argv)
 
     phien_ban_yc = _chuan_hoa_phien_ban_arg(args.phien_ban)
+    if args.chuan_bi_bai.strip():
+        if not args.ra_npz.strip():
+            raise ValueError("Thiếu --ra-npz khi gọi --chuan-bi-bai")
+        _chuan_bi_mot_bai_ra_file(
+            args.chuan_bi_bai.strip().upper(),
+            phien_ban_yc,
+            float(args.v_rps),
+            float(args.a_rps2),
+            Path(args.ra_npz),
+        )
+        return 0
+
     suf = _chuan_hoa_hau_to(args.hau_to)
     if phien_ban_yc == "V42.5" and not suf:
         raise ValueError("Phải truyền --hau-to (ví dụ --hau-to V425) khi chạy --phien-ban V42.5 để không ghi đè kết quả A3 V42.4!")
@@ -488,12 +555,26 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     ver_hdr = phien_ban_yc or "mặc định"
     _log(f"[A3{suf}] Bắt đầu đối chứng {len(targets)} bài chuẩn {ver_hdr} (V={args.v_rps} rps, A={args.a_rps2} rps2)...")
-    chunk_check = _kiem_chung_chia_khoi(g_v2, lqr_v2)
-    _log(f"[A3{suf}] Kiểm chứng chia khối: {chunk_check}")
+    if args.skip_existing and isinstance(ckpt.get("_chunk_check"), dict):
+        chunk_check = ckpt["_chunk_check"]
+        _log(f"[A3{suf}] Dùng lại kiểm chứng chia khối từ checkpoint: {chunk_check}")
+    elif args.skip_existing and (RESULTS_DIR / f"A3_meta{suf}.json").is_file():
+        prev_meta = json.loads((RESULTS_DIR / f"A3_meta{suf}.json").read_text(encoding="utf-8"))
+        if isinstance(prev_meta.get("kiem_chung_chia_khoi"), dict):
+            chunk_check = prev_meta["kiem_chung_chia_khoi"]
+            ckpt["_chunk_check"] = chunk_check
+            _log(f"[A3{suf}] Dùng lại kiểm chứng chia khối từ A3_meta{suf}.json: {chunk_check}")
+        else:
+            chunk_check = _kiem_chung_chia_khoi(g_v2, lqr_v2)
+            ckpt["_chunk_check"] = chunk_check
+            _log(f"[A3{suf}] Kiểm chứng chia khối: {chunk_check}")
+    else:
+        chunk_check = _kiem_chung_chia_khoi(g_v2, lqr_v2)
+        ckpt["_chunk_check"] = chunk_check
+        _log(f"[A3{suf}] Kiểm chứng chia khối: {chunk_check}")
 
     b12_plot_runs: List[Dict[str, Any]] = []
     t_all_0 = time.perf_counter()
-    cfg_xla = {"phien_ban_xu_ly_anh": phien_ban_yc} if phien_ban_yc else None
 
     for bid, chuoi, co in targets:
         if args.skip_existing and bid in ckpt and bid != "B12":
@@ -501,23 +582,40 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             continue
 
         t0 = time.perf_counter()
-        qd = tao_quy_dao(chuoi, co_chu_mm=co, cfg=cfg_xla)
-        ver_that = str(qd.meta.get("phien_ban_xu_ly_anh", "")) if isinstance(qd.meta, dict) else ""
-        sha1_xla = qd.meta.get("sha1_xu_ly_anh") if isinstance(qd.meta, dict) else None
-        if phien_ban_yc and ver_that and ver_that != phien_ban_yc:
-            raise RuntimeError(f"Phiên bản thực tế từ qd.meta ({ver_that}) không khớp yêu cầu ({phien_ban_yc}) ở bài {bid}")
+        with tempfile.TemporaryDirectory() as tmp_prep:
+            npz_path = Path(tmp_prep) / f"{bid}.npz"
+            cmd = [
+                sys.executable,
+                str(SCRIPT_PATH),
+                "--chuan-bi-bai",
+                bid,
+                "--ra-npz",
+                str(npz_path),
+                "--v-rps",
+                str(args.v_rps),
+                "--a-rps2",
+                str(args.a_rps2),
+            ]
+            if phien_ban_yc:
+                cmd.extend(["--phien-ban", phien_ban_yc])
+            subprocess.run(cmd, check=True)
+            prep_meta = json.loads(npz_path.with_suffix(".json").read_text(encoding="utf-8"))
+            with np.load(npz_path) as data_npz:
+                t_sched = np.ascontiguousarray(data_npz["t_sched"], dtype=np.float64)
+                q_sched_rad = np.ascontiguousarray(data_npz["q_sched_rad"], dtype=np.float64)
+                pd_sched = np.ascontiguousarray(data_npz["pd_sched"], dtype=bool)
 
-        so_phan = len(qd.tach_cac_phan())
-        so_diem_goc = len(qd.t_s)
-        kh, dt_us_sched = _lap_lich_bai(qd, v_rps=args.v_rps, a_rps2=args.a_rps2)
-
-        # Mô phỏng đúng pha viết d2 đã lập lịch để tuyến tính hóa trong vùng làm việc (khớp C4)
-        n1, n2, _ = kh.phase_points
-        i_d2_start = max(0, int(n1) - 1) if n2 > 0 else 0
-        i_d2_end = min(len(kh.points), i_d2_start + int(n2)) if n2 > 0 else len(kh.points)
-        t_sched = kh.points[i_d2_start:i_d2_end, 0] - float(kh.points[i_d2_start, 0])
-        q_sched_rad = np.radians(kh.points[i_d2_start:i_d2_end, 1:7])
-        pd_sched = kh.but_xuong_planned[i_d2_start:i_d2_end]
+        ver_that = str(prep_meta.get("ver_that", ""))
+        sha1_xla = prep_meta.get("sha1_xu_ly_anh")
+        so_phan = int(prep_meta["so_phan"])
+        so_diem_goc = int(prep_meta["so_diem_goc"])
+        dt_us_sched = int(prep_meta["dt_us_sched"])
+        kh_meta = type("_KhMeta", (), {
+            "n_points": int(prep_meta["n_points"]),
+            "duration_s": float(prep_meta["duration_s"]),
+            "n_segments": int(prep_meta["n_segments"]),
+            "ok": bool(prep_meta["ok"]),
+        })()
 
         runs_6, b12_runs = _mo_phong_theo_khoi(
             bid,
@@ -533,7 +631,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if b12_runs:
             b12_plot_runs = b12_runs
 
-        wide_row = _build_wide_row(bid, chuoi, co, so_phan, so_diem_goc, kh, dt_us_sched, runs_6)
+        wide_row = _build_wide_row(bid, chuoi, co, so_phan, so_diem_goc, kh_meta, dt_us_sched, runs_6)
         ckpt[bid] = {
             "wide": wide_row,
             "runs_6": runs_6,
@@ -544,12 +642,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
         dt_wall = time.perf_counter() - t0
         _log(
-            f"[A3{suf}] {bid:3s} ({ver_that or '?'}) | T={kh.duration_s:7.1f}s ({dt_us_sched//1000}ms) | "
+            f"[A3{suf}] {bid:3s} ({ver_that or '?'}) | T={kh_meta.duration_s:7.1f}s ({dt_us_sched//1000}ms) | "
             f"KHONG={wide_row['KHONG_TCP_RMS_mm']:.4f} -> BT={wide_row['KHONG_BT_TCP_RMS_mm']:.4f} | "
             f"LQR+BT={wide_row['LQR_v2_BT_TCP_RMS_mm']:.4f} | LQG_fw+BT={wide_row['LQG_v2_fw_BT_TCP_RMS_mm']:.4f} mm "
             f"(-{wide_row['giam_BT_pct']:.1f}%) | wall={dt_wall:.1f}s"
         )
-        del qd, kh, t_sched, q_sched_rad, pd_sched
+        del t_sched, q_sched_rad, pd_sched
         gc.collect()
 
     ordered_ids = [b[0] for b in BAI_CHUAN_12 if b[0] in ckpt]

@@ -7,7 +7,11 @@
     "B1": "V42.5",
     "B2": "V42.5",
     "B3": "V42.5",
-    "B4": "V42.5"
+    "B4": "V42.5",
+    "B5": "V42.5",
+    "B6": "V42.5",
+    "B7": "V42.5",
+    "B8": "V42.5"
   },
   "sha1_xu_ly_anh": {
     "tong_hop": "07a43831ee8be839ab798acf8937466d23f1d1de",
@@ -41,35 +45,35 @@
     "abs_diff_load_mm": 0.004652,
     "abs_diff_enc_mm": 0.003807
   },
-  "so_bai_da_chay": 4,
-  "tong_thoi_gian_chay_s": 1601.83,
+  "so_bai_da_chay": 8,
+  "tong_thoi_gian_chay_s": 2067.65,
   "tom_tat": {
     "KHONG_TCP_RMS_mm": {
-      "mean": 0.10261,
+      "mean": 0.09713,
       "max": 0.12941
     },
     "LQR_v2_TCP_RMS_mm": {
-      "mean": 0.10162,
+      "mean": 0.09654,
       "max": 0.12941
     },
     "LQG_v2_fw_TCP_RMS_mm": {
-      "mean": 0.10261,
+      "mean": 0.09713,
       "max": 0.12941
     },
     "KHONG_BT_TCP_RMS_mm": {
-      "mean": 0.06399,
+      "mean": 0.06341,
       "max": 0.07247
     },
     "LQR_v2_BT_TCP_RMS_mm": {
-      "mean": 0.06332,
+      "mean": 0.06301,
       "max": 0.07246
     },
     "LQG_v2_fw_BT_TCP_RMS_mm": {
-      "mean": 0.06399,
+      "mean": 0.06341,
       "max": 0.07247
     },
     "giam_BT_pct": {
-      "mean": 35.7,
+      "mean": 33.43,
       "max": 44.0
     }
   }

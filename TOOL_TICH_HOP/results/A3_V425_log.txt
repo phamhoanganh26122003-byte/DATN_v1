@@ -5,3 +5,17 @@
 [A3_V425] B3  (V42.5) | T= 2811.8s (30ms) | KHONG=0.0816 -> BT=0.0590 | LQR+BT=0.0590 | LQG_fw+BT=0.0590 mm (-27.8%) | wall=432.7s
 [A3_V425] B4  (V42.5) | T= 1906.8s (30ms) | KHONG=0.1294 -> BT=0.0725 | LQR+BT=0.0725 | LQG_fw+BT=0.0725 mm (-44.0%) | wall=444.3s
 [A3_V425] Hoàn tất 4 bài (V42.5) trong 1601.83 s -> E:\GitHub\DATN_v1\TOOL_TICH_HOP\results\A3_so_sanh_12_bai_V425.csv
+[A3_V425] Bắt đầu đối chứng 4 bài chuẩn V42.5 (V=50.0 rps, A=50.0 rps2)...
+[A3_V425] Kiểm chứng chia khối: {'full_TCP_load_RMS_mm': 0.09659, 'chunked_TCP_load_RMS_mm': 0.101242, 'abs_diff_load_mm': 0.004652, 'abs_diff_enc_mm': 0.003807}
+[A3_V425] Bắt đầu đối chứng 4 bài chuẩn V42.5 (V=50.0 rps, A=50.0 rps2)...
+[A3_V425] Kiểm chứng chia khối: {'full_TCP_load_RMS_mm': 0.09659, 'chunked_TCP_load_RMS_mm': 0.101242, 'abs_diff_load_mm': 0.004652, 'abs_diff_enc_mm': 0.003807}
+[A3_V425] Bắt đầu đối chứng 4 bài chuẩn V42.5 (V=50.0 rps, A=50.0 rps2)...
+[A3_V425] Bắt đầu đối chứng 4 bài chuẩn V42.5 (V=50.0 rps, A=50.0 rps2)...
+[A3_V425] Dùng lại kiểm chứng chia khối từ A3_meta_V425.json: {'full_TCP_load_RMS_mm': 0.09659, 'chunked_TCP_load_RMS_mm': 0.101242, 'abs_diff_load_mm': 0.004652, 'abs_diff_enc_mm': 0.003807}
+[A3_V425] Bắt đầu đối chứng 4 bài chuẩn V42.5 (V=50.0 rps, A=50.0 rps2)...
+[A3_V425] Dùng lại kiểm chứng chia khối từ A3_meta_V425.json: {'full_TCP_load_RMS_mm': 0.09659, 'chunked_TCP_load_RMS_mm': 0.101242, 'abs_diff_load_mm': 0.004652, 'abs_diff_enc_mm': 0.003807}
+[A3_V425] B5  (V42.5) | T= 2992.6s (40ms) | KHONG=0.1054 -> BT=0.0669 | LQR+BT=0.0669 | LQG_fw+BT=0.0669 mm (-36.5%) | wall=732.4s
+[A3_V425] B6  (V42.5) | T= 2769.8s (30ms) | KHONG=0.0839 -> BT=0.0604 | LQR+BT=0.0604 | LQG_fw+BT=0.0604 mm (-27.9%) | wall=470.0s
+[A3_V425] B7  (V42.5) | T= 3000.8s (30ms) | KHONG=0.0969 -> BT=0.0679 | LQR+BT=0.0675 | LQG_fw+BT=0.0679 mm (-29.9%) | wall=573.3s
+[A3_V425] B8  (V42.5) | T= 1599.6s (30ms) | KHONG=0.0804 -> BT=0.0561 | LQR+BT=0.0560 | LQG_fw+BT=0.0560 mm (-30.3%) | wall=289.6s
+[A3_V425] Hoàn tất 8 bài (V42.5) trong 2067.65 s -> E:\GitHub\DATN_v1\TOOL_TICH_HOP\results\A3_so_sanh_12_bai_V425.csv

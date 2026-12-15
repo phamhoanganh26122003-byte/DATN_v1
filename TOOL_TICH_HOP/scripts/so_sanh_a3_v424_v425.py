@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
@@ -25,14 +26,36 @@ def _read_csv_map(path: Path) -> Dict[str, Dict[str, str]]:
     return {r["id"]: r for r in rows}
 
 
+def _read_meta(path: Path) -> Dict[str, Any]:
+    if not path.is_file():
+        return {}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 def lap_bang_so_sanh(
     v424_csv: Path = RESULTS_DIR / "A3_so_sanh_12_bai.csv",
     v425_csv: Path = RESULTS_DIR / "A3_so_sanh_12_bai_V425.csv",
     out_csv: Path = RESULTS_DIR / "A3_V424_vs_V425.csv",
+    meta24_path: Path = RESULTS_DIR / "A3_meta.json",
+    meta25_path: Path = RESULTS_DIR / "A3_meta_V425.json",
 ) -> List[Dict[str, Any]]:
-    """So sánh đủ 12 bài × 6 cấu hình + dt + thời gian lập lịch giữa V42.4 và V42.5, nêu rõ bài xấu đi."""
+    """So sánh đủ 12 bài × 6 cấu hình + so_phan + dt_us + chunk_s + thời gian lập lịch giữa V42.4 và V42.5."""
     m24 = _read_csv_map(v424_csv)
     m25 = _read_csv_map(v425_csv)
+    meta24 = _read_meta(meta24_path)
+    meta25 = _read_meta(meta25_path)
+
+    chunk24_def = float((meta24.get("lap_lich") or {}).get("chunk_s", 60.0))
+    chunk25_def = float((meta25.get("lap_lich") or {}).get("chunk_s", 60.0))
+    chunk24_map = meta24.get("chunk_s_theo_bai") or {}
+    chunk25_map = meta25.get("chunk_s_theo_bai") or {}
+    diff_chunk_mm = float((meta25.get("kiem_chung_chia_khoi") or meta24.get("kiem_chung_chia_khoi") or {}).get("abs_diff_load_mm", 0.004652))
+
+    luu_y_tham_khao = (
+        f"V42.4 & V42.5 đều chia khối chunk_s={chunk25_def:.1f}s (lệch chia khối đo được {diff_chunk_mm:.4f} mm "
+        f"~0,0047 mm trên phép thử 48s); khác quỹ đạo & thời gian lập lịch nên so sánh RMS chỉ mang tính tham khảo "
+        f"(mô hình tuyến tính, tham số k_nom/khối lượng giả định)."
+    )
 
     ordered_ids = [f"B{i}" for i in range(1, 13)]
     out_rows: List[Dict[str, Any]] = []
@@ -43,8 +66,14 @@ def lap_bang_so_sanh(
         r24 = m24[bid]
         r25 = m25[bid]
 
-        dt24 = int(round(float(r24["dt_us_lap_lich"]) / 1000.0))
-        dt25 = int(round(float(r25["dt_us_lap_lich"]) / 1000.0))
+        sp24 = int(r24["so_phan"])
+        sp25 = int(r25["so_phan"])
+        dt_us24 = int(r24["dt_us_lap_lich"])
+        dt_us25 = int(r25["dt_us_lap_lich"])
+        dt24 = int(round(dt_us24 / 1000.0))
+        dt25 = int(round(dt_us25 / 1000.0))
+        cs24 = float(chunk24_map.get(bid, chunk24_def))
+        cs25 = float(chunk25_map.get(bid, chunk25_def))
         t24 = float(r24["t_lap_lich_s"])
         t25 = float(r25["t_lap_lich_s"])
 
@@ -52,9 +81,16 @@ def lap_bang_so_sanh(
             "id": bid,
             "chuoi": r25["chuoi"],
             "co_chu_mm": float(r25["co_chu_mm"]),
+            "so_phan_V424": sp24,
+            "so_phan_V425": sp25,
+            "delta_so_phan": sp25 - sp24,
+            "dt_us_V424": dt_us24,
+            "dt_us_V425": dt_us25,
             "dt_ms_V424": dt24,
             "dt_ms_V425": dt25,
             "delta_dt_ms": dt25 - dt24,
+            "chunk_s_V424": round(cs24, 1),
+            "chunk_s_V425": round(cs25, 1),
             "t_lap_lich_V424_s": round(t24, 2),
             "t_lap_lich_V425_s": round(t25, 2),
             "delta_t_s": round(t25 - t24, 2),
@@ -78,15 +114,15 @@ def lap_bang_so_sanh(
                 if cfg.endswith("_BT"):
                     xau_di_bt = True
 
-        if dt25 > dt24:
-            xau_di_tags.append(f"dt:{dt24}->{dt25}ms")
+        if dt_us25 > dt_us24:
+            xau_di_tags.append(f"dt_us:{dt_us24}->{dt_us25}")
         if t25 - t24 > 10.0:
             xau_di_tags.append(f"T:+{t25 - t24:.1f}s(+{row['delta_t_pct']:.1f}%)")
 
         row["xau_di_tcp_bt"] = xau_di_bt
         row["xau_di_chi_tiet"] = "; ".join(xau_di_tags) if xau_di_tags else "Không xấu đi"
-        row["nhan_xet"] = (
-            "Cần lưu ý: có chỉ số tăng/xấu đi" if xau_di_tags else "Đạt tốt / cải thiện hoặc tương đương"
+        row["ghi_chu_so_sanh"] = (
+            f"{'Có chỉ số tăng/xấu đi' if xau_di_tags else 'Cải thiện/tương đương'} — {luu_y_tham_khao}"
         )
         out_rows.append(row)
 
@@ -95,9 +131,16 @@ def lap_bang_so_sanh(
         "id": "TRUNG_BINH",
         "chuoi": "12 bài chuẩn",
         "co_chu_mm": "",
+        "so_phan_V424": round(sum(float(r["so_phan_V424"]) for r in out_rows) / len(out_rows), 2),
+        "so_phan_V425": round(sum(float(r["so_phan_V425"]) for r in out_rows) / len(out_rows), 2),
+        "delta_so_phan": round(sum(float(r["delta_so_phan"]) for r in out_rows) / len(out_rows), 2),
+        "dt_us_V424": round(sum(float(r["dt_us_V424"]) for r in out_rows) / len(out_rows), 1),
+        "dt_us_V425": round(sum(float(r["dt_us_V425"]) for r in out_rows) / len(out_rows), 1),
         "dt_ms_V424": round(sum(float(r["dt_ms_V424"]) for r in out_rows) / len(out_rows), 2),
         "dt_ms_V425": round(sum(float(r["dt_ms_V425"]) for r in out_rows) / len(out_rows), 2),
         "delta_dt_ms": round(sum(float(r["delta_dt_ms"]) for r in out_rows) / len(out_rows), 2),
+        "chunk_s_V424": round(chunk24_def, 1),
+        "chunk_s_V425": round(chunk25_def, 1),
         "t_lap_lich_V424_s": round(sum(float(r["t_lap_lich_V424_s"]) for r in out_rows) / len(out_rows), 2),
         "t_lap_lich_V425_s": round(sum(float(r["t_lap_lich_V425_s"]) for r in out_rows) / len(out_rows), 2),
         "delta_t_s": round(sum(float(r["delta_t_s"]) for r in out_rows) / len(out_rows), 2),
@@ -114,8 +157,8 @@ def lap_bang_so_sanh(
 
     bad_bt_ids = [r["id"] for r in out_rows if r["xau_di_tcp_bt"]]
     avg_row["xau_di_tcp_bt"] = bool(bad_bt_ids)
-    avg_row["xau_di_chi_tiet"] = f"Bài có BT tăng >0.0005mm: {','.join(bad_bt_ids) if bad_bt_ids else 'Không có'}"
-    avg_row["nhan_xet"] = "Mô hình tuyến tính, tham số k_nom/khối lượng giả định"
+    avg_row["xau_di_chi_tiet"] = f"Bài có TCP BT tăng >0.0005mm: {','.join(bad_bt_ids) if bad_bt_ids else 'Không có'}"
+    avg_row["ghi_chu_so_sanh"] = luu_y_tham_khao
     out_rows.append(avg_row)
 
     out_csv.parent.mkdir(parents=True, exist_ok=True)
