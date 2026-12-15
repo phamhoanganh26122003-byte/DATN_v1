@@ -106,12 +106,14 @@ def _tinh_tran_nut_va_doan(
     accels: np.ndarray,
     dt_s: float,
     fk_fn: Any,
+    *,
+    seg_pd: Optional[np.ndarray] = None,
+    v_giay_max_mm_s: Optional[float] = None,
     safety_v: float = 0.95,
     safety_a: float = 0.85,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Tính trần vận tốc theo đoạn, gia tốc tiếp tuyến theo đoạn và trần nút (cua + đường cong + dây cung)."""
     m = len(q_u)
-    n_seg = m - 1
     v_eff = safety_v * rates
     a_eff = safety_a * accels
 
@@ -119,11 +121,29 @@ def _tinh_tran_nut_va_doan(
     v_seg = np.min(v_eff[None, :] / abs_u, axis=1)
     a_seg = np.min(a_eff[None, :] / abs_u, axis=1)
 
+    xyz = fk_fn(np.radians(q_u))
+    d_xyz = np.diff(xyz, axis=0)
+    len_xyz = np.linalg.norm(d_xyz, axis=1)
+    mm_per_step = len_xyz / np.maximum(ds, 1e-12)
+
+    if v_giay_max_mm_s is not None and float(v_giay_max_mm_s) > 0.0:
+        v_paper_lim = 0.94 * float(v_giay_max_mm_s)
+        q_mid = 0.5 * (q_u[:-1] + q_u[1:])
+        xyz_mid = fk_fn(np.radians(q_mid))
+        len_h1 = np.linalg.norm(xyz_mid - xyz[:-1], axis=1)
+        len_h2 = np.linalg.norm(xyz[1:] - xyz_mid, axis=1)
+        eff_len_xyz = np.maximum.reduce([len_xyz, 2.0 * len_h1, 2.0 * len_h2])
+        eff_mm_per_step = eff_len_xyz / np.maximum(ds, 1e-12)
+        mask_cap = (eff_mm_per_step > 1e-9) if seg_pd is None else (np.asarray(seg_pd, dtype=bool) & (eff_mm_per_step > 1e-9))
+        if np.any(mask_cap):
+            v_seg_paper = v_paper_lim / eff_mm_per_step[mask_cap]
+            v_seg[mask_cap] = np.minimum(v_seg[mask_cap], v_seg_paper)
+
     v_knot = np.full(m, np.inf, dtype=np.float64)
     v_knot[0] = 0.0
     v_knot[-1] = 0.0
     if m > 2:
-        # Trần tốc độ nút từ hai đoạn kề nhau
+        # Trần tốc độ nút từ hai đoạn kề nhau (đã gồm trần giấy nếu bật)
         v_adj = np.minimum(v_seg[:-1], v_seg[1:])
         v_knot[1:-1] = np.minimum(v_knot[1:-1], v_adj)
 
@@ -144,10 +164,6 @@ def _tinh_tran_nut_va_doan(
             v_curve[has_turn] = v_curv_all[has_turn]
 
         # Trần bảo toàn dây cung hình học TCP (không cắt góc quá CHORD_CUT_TOL_MM)
-        xyz = fk_fn(np.radians(q_u))
-        d_xyz = np.diff(xyz, axis=0)
-        len_xyz = np.linalg.norm(d_xyz, axis=1)
-        mm_per_step = len_xyz / np.maximum(ds, 1e-12)
         t_xyz = np.zeros_like(d_xyz)
         valid_t = len_xyz > 1e-9
         t_xyz[valid_t] = d_xyz[valid_t] / len_xyz[valid_t, None]
@@ -428,6 +444,7 @@ def lap_lich_d2_khong_deu(
     *,
     interval_us: int = 20000,
     max_points: int = MAX_POINTS_LIMIT,
+    v_giay_max_mm_s: Optional[float] = None,
     max_vong_cuc_bo: int = 25,
     max_vong_toan_cuc: int = 8,
     mods: Optional[Dict[str, Any]] = None,
@@ -468,7 +485,15 @@ def lap_lich_d2_khong_deu(
 
     dt_s = float(interval_us) * 1e-6
     v_seg_base, a_seg_base, v_knot_base = _tinh_tran_nut_va_doan(
-        q_u, ds, u, rates_f, accels_f, dt_s, dh_thuan.fk_batch
+        q_u,
+        ds,
+        u,
+        rates_f,
+        accels_f,
+        dt_s,
+        dh_thuan.fk_batch,
+        seg_pd=seg_pd,
+        v_giay_max_mm_s=v_giay_max_mm_s,
     )
 
     m_knots = len(q_u)
@@ -565,6 +590,7 @@ def lap_lich_d2_khong_deu(
         "so_vong_sua_cuc_bo": int(so_vong_cuc_bo),
         "so_vong_sua_toan_cuc": int(so_vong_toan_cuc),
         "dt_us": int(interval_us),
+        "v_giay_max_mm_s": None if v_giay_max_mm_s is None else float(v_giay_max_mm_s),
     }
 
 
@@ -582,6 +608,7 @@ def lap_ke_hoach_khong_deu(
     part_index: Optional[int] = None,
     auto_nang_dt: bool = True,
     max_segments_file: int = MAX_SEGMENTS_TIMER4,
+    v_giay_max_mm_s: Optional[float] = None,
 ) -> KeHoachChay:
     """Lập lịch KHÔNG giãn đều hoàn chỉnh (`d1 + d2_khong_deu + d3`), trả về `KeHoachChay`.
 
@@ -672,6 +699,9 @@ def lap_ke_hoach_khong_deu(
     for dt_try in cand_dt_us:
         try:
             d1_pts, _ = traj._quintic_transition(home, q_d2[0], SCALES_STEP_PER_DEG, rates, accels, dt_try)
+            max_pts_d2 = MAX_POINTS_LIMIT - len(d1_pts) - 50
+            if auto_nang_dt and max_segments_file > 0 and dt_try != cand_dt_us[-1]:
+                max_pts_d2 = min(max_pts_d2, max(100, max_segments_file - len(d1_pts) - 40))
             d2_pts, pd_d2, d2_info = lap_lich_d2_khong_deu(
                 q_d2,
                 pd_raw,
@@ -679,7 +709,8 @@ def lap_ke_hoach_khong_deu(
                 rates,
                 accels,
                 interval_us=dt_try,
-                max_points=MAX_POINTS_LIMIT - len(d1_pts) - 50,
+                max_points=max_pts_d2,
+                v_giay_max_mm_s=v_giay_max_mm_s,
                 mods=mods,
             )
             d3_pts, _ = traj._quintic_transition(q_d2[-1], home, SCALES_STEP_PER_DEG, rates, accels, dt_try)
@@ -882,24 +913,26 @@ def _max_khoang_cach_diem_toi_polyline(pts: np.ndarray, poly: np.ndarray, chunk_
         from scipy.spatial import cKDTree  # type: ignore
 
         seg_lens = np.sqrt(ab2_all)
-        sub_mids: List[np.ndarray] = []
-        sub_seg_idx: List[int] = []
         max_sub_len = 1.0
-        for s_idx in range(n_seg):
-            slen = float(seg_lens[s_idx])
-            n_sub = max(1, min(64, int(math.ceil(slen / max_sub_len)))) if slen > max_sub_len else 1
-            if n_sub == 1:
-                sub_mids.append(a_all[s_idx] + 0.5 * ab_all[s_idx])
-                sub_seg_idx.append(s_idx)
-            else:
+        short_mask = seg_lens <= max_sub_len
+        if np.all(short_mask):
+            mid_arr = np.ascontiguousarray(a_all + 0.5 * ab_all, dtype=np.float64)
+            seg_map = np.arange(n_seg, dtype=np.int64)
+        else:
+            short_idx = np.flatnonzero(short_mask)
+            mids_parts: List[np.ndarray] = []
+            idx_parts: List[np.ndarray] = []
+            if len(short_idx):
+                mids_parts.append(a_all[short_idx] + 0.5 * ab_all[short_idx])
+                idx_parts.append(short_idx)
+            for s_idx in np.flatnonzero(~short_mask):
+                slen = float(seg_lens[s_idx])
+                n_sub = max(2, min(64, int(math.ceil(slen / max_sub_len))))
                 fracs = (np.arange(n_sub, dtype=np.float64) + 0.5) / float(n_sub)
-                mids = a_all[s_idx][None, :] + fracs[:, None] * ab_all[s_idx][None, :]
-                for row in mids:
-                    sub_mids.append(row)
-                    sub_seg_idx.append(s_idx)
-
-        mid_arr = np.asarray(sub_mids, dtype=np.float64)
-        seg_map = np.asarray(sub_seg_idx, dtype=np.int64)
+                mids_parts.append(a_all[s_idx][None, :] + fracs[:, None] * ab_all[s_idx][None, :])
+                idx_parts.append(np.full(n_sub, s_idx, dtype=np.int64))
+            mid_arr = np.ascontiguousarray(np.vstack(mids_parts), dtype=np.float64)
+            seg_map = np.concatenate(idx_parts)
         tree = cKDTree(mid_arr)
         k_nn = min(32, len(mid_arr))
 
@@ -1022,4 +1055,71 @@ def do_sai_so_hinh_hoc_quy_dao(
         "tilt_cu_max_deg": float(tilt_old_max),
         "tilt_moi_max_deg": float(tilt_new_max),
         "tilt_lech_deg": float(abs(tilt_new_max - tilt_old_max)),
+    }
+
+
+def do_toc_do_dau_but_tren_giay(
+    points_d2: np.ndarray,
+    but_xuong_d2: np.ndarray,
+    *,
+    z_max_giay_mm: Optional[float] = None,
+    dh_thuan: Any = None,
+    chunk: int = 4096,
+) -> Dict[str, float]:
+    """Đo tốc độ đầu bút TRÊN GIẤY khi bút xuống (max, p95, TB theo thời gian, mm/s).
+
+    - `points_d2`: mảng (N, 7) [t_s, q1..q6_deg] của pha viết `d2`.
+    - `but_xuong_d2`: mặt nạ bool (N,) tương ứng `points_d2`.
+    - `z_max_giay_mm`: nếu truyền (ví dụ max(Z_qd[but_xuong]) + 1,0 mm), lọc bỏ mọi điểm chuyển tiếp
+      cao hơn mặt giấy (giúp so công bằng `fit_timing` khi `np.interp` bị lem nhãn bút xuống).
+    """
+    pts = np.asarray(points_d2, dtype=np.float64)
+    pd = np.asarray(but_xuong_d2, dtype=bool)
+    if pts.ndim != 2 or pts.shape[1] != 7 or len(pts) < 2 or len(pd) != len(pts):
+        return {
+            "v_giay_max_mm_s": 0.0,
+            "v_giay_p95_mm_s": 0.0,
+            "v_giay_tb_mm_s": 0.0,
+            "so_doan_but_xuong": 0,
+            "tong_chieu_dai_giay_mm": 0.0,
+            "tong_thoi_gian_but_xuong_s": 0.0,
+        }
+
+    dh = dh_thuan if dh_thuan is not None else _load_giao_dien_modules()["dh_thuan"]
+    n = len(pts)
+    xyz = np.empty((n, 3), dtype=np.float64)
+    for start in range(0, n, chunk):
+        end = min(n, start + chunk)
+        xyz[start:end] = dh.fk_batch(np.radians(pts[start:end, 1:7]))
+
+    dt = np.diff(pts[:, 0])
+    dist = np.linalg.norm(np.diff(xyz, axis=0), axis=1)
+    mask = pd[:-1] & pd[1:] & (dt > 1e-9)
+    if z_max_giay_mm is not None:
+        z_lim = float(z_max_giay_mm)
+        mask &= (xyz[:-1, 2] <= z_lim) & (xyz[1:, 2] <= z_lim)
+
+    if not np.any(mask):
+        return {
+            "v_giay_max_mm_s": 0.0,
+            "v_giay_p95_mm_s": 0.0,
+            "v_giay_tb_mm_s": 0.0,
+            "so_doan_but_xuong": 0,
+            "tong_chieu_dai_giay_mm": 0.0,
+            "tong_thoi_gian_but_xuong_s": 0.0,
+        }
+
+    dt_pd = dt[mask]
+    dist_pd = dist[mask]
+    v_pd = dist_pd / dt_pd
+    tot_t = float(np.sum(dt_pd))
+    tot_l = float(np.sum(dist_pd))
+
+    return {
+        "v_giay_max_mm_s": float(np.max(v_pd)),
+        "v_giay_p95_mm_s": float(np.percentile(v_pd, 95.0)),
+        "v_giay_tb_mm_s": float(tot_l / max(tot_t, 1e-12)),
+        "so_doan_but_xuong": int(len(v_pd)),
+        "tong_chieu_dai_giay_mm": tot_l,
+        "tong_thoi_gian_but_xuong_s": tot_t,
     }

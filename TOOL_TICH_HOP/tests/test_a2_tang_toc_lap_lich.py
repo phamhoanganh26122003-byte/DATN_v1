@@ -30,6 +30,7 @@ from tich_hop.lap_lich_khong_deu import (  # noqa: E402
     MAX_POINTS_LIMIT,
     MAX_SEGMENTS_TIMER4,
     do_sai_so_hinh_hoc_quy_dao,
+    do_toc_do_dau_but_tren_giay,
     lap_ke_hoach_khong_deu,
 )
 
@@ -161,4 +162,39 @@ def test_2b_chu_A_va_H_nhanh_hon_0_loi_2a_va_trung_hinh_hoc():
     assert kh_h.ok
     assert kh_h.info["kiem_2a_fw"]["so_loi"] == 0
     assert kh_h.info["kiem_2a_pc"]["so_loi"] == 0
+
+
+def test_2b_tran_toc_do_tren_giay_mac_dinh_tat_va_khi_bat():
+    qd_a = tao_quy_dao("A", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.4"})
+    z_lim = float(qd_a.xyz_mm[qd_a.but_xuong, 2].max()) + 1.0
+
+    # Mặc định v_giay_max_mm_s=None (TẮT) -> không giới hạn tốc độ bút trên giấy
+    kh_topp = lap_ke_hoach_khong_deu(qd_a, bat_co=True, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02)
+    assert kh_topp.info["non_uniform"]["v_giay_max_mm_s"] is None
+    n1, n2, _ = kh_topp.phase_points
+    i0, i1 = max(0, n1 - 1), max(0, n1 - 1) + n2
+    vd_topp = do_toc_do_dau_but_tren_giay(
+        kh_topp.points[i0:i1], kh_topp.but_xuong_planned[i0:i1], z_max_giay_mm=z_lim
+    )
+    assert vd_topp["v_giay_p95_mm_s"] > 20.0
+
+    # Khi bật v_giay_max_mm_s=5.0 -> tốc độ bút xuống bị hãm đúng trần, 0 lỗi 2a, đường đi trùng
+    kh_cap = lap_ke_hoach_khong_deu(
+        qd_a, bat_co=True, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02, v_giay_max_mm_s=5.0
+    )
+    assert kh_cap.ok
+    assert kh_cap.info["non_uniform"]["v_giay_max_mm_s"] == 5.0
+    assert kh_cap.info["kiem_2a_fw"]["so_loi"] == 0
+    assert kh_cap.info["kiem_2a_pc"]["so_loi"] == 0
+    c1, c2, _ = kh_cap.phase_points
+    j0, j1 = max(0, c1 - 1), max(0, c1 - 1) + c2
+    vd_cap = do_toc_do_dau_but_tren_giay(
+        kh_cap.points[j0:j1], kh_cap.but_xuong_planned[j0:j1], z_max_giay_mm=z_lim
+    )
+    assert vd_cap["v_giay_p95_mm_s"] <= 5.05
+    assert vd_cap["v_giay_tb_mm_s"] <= 5.0
+    assert vd_cap["v_giay_max_mm_s"] <= 7.0
+    assert kh_cap.phase_durations_s[1] > kh_topp.phase_durations_s[1]
+    assert kh_cap.phase_durations_s[1] < 111.12
+
 

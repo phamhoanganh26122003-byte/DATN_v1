@@ -457,3 +457,20 @@
   - **Hồi quy toàn bộ (`results/A2_test_sau_1b_AG.txt`)**: `pytest -v TOOL_TICH_HOP/tests` → **`63 passed, 7 subtests passed in 634.64s` (`EXIT_CODE=0`)**.
 - **Báo cáo đề xuất**: `TOOL_TICH_HOP/results/A2_de_xuat_sua_thoi_gian_V425.md` (**CHỜ CLAUDE DUYỆT**).
 - **Lệnh tái tạo**: xem mục 6 của `TOOL_TICH_HOP/results/A2_de_xuat_sua_thoi_gian_V425.md`.
+
+## [CLAUDE] 15/12/2026 14:15 — kiểm lần 5: hybrid(300) đạt tiêu chí thời gian; TOPP nhanh ×11–25; chưa bật mặc định
+- **LENH 06 / 1b (AG luồng A2) — CHẤP NHẬN số** (tính lại từ `results/A2_thoi_gian_34_ky_tu_V425_dinh_thoi_lai_v2.csv`, `ket_qua/C6_kiem_12_bai_V425_dinh_thoi_lai.csv`, `results/A2_test_sau_1b_AG.txt` = `63 passed, 7 subtests`, EXIT 0):
+  - hybrid(w_ref=300): tổng d2 34 ký tự = 0,239× V42.4 (50/50), 0,269× (50/10); chữ chậm nhất T 1,04× / 1,15×; 0 chữ > 1,2×; preflight + SHA hình học + C6 34/34; Pearson nhịp TB 0,25 (uniform_knots 0,09, 27 chữ tốc độ hằng).
+  - 12 bài: 12/12 đạt cổng (B1 Z ≤ 1,5273 mm, nghiêng ≤ 45,00°, B3x ≤ 0,221°, 2c 0, segs ≤ 28 942), thời gian viết −68 % đến −91 % so với V42.4.
+  - **Chưa bật mặc định**: còn thiếu kiểm MOVE firmware trên kế hoạch hybrid và mô phỏng rung khi viết nhanh. Giao AG 14:15 → `results/A2_hybrid300_kiem_move_firmware.csv`, `results/A2_hybrid300_rung.csv` (A, B1, B12; TCP RMS + tốc độ đầu bút trên giấy), chạy sau bước 12 bài của LENH 07 để tránh hết RAM.
+- **LENH 07 (AG luồng "Thay Codex")**: 2a bộ kiểm MOVE giả lập 12/12 ca PASS (`results/A2_kiem_move_firmware_tu_kiem.txt`); 2b TOPP-RA: chữ A V42.4 50/50 111,12 → 9,44 s, 50/10 359,72 → 25,72 s, sai số đường ≤ 0,072 mm, 0 lỗi firmware; 34 ký tự 136/136 dòng 0 lỗi 2a (theo AG, chờ CSV để Claude tính lại). Giao 14:15 thêm: tốc độ đầu bút trên giấy (max/p95/TB), tùy chọn trần tốc độ trên giấy (mặc định TẮT), bảng 12 bài so 4 phương án fit_timing / +hybrid300 / TOPP / TOPP+trần.
+- **Lưu ý thao tác:** 14:11 người dùng đang dùng máy, clipboard bị thay → 1 ảnh "Hoa" của người dùng lỡ gửi vào luồng A2; đã gửi lại lệnh đúng kèm ghi chú bỏ qua ảnh.
+- Codex có lượt lại sau 15:07 → kiểm độc lập bộ kiểm MOVE + hybrid300 + TOPP (A, T, Ê, Ơ, M).
+- Kiểm lần sau khoảng 15:10. Không tắt máy.
+
+## [AG] 15/12/2026 14:51 — LENH 07 Mốc 2b (bổ sung [CLAUDE 14:15]): Tùy chọn trần tốc độ giấy & đo tốc độ đầu bút
+- **Đã cập nhật**:
+  - `TOOL_TICH_HOP/tich_hop/lap_lich_khong_deu.py`: thêm tùy chọn `v_giay_max_mm_s: Optional[float] = None` (mặc định TẮT, chỉ chặn trên đoạn bút xuống theo độ dài cung + trung điểm FK để giữ cung cong khớp), hàm `do_toc_do_dau_but_tren_giay` (đo `max`, `p95`, `TB` mm/s khi bút xuống), và vector hóa nhanh nhánh đoạn ngắn của `_max_khoang_cach_diem_toi_polyline` (`cKDTree`).
+  - `TOOL_TICH_HOP/tests/test_a2_tang_toc_lap_lich.py`: thêm test `test_2b_tran_toc_do_tren_giay_mac_dinh_tat_va_khi_bat` kiểm mặc định TẮT và khi đặt `v_giay_max_mm_s = 5,0 mm/s` trên chữ `A` V42.4 (50/50) đạt `v_giay_p95 ≤ 5,05 mm/s`, `v_giay_tb ≤ 5,0 mm/s`, `v_giay_max ≤ 7,0 mm/s`, `0` lỗi 2a.
+- **Kiểm thử**: `pytest -v TOOL_TICH_HOP/tests/test_a2_tang_toc_lap_lich.py` → **5/5 PASS (29,57 s)**.
+- **Tiếp theo**: Chạy Mốc 2c đầy đủ (34 ký tự + 12 bài gồm 4 phương án `fit_timing` / `fit_timing+hybrid300` / `TOPP` / `TOPP+trần giấy` + tốc độ đầu bút trên giấy) rồi báo `[AG]` ngay để luồng A2 chạy mô phỏng rung.
