@@ -108,11 +108,13 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
             self.assertEqual(len(kh.prepacked_payloads), kh.n_segments)
             self.assertTrue(all(len(p) == 28 for p in kh.prepacked_payloads))
 
-            # Mốc C4 (111.12 s) được đo trên quỹ đạo chữ "A" gốc trước khi bật mặc định tỉ lệ chữ Việt
+            # Mốc đối chiếu theo phiên bản XLA mặc định (V42.4=111.12s, V42.5=244.74s) với delta=0.05 (không nới)
             qd_c4 = tao_quy_dao("A", co_chu_mm=40.0, cfg={"ti_le_chu_viet": False})
             kh_c4 = kiem_tra_quy_dao(qd_c4, v_max_rps=50.0, a_max_rps2=50.0, bu_truoc=False)
             self.assertTrue(kh_c4.ok)
-            self.assertAlmostEqual(kh_c4.phase_durations_s[1], 111.12, delta=0.05)
+            ver_c4 = qd_c4.meta["phien_ban_xu_ly_anh"]
+            expected_d2_s = 111.12 if ver_c4 == "V42.4" else 244.74
+            self.assertAlmostEqual(kh_c4.phase_durations_s[1], expected_d2_s, delta=0.05)
 
             ctl = DieuKhienSTM32(gia_lap=True)
             ctl.ket_noi_gia_lap()
@@ -263,6 +265,11 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
             self.assertTrue(hasattr(ui, "var_he_so_rong"))
             self.assertEqual(ui.var_gains_profile.get(), ui.GAINS_V2_LABEL)
             self.assertEqual(ui.var_view_frame.get(), "reading")
+            self.assertEqual(ui._selected_xla_version(), "V42.5")
+            xla_vals = list(ui.cmb_xla_version["values"])
+            self.assertTrue(any("V42.5" in v for v in xla_vals))
+            self.assertTrue(any("V42.4" in v for v in xla_vals))
+            self.assertIn("GIẢ LẬP - an toàn", ui.var_banner_conn.get())
             self.assertIn("lqg_gains_v2.h", ui.var_gains_info.get())
 
             ui.var_chuoi.set("A")
@@ -368,11 +375,11 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
         with c4_csv.open("r", encoding="utf-8-sig") as fh:
             rows = list(csv.DictReader(fh))
         if version == "V42.5":
-            rows = [r for r in rows if r["version"] == version and r["scope"] == "gui_120s"]
+            rows = [r for r in rows if r["version"] == version and r["scope"] == "full_d2"]
             self.assertEqual(len(rows), 6)
             for r in rows:
                 self.assertEqual(r["qd_sha256"], baseline_meta["qd_sha256"])
-                self.assertEqual(r["input_sha256"], baseline_meta["scopes"]["gui_120s"]["input_sha256"])
+                self.assertEqual(r["input_sha256"], baseline_meta["scopes"]["full_d2"]["input_sha256"])
 
         def _find_c4(kich_ban: str, mode: str) -> tuple[float, float]:
             for r in rows:
@@ -396,14 +403,10 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
                 n1, n2, _ = kh.phase_points
                 i0 = n1 - 1
                 pts = kh.points_goc[i0:i0 + n2]
-                pd = kh.but_xuong_planned[i0:i0 + n2]
                 t = pts[:, 0] - pts[0, 0]
                 self.assertGreater(float(t[-1]), 150.)
-                m0 = max(0, int(np.flatnonzero(pd)[0]) - 20)
-                keep = t[m0:] - t[m0] <= 120.
-                scope = baseline_meta["scopes"]["gui_120s"]
-                self.assertAlmostEqual(float(t[m0]), scope["source_d2_start_s"], delta=1e-9)
-                self.assertAlmostEqual(float(t[m0:][keep][-1]), scope["source_d2_end_s"], delta=1e-9)
+                scope = baseline_meta["scopes"]["full_d2"]
+                self.assertAlmostEqual(float(t[-1]), scope["duration_s"], delta=1e-9)
 
             # 1) Không bù trước: KHONG phải khớp sau_lap_lich_gd_khong_bt
             ui.var_sim_dung_lich.set(True)

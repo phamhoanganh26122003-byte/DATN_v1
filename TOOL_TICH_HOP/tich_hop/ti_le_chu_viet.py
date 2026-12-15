@@ -1813,7 +1813,7 @@ def tao_quy_dao_ti_le_chu_viet(
 def tao_quy_dao_dau_thanh_doc_lap(
     tone_key: str,
     co_chu_mm: float = 60.0,
-    phien_ban: str = "V42.4",
+    phien_ban: Optional[str] = None,
     *,
     he_so_rong: float = 1.0,
     letter_center_robot_mm: Sequence[float] = (400.0, 0.0),

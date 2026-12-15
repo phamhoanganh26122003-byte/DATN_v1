@@ -4,7 +4,7 @@ Thư mục làm việc DUY NHẤT cho tool tích hợp. Claude (điều phối, 
 và Antigravity (việc tốn thời gian) chỉ thêm/sửa file trong `TOOL_TICH_HOP/`.
 
 ## Mục tiêu (yêu cầu người dùng 14/12/2026)
-1. Nhập ký tự/chuỗi ký tự, đổi cỡ chữ → ghép chữ + mô phỏng (từ `xu_ly_anh`, V42.4).
+1. Nhập ký tự/chuỗi ký tự, đổi cỡ chữ → ghép chữ + mô phỏng (từ `xu_ly_anh`, mặc định V42.5 đạt C6 34/34; giữ tùy chọn V42.4 gốc trong mục Nâng cao).
 2. Quỹ đạo đi THẲNG sang bảng điều khiển cánh tay (giao diện STM32 mới nhất), KHÔNG xuất rồi nạp lại Excel.
    Kiểm tra khả thi như bên tool điều khiển rồi điều khiển luôn.
 3. Bộ điều khiển trên STM32 chọn được 3 chế độ: KHÔNG bù / LQR / LQG (Kalman + LQR), đổi khi robot đứng yên.

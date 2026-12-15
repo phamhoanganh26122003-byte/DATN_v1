@@ -1,11 +1,11 @@
-"""Giao diện tích hợp TOOL_TICH_HOP (A2): Ghép chữ · Điều khiển · LQR/LQG · Thực nghiệm.
+"""Giao diện tích hợp TOOL_TICH_HOP: Ghép chữ · Điều khiển · LQR/LQG · Thực nghiệm.
 
 Đặc điểm bắt buộc:
-- Không đọc/ghi Excel trong luồng ghép chữ -> kiểm tra khả thi -> đóng gói MOVE.
+- Không đọc/ghi Excel trong luồng ghép chữ -> kiểm tra khả thi -> đóng gói MOVE (chỉ xuất Excel khi người dùng bấm 'Xuất Excel...').
+- Xử lý ảnh mặc định: V42.5 (đạt C6 34/34), giữ tùy chọn V42.4 gốc trong mục Nâng cao để đối chiếu.
 - Mặc định GIẢ LẬP (không mở cổng COM), baud UART mặc định lấy từ giao_dien/firmware (460800 8N1).
 - Giới hạn Vmax/Amax mặc định & trần lấy trực tiếp từ giao_dien_dieu_khien_stm32 (50/10 vòng/s, trần 125/50 vòng/s).
-- Tab Ghép chữ mặc định vẽ theo hướng đọc trên giấy, chồng đường ĐÃ XỬ LÝ dày + robot + nút d1 + tô nút chỉnh 2a/2c,
-  kèm đồ thị Roll/Pitch/Yaw theo cung và bảng B1/B3x.
+- Tab Ghép chữ hỗ trợ luồng 1 nút cho người mới (thanh 5 bước có đèn trạng thái + Kết luận dễ hiểu + khung Nâng cao thu gọn mặc định).
 - Tab LQR/LQG mặc định dùng bộ gains C4 v2 (lqg_gains_v2.h + lqr_gains.h) và hiển thị rõ tên file + SHA.
 - KHÔNG dùng IMU — chỉ tín hiệu encoder (schema 2, PSD e_v 1-100 Hz).
 """
@@ -68,6 +68,7 @@ from tich_hop.dieu_khien import (
     so_sanh_nhieu_log,
     tao_quy_dao_kem_hien_thi,
 )
+from tich_hop.ghep_chu import lay_phien_ban_xla_mac_dinh
 from tich_hop.lqg.gains import (
     DEFAULT_HEADER,
     DEFAULT_LQG_V2_HEADER,
@@ -77,6 +78,7 @@ from tich_hop.lqg.gains import (
 )
 from tich_hop.quy_dao import QuyDao
 from tich_hop.stm32_link import CHE_DO
+from tich_hop.ti_le_chu_viet import doc_cau_hinh_ti_le_chu_viet, lay_he_so_chu_cao_u, phan_tich_ky_tu_viet
 
 
 def _parse_float(text: str, label: str, default: Optional[float] = None) -> Optional[float]:
@@ -84,9 +86,83 @@ def _parse_float(text: str, label: str, default: Optional[float] = None) -> Opti
     if not raw:
         return default
     try:
-        return float(raw)
+        val = float(raw)
     except ValueError as exc:
         raise ValueError(f"{label} phải là số thực hợp lệ (nhận '{text}')") from exc
+    if not math.isfinite(val):
+        raise ValueError(f"{label} phải là số hữu hạn (nhận '{text}')")
+    return val
+
+
+class _ToolTip:
+    """Chú giải nổi tiếng Việt khi rê chuột vào ô nhập hoặc nút bấm."""
+
+    def __init__(self, widget: tk.Widget, text: str, *, delay_ms: int = 350) -> None:
+        self.widget = widget
+        self.text = str(text)
+        self.delay_ms = int(delay_ms)
+        self._after_id: Optional[str] = None
+        self._tip_win: Optional[tk.Toplevel] = None
+        setattr(widget, "_tooltip_text", self.text)
+        widget.bind("<Enter>", self._on_enter, add="+")
+        widget.bind("<Leave>", self._on_leave, add="+")
+        widget.bind("<ButtonPress>", self._on_leave, add="+")
+
+    def _on_enter(self, _event: Any = None) -> None:
+        self._cancel()
+        try:
+            self._after_id = self.widget.after(self.delay_ms, self._show)
+        except tk.TclError:
+            self._after_id = None
+
+    def _on_leave(self, _event: Any = None) -> None:
+        self._cancel()
+        self._hide()
+
+    def _cancel(self) -> None:
+        if self._after_id is not None:
+            try:
+                self.widget.after_cancel(self._after_id)
+            except tk.TclError:
+                pass
+            self._after_id = None
+
+    def _show(self) -> None:
+        if self._tip_win is not None:
+            return
+        try:
+            if not self.widget.winfo_exists() or not self.widget.winfo_ismapped():
+                return
+            x = self.widget.winfo_rootx() + 18
+            y = self.widget.winfo_rooty() + self.widget.winfo_height() + 6
+            tw = tk.Toplevel(self.widget)
+            tw.wm_overrideredirect(True)
+            tw.wm_geometry(f"+{x}+{y}")
+            lbl = tk.Label(
+                tw,
+                text=self.text,
+                justify=tk.LEFT,
+                background="#FFFBEB",
+                foreground="#1F2937",
+                relief=tk.SOLID,
+                borderwidth=1,
+                padx=7,
+                pady=4,
+                wraplength=320,
+                font=("TkDefaultFont", 8),
+            )
+            lbl.pack()
+            self._tip_win = tw
+        except tk.TclError:
+            self._tip_win = None
+
+    def _hide(self) -> None:
+        if self._tip_win is not None:
+            try:
+                self._tip_win.destroy()
+            except tk.TclError:
+                pass
+            self._tip_win = None
 
 
 class AppTichHop:
@@ -97,6 +173,16 @@ class AppTichHop:
     PLAN_FIT_LABEL = "fit_timing (d1+d2+d3, dt=20ms — khớp C4)"
     PLAN_EXCEL_LABEL = "excel_cycle (spline C2, dt tự hạ 10ms)"
     PLAN_TOPP_LABEL = "TOPP (thử nghiệm, rung cao hơn)"
+    XLA_V425_LABEL = "V42.5 (mặc định — C6 34/34)"
+    XLA_V424_LABEL = "V42.4 (gốc — đối chiếu)"
+
+    STEP_TITLES = (
+        (1, "1. Nhập chữ & cỡ chữ"),
+        (2, "2. Tạo & xem"),
+        (3, "3. Kiểm tra khả thi"),
+        (4, "4. Mô phỏng (LQR 3 chế độ)"),
+        (5, "5. Xuất Excel"),
+    )
 
     def __init__(self, root: Optional[tk.Tk] = None, *, raise_errors: bool = False) -> None:
         self.root = root or tk.Tk()
@@ -104,8 +190,8 @@ class AppTichHop:
         self.root.title(
             "TOOL TÍCH HỢP 6-DOF — Ghép chữ · Điều khiển · LQR/LQG (v2) · Thực nghiệm (Không Excel · Không IMU)"
         )
-        self.root.geometry("1420x880")
-        self.root.minsize(1160, 740)
+        self.root.geometry("1420x900")
+        self.root.minsize(1180, 760)
 
         self.ctl = DieuKhienSTM32(gia_lap=True)
         self.quy_dao: Optional[QuyDao] = None
@@ -117,6 +203,18 @@ class AppTichHop:
         self.sim_meta_info: Dict[str, Any] = {}
         self.exp_runs: List[Dict[str, Any]] = []
 
+        self._tooltips: List[_ToolTip] = []
+        self._input_entries: Dict[str, ttk.Entry] = {}
+        self.input_errors: Dict[str, str] = {}
+        self.step_states: Dict[int, str] = {i: ("ok" if i == 1 else "idle") for i, _ in self.STEP_TITLES}
+        self._step_dots: Dict[int, tk.Label] = {}
+        self._step_boxes: Dict[int, tk.Frame] = {}
+        self.ket_luan_day_du: Dict[str, Any] = {}
+        self._adv_expanded: bool = False
+        self._help_win: Optional[tk.Toplevel] = None
+        self._auto_confirm_for_capture: bool = False
+        self._last_excel_export: Optional[Dict[str, Any]] = None
+
         self._gains_v2 = doc_he_so(DEFAULT_LQG_V2_HEADER)
         self._lqr_v2 = doc_he_so_lqr(DEFAULT_LQR_HEADER)
         self._gains_v1 = doc_he_so(DEFAULT_HEADER)
@@ -125,7 +223,22 @@ class AppTichHop:
         self._build_ui()
         self._update_limits_hint()
         self._update_gains_hint()
+        self.kiem_tra_dau_vao(cap_nhat_ket_luan=False)
         self._refresh_status_views()
+
+    def _add_tooltip(self, widget: Optional[tk.Widget], text: str) -> None:
+        if widget is None:
+            return
+        self._tooltips.append(_ToolTip(widget, text))
+
+    def _label_for_xla_version(self, ver: str) -> str:
+        return self.XLA_V425_LABEL if str(ver).upper().startswith("V42.5") else self.XLA_V424_LABEL
+
+    def _selected_xla_version(self) -> str:
+        raw = str(self.var_xla_version.get() or "").upper()
+        if "V42.4" in raw:
+            return "V42.4"
+        return "V42.5"
 
     def _show_error(self, title: str, exc: Exception) -> None:
         if self._raise_errors:
@@ -133,7 +246,7 @@ class AppTichHop:
         messagebox.showerror(title, str(exc))
 
     def _init_vars(self) -> None:
-        # Tab Ghép chữ (mặc định cố định bật tỉ lệ chữ Việt QĐ 31/2002, khổ giấy FREE)
+        # Tab Ghép chữ (mặc định cố định bật tỉ lệ chữ Việt QĐ 31/2002, khổ giấy FREE, XLA V42.5)
         self.var_chuoi = tk.StringVar(value="HOA")
         self.var_co_chu = tk.StringVar(value="40")
         self.var_he_so_rong = tk.StringVar(value="")
@@ -144,6 +257,7 @@ class AppTichHop:
         self.var_giay_y = tk.StringVar(value="")
         self.var_giay_z = tk.StringVar(value="")
 
+        self.var_xla_version = tk.StringVar(value=self._label_for_xla_version(lay_phien_ban_xla_mac_dinh()))
         self.var_spacing = tk.StringVar(value=f"{DEFAULT_SPACING_MM:.1f}")
         self.var_vmax_rps = tk.StringVar(value=f"{DEFAULT_VMAX_RPS:g}")
         self.var_amax_rps2 = tk.StringVar(value=f"{DEFAULT_AMAX_RPS2:g}")
@@ -151,6 +265,9 @@ class AppTichHop:
         self.var_plan_mode = tk.StringVar(value=self.PLAN_FIT_LABEL)
         self.var_bu_truoc = tk.BooleanVar(value=False)
         self.var_view_frame = tk.StringVar(value="reading")
+        self.var_ket_luan = tk.StringVar(
+            value="Sẵn sàng: Bấm 'Chạy kiểm tra đầy đủ' để kiểm từ Bước 2 đến Bước 4 (không ghi Excel trung gian)."
+        )
 
         # Tab Điều khiển (460800 8N1 lấy từ giao_dien / firmware)
         self.var_gia_lap = tk.BooleanVar(value=True)
@@ -171,18 +288,36 @@ class AppTichHop:
         self.var_exp_joint = tk.StringVar(value="J2")
 
         # Thanh trạng thái trên cùng
-        self.var_banner_conn = tk.StringVar(value=f"Kết nối: Chưa kết nối (GIẢ LẬP | {DEFAULT_BAUDRATE} {SERIAL_FORMAT})")
+        self.var_banner_conn = tk.StringVar(
+            value=f"GIẢ LẬP - an toàn | Chưa kết nối ({DEFAULT_BAUDRATE} {SERIAL_FORMAT})"
+        )
         self.var_banner_qd = tk.StringVar(value="Quỹ đạo: Chưa tạo")
         self.var_banner_kh = tk.StringVar(value="Khả thi: Chưa kiểm")
         self.var_banner_mode = tk.StringVar(value="Chế độ: 0 KHONG | Quan sát | Bù trước: TẮT")
+
+    def _build_menubar(self) -> None:
+        menubar = tk.Menu(self.root)
+        menu_help = tk.Menu(menubar, tearoff=0)
+        menu_help.add_command(label="Hướng dẫn nhanh 5 bước", command=self.on_mo_huong_dan_nhanh)
+        menu_help.add_command(label="Mở thư mục kết quả", command=self.on_mo_thu_muc_ket_qua)
+        menubar.add_cascade(label="Trợ giúp", menu=menu_help)
+        self.root.config(menu=menubar)
+        self._menubar = menubar
+        self._menu_help = menu_help
 
     def _build_ui(self) -> None:
         style = ttk.Style(self.root)
         if "clam" in style.theme_names():
             style.theme_use("clam")
+        style.configure("Normal.TEntry", fieldbackground="#FFFFFF", foreground="#111827")
+        style.configure("Invalid.TEntry", fieldbackground="#FEE2E2", foreground="#991B1B")
+        style.configure("Primary.TButton", font=("TkDefaultFont", 9, "bold"))
+
+        self._build_menubar()
 
         banner = ttk.Frame(self.root, padding=(10, 5))
         banner.pack(fill=tk.X)
+        self.lbl_banner_conn: Optional[ttk.Label] = None
         self.lbl_banner_kh: Optional[ttk.Label] = None
         for var in (
             self.var_banner_conn,
@@ -192,8 +327,13 @@ class AppTichHop:
         ):
             lbl = ttk.Label(banner, textvariable=var, relief=tk.GROOVE, padding=(8, 3))
             lbl.pack(side=tk.LEFT, padx=4, fill=tk.X, expand=True)
-            if var is self.var_banner_kh:
+            if var is self.var_banner_conn:
+                self.lbl_banner_conn = lbl
+            elif var is self.var_banner_kh:
                 self.lbl_banner_kh = lbl
+
+        self._add_tooltip(self.lbl_banner_conn, "Trạng thái kết nối STM32 hiện tại. Luôn hiện 'GIẢ LẬP - an toàn' khi chưa mở cổng COM thật.")
+        self._add_tooltip(self.lbl_banner_kh, "Kết quả kiểm tra khả thi robot & bộ đếm Timer4.")
 
         self.notebook = ttk.Notebook(self.root)
         self.notebook.pack(fill=tk.BOTH, expand=True, padx=8, pady=(0, 8))
@@ -212,124 +352,342 @@ class AppTichHop:
         self._build_tab_dieu_khien()
         self._build_tab_lqr_lqg()
         self._build_tab_thuc_nghiem()
+        self._attach_tab3_tooltips()
+
+    def _attach_tab3_tooltips(self) -> None:
+        """Gắn tooltip tiếng Việt cho mọi ô/nút trong Tab 3 LQR/LQG mà không sửa 4 hàm Tab 3."""
+        mapping = {
+            "0 KHÔNG": "Chế độ 0: Không bù LQR/LQG (chỉ chạy quỹ đạo gốc).",
+            "1 LQR": "Chế độ 1: Bộ điều khiển phản hồi trạng thái LQR (v2).",
+            "2 LQG": "Chế độ 2: Bộ lọc Kalman + LQR (LQG v2).",
+            "0 Quan sát": "Quan sát (an toàn): STM32 tính u và ghi telemetry nhưng KHÔNG cộng xung bù ra động cơ.",
+            "1 Áp dụng": "CẨN THẬN: Cộng xung bù LQR/LQG thật ra động cơ (nút Gửi có hộp thoại xác nhận).",
+            "Gửi SET_CTRL_MODE (=22)": "Gửi lệnh SET_CTRL_MODE (=22) xuống STM32 khi robot đang đứng yên. Khi chọn Áp dụng=1 sẽ hỏi xác nhận.",
+            "Dùng quỹ đạo sau lập lịch (toàn pha d2)": "Mô phỏng trên chính quỹ đạo pha viết d2 đã lập lịch; bỏ tick để mô phỏng trên QuyDao d1.",
+            "Bật bù trước biến dạng (+BT)": "Bù trước độ võng đàn hồi phía PC trên mô phỏng (mặc định TẮT).",
+            "LQG dùng tau_ff (tắt = LQG_v2_fw(tau=0) khớp FW)": "Mặc định TẮT để LQG mô phỏng khớp đúng firmware STM32 (tau_ff = 0).",
+            "Mô phỏng 3 chế độ": "Chạy mô phỏng 3 chế độ KHÔNG / LQR / LQG trên mô hình tuyến tính (từ Bước 4).",
+            "Áp dụng bộ lọc": "Áp dụng khoảng thời gian t từ/đến hoặc làm mượt đồ thị Tab 3.",
+            "Chú giải bộ điều khiển": "Xem giải thích chi tiết ý nghĩa các chế độ LQR/LQG và ngưỡng lượng tử bước.",
+        }
+
+        def _walk(parent: tk.Widget) -> None:
+            for ch in parent.winfo_children():
+                if getattr(ch, "_tooltip_text", None) is None:
+                    if isinstance(ch, (ttk.Button, ttk.Checkbutton, ttk.Radiobutton)):
+                        txt = str(ch.cget("text"))
+                        tip = mapping.get(txt) or f"Điều khiển LQR/LQG: {txt}."
+                        self._add_tooltip(ch, tip)
+                    elif isinstance(ch, ttk.Combobox):
+                        tv = str(ch.cget("textvariable"))
+                        if "gains" in tv or str(self.var_gains_profile) == tv:
+                            self._add_tooltip(ch, "Chọn bộ hệ số gain: mặc định v2 (lqg_gains_v2.h + lqr_gains.h) đã qua C4.")
+                        else:
+                            self._add_tooltip(ch, "Chọn khớp J1..J6 (hoặc toàn bộ 6 khớp) để vẽ đồ thị Tab 3.")
+                    elif isinstance(ch, ttk.Entry):
+                        self._add_tooltip(ch, "Tham số thời gian hoặc nhiễu động cơ thử cho mô phỏng Tab 3.")
+                _walk(ch)
+
+        _walk(self.tab_lqr)
 
     # ------------------------------------------------------------------
-    # Tab 1: Ghép chữ
+    # Tab 1: Ghép chữ (luồng người mới 5 bước + Nâng cao thu gọn)
     # ------------------------------------------------------------------
+    def _build_step_bar(self, parent: ttk.Frame) -> None:
+        bar = ttk.LabelFrame(parent, text="Quy trình 5 bước cho người mới", padding=(6, 4))
+        bar.pack(side=tk.TOP, fill=tk.X, pady=(0, 5))
+        step_tips = {
+            1: "Bước 1: Nhập chuỗi chữ tiếng Việt (không ký tự đặc biệt) và chiều cao chữ a/o (10..120 mm).",
+            2: "Bước 2: Ghép quỹ đạo trong RAM theo QĐ 31/2002 và kiểm tra IK/tầm với robot.",
+            3: "Bước 3: Lập lịch vận tốc/gia tốc và kiểm tra an toàn trước khi chạy (Timer4 <= 29.000 đoạn).",
+            4: "Bước 4: Mô phỏng 3 chế độ (KHONG, LQR, LQG) để xem mức giảm rung & sai số đầu bút.",
+            5: "Bước 5: Xuất file Excel (.xlsx cấu trúc QUY_DAO 7 cột) khi cần lưu quỹ đạo hoặc bộ 34 ký tự.",
+        }
+        for idx, (step_no, title) in enumerate(self.STEP_TITLES):
+            if idx > 0:
+                ttk.Label(bar, text="→", foreground="#6B7280", font=("TkDefaultFont", 10, "bold")).pack(
+                    side=tk.LEFT, padx=3
+                )
+            box = tk.Frame(bar, bd=1, relief=tk.GROOVE, background="#F9FAFB", padx=8, pady=3)
+            box.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=2)
+            dot = tk.Label(box, text="●", foreground="#9CA3AF", background="#F9FAFB", font=("TkDefaultFont", 10, "bold"))
+            dot.pack(side=tk.LEFT, padx=(0, 5))
+            lbl = tk.Label(box, text=title, background="#F9FAFB", foreground="#111827", font=("TkDefaultFont", 8, "bold"))
+            lbl.pack(side=tk.LEFT)
+            self._step_boxes[step_no] = box
+            self._step_dots[step_no] = dot
+            self._add_tooltip(box, step_tips[step_no])
+            self._add_tooltip(lbl, step_tips[step_no])
+            self._set_step_status(step_no, self.step_states.get(step_no, "idle"))
+
+    def _set_step_status(self, step_no: int, state: str) -> None:
+        self.step_states[step_no] = state
+        dot = self._step_dots.get(step_no)
+        box = self._step_boxes.get(step_no)
+        if state == "ok":
+            dot_col, bg = "#16A34A", "#ECFDF5"
+        elif state == "fail":
+            dot_col, bg = "#DC2626", "#FEF2F2"
+        else:
+            dot_col, bg = "#9CA3AF", "#F9FAFB"
+        if dot is not None:
+            dot.configure(foreground=dot_col, background=bg)
+        if box is not None:
+            box.configure(background=bg)
+            for ch in box.winfo_children():
+                if isinstance(ch, tk.Label) and ch is not dot:
+                    ch.configure(background=bg)
+
+    def _set_ket_luan(self, trang_thai: str, text: str) -> None:
+        self.var_ket_luan.set(text)
+        if trang_thai == "ok":
+            bg, fg = "#DCFCE7", "#14532D"
+        elif trang_thai == "fail":
+            bg, fg = "#FEE2E2", "#7F1D1D"
+        else:
+            bg, fg = "#F3F4F6", "#1F2937"
+        if getattr(self, "lbl_ket_luan", None) is not None:
+            self.lbl_ket_luan.configure(background=bg, foreground=fg)
+
+    def toggle_nang_cao(self, force: Optional[bool] = None) -> None:
+        target = (not self._adv_expanded) if force is None else bool(force)
+        self._adv_expanded = target
+        if target:
+            self.frm_adv_body.pack(fill=tk.X, pady=(4, 0))
+            self.btn_toggle_adv.configure(text="▼ Nâng cao (thông số kỹ thuật)")
+        else:
+            self.frm_adv_body.pack_forget()
+            self.btn_toggle_adv.configure(text="▶ Nâng cao (thông số kỹ thuật)")
+
     def _build_tab_ghep_chu(self) -> None:
-        left = ttk.Frame(self.tab_ghep, width=375)
+        self._build_step_bar(self.tab_ghep)
+
+        body = ttk.Frame(self.tab_ghep)
+        body.pack(fill=tk.BOTH, expand=True)
+
+        left = ttk.Frame(body, width=385)
         left.pack(side=tk.LEFT, fill=tk.Y, padx=(0, 8))
 
-        grp_in = ttk.LabelFrame(left, text="Thông số ghép chữ (RAM, không Excel)", padding=6)
+        grp_in = ttk.LabelFrame(left, text="Thông số cơ bản (RAM, tỉ lệ chữ Việt QĐ 31/2002)", padding=6)
         grp_in.pack(fill=tk.X, pady=(0, 5))
 
-        fields = [
-            ("Chuỗi ký tự:", self.var_chuoi),
-            ("Chiều cao chữ (a/o, mm):", self.var_co_chu),
-            ("Chiều rộng chữ (hệ số, trống=1,0):", self.var_he_so_rong),
-            ("Khoảng cách chữ (mm, trống=0,3u):", self.var_kc_chu),
-            ("Khoảng cách từ (mm, trống=1u):", self.var_kc_tu),
-            ("Khoảng cách dòng (mm, trống=5u):", self.var_kc_dong),
-            ("Tâm giấy X (trống=mặc định):", self.var_giay_x),
-            ("Tâm giấy Y (trống=mặc định):", self.var_giay_y),
-            ("Mặt giấy Z (trống=mặc định):", self.var_giay_z),
+        basic_fields = [
+            ("chuoi", "Chuỗi ký tự:", self.var_chuoi, "Nhập chữ cái/từ tiếng Việt cần viết (hỗ trợ cả chữ hoa/thường và dấu thanh). Mặc định: 'HOA'."),
+            ("co_chu", "Chiều cao chữ (a/o, mm):", self.var_co_chu, "Chiều cao 1u của chữ 'a/o' (đơn vị: mm). Mặc định: 40 mm. Hợp lệ: 10..120 mm (b/h/k/l/g/y tự nhân 2,5u)."),
+            ("he_so_rong", "Chiều rộng chữ (hệ số):", self.var_he_so_rong, "Hệ số co giãn ngang chữ (không đơn vị). Để trống = 1,0 (giữ tỉ lệ chuẩn). Hợp lệ: 0,4..2,0."),
+            ("kc_chu", "Khoảng cách chữ (mm):", self.var_kc_chu, "Khe hở ngang giữa 2 chữ liền nhau (mm). Để trống = 0,3u. Hợp lệ: 0..200 mm."),
+            ("kc_tu", "Khoảng cách từ (mm):", self.var_kc_tu, "Khoảng cách giữa các từ cách bởi dấu cách (mm). Để trống = 1u. Hợp lệ: 0..300 mm."),
+            ("kc_dong", "Khoảng cách dòng (mm):", self.var_kc_dong, "Khoảng cách giữa các dòng kẻ chân (mm). Để trống = 5u. Hợp lệ: 10..500 mm."),
         ]
-        for r, (text, var) in enumerate(fields):
-            ttk.Label(grp_in, text=text).grid(row=r, column=0, sticky=tk.W, pady=1)
-            ttk.Entry(grp_in, textvariable=var, width=15).grid(row=r, column=1, sticky=tk.EW, padx=(6, 0), pady=1)
+        for r, (key, text, var, tip) in enumerate(basic_fields):
+            lbl = ttk.Label(grp_in, text=text)
+            lbl.grid(row=r, column=0, sticky=tk.W, pady=2)
+            ent = ttk.Entry(grp_in, textvariable=var, width=16, style="Normal.TEntry")
+            ent.grid(row=r, column=1, sticky=tk.EW, padx=(6, 0), pady=2)
+            ent.bind("<KeyRelease>", lambda _e: self._on_input_changed())
+            ent.bind("<FocusOut>", lambda _e: self._on_input_changed())
+            self._input_entries[key] = ent
+            self._add_tooltip(lbl, tip)
+            self._add_tooltip(ent, tip)
         grp_in.columnconfigure(1, weight=1)
 
-        grp_plan = ttk.LabelFrame(left, text="Tham số lập lịch & giới hạn (giao_dien / FW v31)", padding=6)
-        grp_plan.pack(fill=tk.X, pady=(0, 5))
-
-        ttk.Label(grp_plan, text="Bước d1 (mm):").grid(row=0, column=0, sticky=tk.W, pady=1)
-        ttk.Entry(grp_plan, textvariable=self.var_spacing, width=14).grid(row=0, column=1, sticky=tk.EW, padx=(6, 0), pady=1)
-
-        ttk.Label(grp_plan, text="V max (vòng/s):").grid(row=1, column=0, sticky=tk.W, pady=1)
-        e_v = ttk.Entry(grp_plan, textvariable=self.var_vmax_rps, width=14)
-        e_v.grid(row=1, column=1, sticky=tk.EW, padx=(6, 0), pady=1)
-        e_v.bind("<KeyRelease>", lambda _e: self._update_limits_hint())
-
-        ttk.Label(grp_plan, text="A max (vòng/s²):").grid(row=2, column=0, sticky=tk.W, pady=1)
-        e_a = ttk.Entry(grp_plan, textvariable=self.var_amax_rps2, width=14)
-        e_a.grid(row=2, column=1, sticky=tk.EW, padx=(6, 0), pady=1)
-        e_a.bind("<KeyRelease>", lambda _e: self._update_limits_hint())
-
-        ttk.Label(grp_plan, textvariable=self.var_limits_hint, foreground="#1F4E79", wraplength=340).grid(
-            row=3, column=0, columnspan=2, sticky=tk.W, pady=(2, 2)
+        # Nút luồng 1 chạm + Xuất Excel cho người mới
+        hero_row = ttk.Frame(left)
+        hero_row.pack(fill=tk.X, pady=(0, 4))
+        self.btn_chay_day_du = ttk.Button(
+            hero_row,
+            text="Chạy kiểm tra đầy đủ (2→4)",
+            style="Primary.TButton",
+            command=self.on_chay_kiem_tra_day_du,
         )
-        ttk.Label(
-            grp_plan,
-            text=f"Nguồn: realtime.py L426-427 ({DEFAULT_VMAX_RPS:g}/{DEFAULT_AMAX_RPS2:g}) · FW v31 trần ({CAP_VMAX_RPS:g}/{CAP_AMAX_RPS2:g})",
-            foreground="#444444",
-            font=("TkDefaultFont", 8),
-        ).grid(row=4, column=0, columnspan=2, sticky=tk.W)
-
-        preset_row = ttk.Frame(grp_plan)
-        preset_row.grid(row=5, column=0, columnspan=2, sticky=tk.EW, pady=(3, 2))
-        ttk.Button(preset_row, text="Mặc định GD (50/10)", command=lambda: self._apply_limit_preset(50.0, 10.0)).pack(
-            side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 3)
-        )
-        ttk.Button(preset_row, text="Mức C4 (50/50)", command=lambda: self._apply_limit_preset(50.0, 50.0)).pack(
-            side=tk.LEFT, fill=tk.X, expand=True
+        self.btn_chay_day_du.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 4))
+        self._add_tooltip(
+            self.btn_chay_day_du,
+            "Chạy tự động từ Bước 2 đến Bước 4: Tạo & xem quỹ đạo → Kiểm tra khả thi → Mô phỏng LQR 3 chế độ và đưa ra Kết luận dễ hiểu.",
         )
 
-        ttk.Label(grp_plan, text="Bộ lập lịch:").grid(row=6, column=0, sticky=tk.W, pady=2)
-        self.cmb_plan_mode = ttk.Combobox(
-            grp_plan,
-            textvariable=self.var_plan_mode,
-            values=(self.PLAN_FIT_LABEL, self.PLAN_EXCEL_LABEL, self.PLAN_TOPP_LABEL),
-            state="readonly",
-            width=26,
+        self.btn_xuat_excel = ttk.Button(
+            hero_row,
+            text="Xuất Excel...",
+            command=self.on_xuat_excel,
         )
-        self.cmb_plan_mode.grid(row=6, column=1, sticky=tk.EW, padx=(6, 0), pady=2)
-
-        ttk.Checkbutton(
-            grp_plan,
-            text="Bù trước biến dạng đàn hồi (PC, mặc định TẮT)",
-            variable=self.var_bu_truoc,
-            command=self._refresh_status_views,
-        ).grid(row=7, column=0, columnspan=2, sticky=tk.W, pady=(2, 0))
-        grp_plan.columnconfigure(1, weight=1)
+        self.btn_xuat_excel.pack(side=tk.LEFT)
+        self._add_tooltip(
+            self.btn_xuat_excel,
+            "Xuất quỹ đạo chuỗi hiện tại (1 file .xlsx) hoặc cả bộ 34 ký tự theo cỡ chữ đang nhập (đúng mẫu QUY_DAO 7 cột).",
+        )
 
         grp_btn = ttk.Frame(left)
         grp_btn.pack(fill=tk.X, pady=(0, 5))
-        ttk.Button(grp_btn, text="Tạo & xem", command=self.on_tao_va_xem).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 3))
-        ttk.Button(grp_btn, text="Kiểm tra khả thi", command=self.on_kiem_tra_kha_thi).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 3))
-        ttk.Button(grp_btn, text="Gửi & chạy", command=self.on_gui_va_chay).pack(side=tk.LEFT, fill=tk.X, expand=True)
+        self.btn_tao_va_xem = ttk.Button(grp_btn, text="Tạo & xem", command=self.on_tao_va_xem)
+        self.btn_tao_va_xem.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 3))
+        self._add_tooltip(self.btn_tao_va_xem, "Bước 2: Ghép quỹ đạo chữ trong RAM và vẽ đường chữ + góc RPY + kiểm IK.")
+
+        self.btn_kiem_kha_thi = ttk.Button(grp_btn, text="Kiểm tra khả thi", command=self.on_kiem_tra_kha_thi)
+        self.btn_kiem_kha_thi.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 3))
+        self._add_tooltip(self.btn_kiem_kha_thi, "Bước 3: Lập lịch quỹ đạo và kiểm giới hạn V/A, khớp, Z an toàn, Timer4 <= 29.000 đoạn.")
+
+        self.btn_gui_chay_tab1 = ttk.Button(grp_btn, text="Gửi & chạy", command=self.on_gui_va_chay)
+        self.btn_gui_chay_tab1.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        self._add_tooltip(self.btn_gui_chay_tab1, "HÀNH ĐỘNG CHẠY ROBOT: Luôn hỏi hộp thoại xác nhận trước khi gửi khung MOVE (mặc định GIẢ LẬP).")
+
+        # Khung Kết luận dễ hiểu
+        grp_kl = ttk.LabelFrame(left, text="Kết luận kiểm tra", padding=4)
+        grp_kl.pack(fill=tk.X, pady=(0, 5))
+        self.lbl_ket_luan = tk.Label(
+            grp_kl,
+            textvariable=self.var_ket_luan,
+            justify=tk.LEFT,
+            anchor=tk.NW,
+            background="#F3F4F6",
+            foreground="#1F2937",
+            relief=tk.FLAT,
+            padx=6,
+            pady=5,
+            wraplength=355,
+            font=("TkDefaultFont", 8),
+        )
+        self.lbl_ket_luan.pack(fill=tk.X)
+        self._add_tooltip(self.lbl_ket_luan, "Tóm tắt ĐẠT / KHÔNG ĐẠT cùng lý do cụ thể và cách sửa nếu có lỗi.")
+
+        # Khung Nâng cao (thu gọn mặc định)
+        grp_adv = ttk.Frame(left)
+        grp_adv.pack(fill=tk.X, pady=(0, 5))
+        self.btn_toggle_adv = ttk.Button(
+            grp_adv,
+            text="▶ Nâng cao (thông số kỹ thuật)",
+            command=self.toggle_nang_cao,
+        )
+        self.btn_toggle_adv.pack(fill=tk.X)
+        self._add_tooltip(
+            self.btn_toggle_adv,
+            "Mở/đóng các thông số kỹ thuật: bước d1, V/A max, bộ lập lịch, bù trước, tâm/mặt giấy, phiên bản xử lý ảnh (thu gọn mặc định).",
+        )
+
+        self.frm_adv_body = ttk.LabelFrame(grp_adv, text="Thông số kỹ thuật (mặc định chuẩn)", padding=6)
+        # Không pack frm_adv_body lúc khởi tạo -> thu gọn mặc định
+
+        ttk.Label(self.frm_adv_body, text="Xử lý ảnh:").grid(row=0, column=0, sticky=tk.W, pady=1)
+        self.cmb_xla_version = ttk.Combobox(
+            self.frm_adv_body,
+            textvariable=self.var_xla_version,
+            values=(self.XLA_V425_LABEL, self.XLA_V424_LABEL),
+            state="readonly",
+            width=24,
+        )
+        self.cmb_xla_version.grid(row=0, column=1, sticky=tk.EW, padx=(6, 0), pady=1)
+        self.cmb_xla_version.bind("<<ComboboxSelected>>", lambda _e: self._on_xla_version_changed())
+        self._add_tooltip(
+            self.cmb_xla_version,
+            "Phiên bản xử lý ảnh: V42.5 (mặc định, đạt C6 34/34) hoặc V42.4 (bản gốc để đối chiếu số liệu cũ).",
+        )
+
+        adv_num_fields = [
+            ("giay_x", "Tâm giấy X (mm):", self.var_giay_x, "Tọa độ X tâm giấy trên hệ robot (mm). Trống = 400 mm. Hợp lệ: 150..650 mm."),
+            ("giay_y", "Tâm giấy Y (mm):", self.var_giay_y, "Tọa độ Y tâm giấy trên hệ robot (mm). Trống = 0 mm. Hợp lệ: -350..350 mm."),
+            ("giay_z", "Mặt giấy Z (mm):", self.var_giay_z, "Độ cao mặt giấy Z (mm). Trống = mặc định theo cấu hình robot. Hợp lệ: -150..250 mm."),
+            ("spacing", "Bước d1 (mm):", self.var_spacing, "Khoảng cách lấy mẫu d1 cho lập lịch (mm). Mặc định: 2,0 mm. Hợp lệ: 0,5..20,0 mm."),
+            ("vmax_rps", "V max (vòng/s):", self.var_vmax_rps, f"Vận tốc động cơ tối đa (vòng/s). Mặc định: {DEFAULT_VMAX_RPS:g}, trần FW v31: {CAP_VMAX_RPS:g} vòng/s."),
+            ("amax_rps2", "A max (vòng/s²):", self.var_amax_rps2, f"Gia tốc động cơ tối đa (vòng/s²). Mặc định: {DEFAULT_AMAX_RPS2:g}, trần FW v31: {CAP_AMAX_RPS2:g} vòng/s²."),
+        ]
+        for idx_f, (key, text, var, tip) in enumerate(adv_num_fields, start=1):
+            lbl = ttk.Label(self.frm_adv_body, text=text)
+            lbl.grid(row=idx_f, column=0, sticky=tk.W, pady=1)
+            ent = ttk.Entry(self.frm_adv_body, textvariable=var, width=16, style="Normal.TEntry")
+            ent.grid(row=idx_f, column=1, sticky=tk.EW, padx=(6, 0), pady=1)
+            if key in ("vmax_rps", "amax_rps2"):
+                ent.bind("<KeyRelease>", lambda _e: (self._update_limits_hint(), self._on_input_changed()))
+            else:
+                ent.bind("<KeyRelease>", lambda _e: self._on_input_changed())
+            ent.bind("<FocusOut>", lambda _e: self._on_input_changed())
+            self._input_entries[key] = ent
+            self._add_tooltip(lbl, tip)
+            self._add_tooltip(ent, tip)
+
+        ttk.Label(self.frm_adv_body, textvariable=self.var_limits_hint, foreground="#1F4E79", wraplength=330).grid(
+            row=7, column=0, columnspan=2, sticky=tk.W, pady=(2, 2)
+        )
+        ttk.Label(
+            self.frm_adv_body,
+            text=f"Nguồn: realtime.py L426-427 ({DEFAULT_VMAX_RPS:g}/{DEFAULT_AMAX_RPS2:g}) · FW v31 trần ({CAP_VMAX_RPS:g}/{CAP_AMAX_RPS2:g})",
+            foreground="#444444",
+            font=("TkDefaultFont", 8),
+        ).grid(row=8, column=0, columnspan=2, sticky=tk.W)
+
+        preset_row = ttk.Frame(self.frm_adv_body)
+        preset_row.grid(row=9, column=0, columnspan=2, sticky=tk.EW, pady=(3, 2))
+        b_gd = ttk.Button(preset_row, text="Mặc định GD (50/10)", command=lambda: self._apply_limit_preset(50.0, 10.0))
+        b_gd.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 3))
+        self._add_tooltip(b_gd, "Đặt lại V max = 50 vòng/s, A max = 10 vòng/s² đúng mặc định giao diện STM32.")
+        b_c4 = ttk.Button(preset_row, text="Mức C4 (50/50)", command=lambda: self._apply_limit_preset(50.0, 50.0))
+        b_c4.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        self._add_tooltip(b_c4, "Đặt V max = 50 vòng/s, A max = 50 vòng/s² (mức thử nghiệm C4).")
+
+        ttk.Label(self.frm_adv_body, text="Bộ lập lịch:").grid(row=10, column=0, sticky=tk.W, pady=2)
+        self.cmb_plan_mode = ttk.Combobox(
+            self.frm_adv_body,
+            textvariable=self.var_plan_mode,
+            values=(self.PLAN_FIT_LABEL, self.PLAN_EXCEL_LABEL, self.PLAN_TOPP_LABEL),
+            state="readonly",
+            width=24,
+        )
+        self.cmb_plan_mode.grid(row=10, column=1, sticky=tk.EW, padx=(6, 0), pady=2)
+        self._add_tooltip(
+            self.cmb_plan_mode,
+            "Chọn bộ lập lịch quỹ đạo: mặc định 'fit_timing' (an toàn nhất); chọn 'TOPP' nếu muốn rút ngắn số đoạn Timer4 (rung cao hơn).",
+        )
+
+        self.chk_bu_truoc = ttk.Checkbutton(
+            self.frm_adv_body,
+            text="Bù trước biến dạng đàn hồi (PC, mặc định TẮT)",
+            variable=self.var_bu_truoc,
+            command=self._refresh_status_views,
+        )
+        self.chk_bu_truoc.grid(row=11, column=0, columnspan=2, sticky=tk.W, pady=(2, 0))
+        self._add_tooltip(self.chk_bu_truoc, "Bật/tắt bù trước biến dạng đàn hồi trên PC khi đóng gói MOVE (mặc định TẮT).")
+        self.frm_adv_body.columnconfigure(1, weight=1)
 
         grp_info = ttk.LabelFrame(left, text="Thông tin quỹ đạo & tách thời gian", padding=5)
         grp_info.pack(fill=tk.BOTH, expand=True)
-        self.txt_ghep_info = scrolledtext.ScrolledText(grp_info, height=11, width=42, wrap=tk.WORD, font=("Consolas", 8))
+        self.txt_ghep_info = scrolledtext.ScrolledText(grp_info, height=9, width=42, wrap=tk.WORD, font=("Consolas", 8))
         self.txt_ghep_info.tag_configure("warn_red", foreground="#B91C1C", font=("Consolas", 8, "bold"))
         self.txt_ghep_info.pack(fill=tk.BOTH, expand=True)
 
         # Cột phải: đường chữ + RPY theo cung + bảng B1/B3x
-        right = ttk.Frame(self.tab_ghep)
+        right = ttk.Frame(body)
         right.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
 
         bar_view = ttk.Frame(right)
         bar_view.pack(fill=tk.X, pady=(0, 3))
         ttk.Label(bar_view, text="Hệ tọa độ vẽ:", font=("TkDefaultFont", 9, "bold")).pack(side=tk.LEFT)
-        ttk.Radiobutton(
+        rb_read = ttk.Radiobutton(
             bar_view,
             text="Hướng đọc trên giấy (chuẩn)",
             value="reading",
             variable=self.var_view_frame,
             command=self._draw_ghep_chu_plot,
-        ).pack(side=tk.LEFT, padx=(8, 4))
-        ttk.Radiobutton(
+        )
+        rb_read.pack(side=tk.LEFT, padx=(8, 4))
+        self._add_tooltip(rb_read, "Hiển thị chữ đúng chiều đọc trên trang giấy kèm lưới ô li 0,5u.")
+        rb_rob = ttk.Radiobutton(
             bar_view,
             text="Hệ robot (X, Y)",
             value="robot",
             variable=self.var_view_frame,
             command=self._draw_ghep_chu_plot,
-        ).pack(side=tk.LEFT, padx=4)
+        )
+        rb_rob.pack(side=tk.LEFT, padx=4)
+        self._add_tooltip(rb_rob, "Hiển thị tọa độ XY thô trong hệ quy chiếu robot.")
 
-        b_frame = ttk.LabelFrame(right, text="Kiểm toán độ chính xác V42.4 (B1 spline vs tham chiếu & B3x góc bút vs đã xử lý)", padding=4)
-        b_frame.pack(side=tk.BOTTOM, fill=tk.X, pady=(4, 0))
+        ver_init = self._selected_xla_version()
+        self.grp_b1_b3x = ttk.LabelFrame(
+            right,
+            text=f"Kiểm toán độ chính xác {ver_init} (B1 spline vs tham chiếu & B3x góc bút vs đã xử lý)",
+            padding=4,
+        )
+        self.grp_b1_b3x.pack(side=tk.BOTTOM, fill=tk.X, pady=(4, 0))
         b_cols = ("b1_xy", "b1_z", "b1_ax", "b3x_p95", "b3x_max", "b3x_unt", "adj_cnt", "target")
-        self.tree_b1_b3x = ttk.Treeview(b_frame, columns=b_cols, show="headings", height=1)
+        self.tree_b1_b3x = ttk.Treeview(self.grp_b1_b3x, columns=b_cols, show="headings", height=1)
         for c, h, w in [
             ("b1_xy", "B1 xy p95/max (mm)", 145),
             ("b1_z", "B1 z p95/max (mm)", 140),
@@ -346,7 +704,7 @@ class AppTichHop:
 
         plot_box = ttk.LabelFrame(right, text="Đường ĐÃ XỬ LÝ dày + đường robot + nút d1 + RPY theo cung", padding=4)
         plot_box.pack(fill=tk.BOTH, expand=True)
-        self.fig_ghep = Figure(figsize=(8.6, 6.4), dpi=96)
+        self.fig_ghep = Figure(figsize=(8.6, 6.2), dpi=96)
         gs = self.fig_ghep.add_gridspec(2, 3, height_ratios=[2.15, 1.0], hspace=0.38, wspace=0.28)
         self.ax_ghep_path = self.fig_ghep.add_subplot(gs[0, :])
         self.ax_ghep_roll = self.fig_ghep.add_subplot(gs[1, 0])
@@ -355,6 +713,113 @@ class AppTichHop:
         self.canvas_ghep = FigureCanvasTkAgg(self.fig_ghep, master=plot_box)
         self.canvas_ghep.get_tk_widget().pack(fill=tk.BOTH, expand=True)
         self._draw_ghep_chu_plot()
+
+    def _on_xla_version_changed(self) -> None:
+        ver = self._selected_xla_version()
+        self.grp_b1_b3x.configure(
+            text=f"Kiểm toán độ chính xác {ver} (B1 spline vs tham chiếu & B3x góc bút vs đã xử lý)"
+        )
+
+    def _on_input_changed(self) -> None:
+        self.kiem_tra_dau_vao(cap_nhat_ket_luan=False)
+
+    def kiem_tra_dau_vao(self, *, cap_nhat_ket_luan: bool = True) -> Tuple[bool, Dict[str, Any], List[str]]:
+        """Kiểm toàn bộ ô nhập Tab 1; tô đỏ các ô sai và trả thông báo tiếng Việt thân thiện."""
+        errors: Dict[str, str] = {}
+        remedies: List[str] = []
+        vals: Dict[str, Any] = {}
+
+        # 1) Chuỗi ký tự
+        chuoi = self.var_chuoi.get().strip()
+        if not chuoi:
+            errors["chuoi"] = "Chưa nhập chuỗi ký tự."
+            remedies.append("Nhập ít nhất 1 chữ cái tiếng Việt vào ô 'Chuỗi ký tự' (ví dụ: HOA).")
+        else:
+            try:
+                nhom = set((doc_cau_hinh_ti_le_chu_viet().get("nhom_ky_tu") or {}).keys())
+                bad_chars: List[str] = []
+                for ch in chuoi:
+                    if ch in (" ", "\n", "\t", "\r"):
+                        continue
+                    info = phan_tich_ky_tu_viet(ch)
+                    b_tok = info.get("base_tok", "")
+                    if b_tok not in nhom:
+                        if ch not in bad_chars:
+                            bad_chars.append(ch)
+                if bad_chars:
+                    errors["chuoi"] = f"Ký tự chưa hỗ trợ: {', '.join(repr(c) for c in bad_chars[:5])}."
+                    remedies.append("Chỉ dùng chữ cái tiếng Việt A..Y (kèm dấu tiếng Việt) và dấu cách.")
+            except Exception as exc:
+                errors["chuoi"] = f"Không kiểm được cấu hình ký tự ({exc})."
+                remedies.append("Kiểm tra file configs/ti_le_chu_viet.json.")
+        vals["chuoi"] = chuoi
+
+        def _chk_num(
+            key: str,
+            label: str,
+            var: tk.StringVar,
+            default: Optional[float],
+            lo: float,
+            hi: float,
+            *,
+            strict_lo: bool = False,
+            unit: str = "",
+            fix_hint: str = "",
+        ) -> Optional[float]:
+            try:
+                num = _parse_float(var.get(), label, default)
+            except ValueError as exc:
+                errors[key] = str(exc)
+                remedies.append(fix_hint or f"Nhập số hợp lệ cho '{label}' trong khoảng [{lo:g}, {hi:g}] {unit}.".strip())
+                return None
+            if num is None:
+                return None
+            bad = (num <= lo) if strict_lo else (num < lo)
+            if bad or num > hi:
+                op = ">" if strict_lo else ">="
+                errors[key] = f"{label}={num:g} {unit} ngoài khoảng ({op} {lo:g} và <= {hi:g}).".strip()
+                remedies.append(fix_hint or f"Đặt '{label}' trong khoảng ({lo:g}..{hi:g} {unit}).".strip())
+                return None
+            return float(num)
+
+        vals["co_chu_mm"] = _chk_num(
+            "co_chu", "Chiều cao chữ (a/o)", self.var_co_chu, 40.0, 10.0, 120.0, unit="mm",
+            fix_hint="Đặt 'Chiều cao chữ (a/o)' từ 10 đến 120 mm (khuyến nghị 30..60 mm).",
+        )
+        vals["he_so_rong"] = _chk_num(
+            "he_so_rong", "Chiều rộng chữ", self.var_he_so_rong, 1.0, 0.4, 2.0,
+            fix_hint="Để trống (=1,0) hoặc đặt 'Chiều rộng chữ' từ 0,4 đến 2,0.",
+        )
+        vals["kc_chu"] = _chk_num("kc_chu", "Khoảng cách chữ", self.var_kc_chu, None, 0.0, 200.0, unit="mm")
+        vals["kc_tu"] = _chk_num("kc_tu", "Khoảng cách từ", self.var_kc_tu, None, 0.0, 300.0, unit="mm")
+        vals["kc_dong"] = _chk_num("kc_dong", "Khoảng cách dòng", self.var_kc_dong, None, 10.0, 500.0, unit="mm")
+        vals["giay_x"] = _chk_num("giay_x", "Tâm giấy X", self.var_giay_x, None, 150.0, 650.0, unit="mm")
+        vals["giay_y"] = _chk_num("giay_y", "Tâm giấy Y", self.var_giay_y, None, -350.0, 350.0, unit="mm")
+        vals["giay_z"] = _chk_num("giay_z", "Mặt giấy Z", self.var_giay_z, None, -150.0, 250.0, unit="mm")
+        vals["spacing"] = _chk_num("spacing", "Bước d1", self.var_spacing, DEFAULT_SPACING_MM, 0.5, 20.0, unit="mm")
+        vals["vmax_rps"] = _chk_num(
+            "vmax_rps", "V max", self.var_vmax_rps, DEFAULT_VMAX_RPS, 0.0, CAP_VMAX_RPS, strict_lo=True, unit="vòng/s",
+            fix_hint=f"Đặt V max trong (0..{CAP_VMAX_RPS:g}] vòng/s (hoặc mở Nâng cao bấm 'Mặc định GD 50/10').",
+        )
+        vals["amax_rps2"] = _chk_num(
+            "amax_rps2", "A max", self.var_amax_rps2, DEFAULT_AMAX_RPS2, 0.0, CAP_AMAX_RPS2, strict_lo=True, unit="vòng/s²",
+            fix_hint=f"Đặt A max trong (0..{CAP_AMAX_RPS2:g}] vòng/s² (hoặc mở Nâng cao bấm 'Mặc định GD 50/10').",
+        )
+
+        self.input_errors = dict(errors)
+        for key, ent in self._input_entries.items():
+            try:
+                ent.configure(style="Invalid.TEntry" if key in errors else "Normal.TEntry")
+            except tk.TclError:
+                pass
+
+        ok = len(errors) == 0
+        self._set_step_status(1, "ok" if ok else "fail")
+        if (not ok) and cap_nhat_ket_luan:
+            reasons = " | ".join(errors.values())
+            tips = " ".join(remedies[:2])
+            self._set_ket_luan("fail", f"KHÔNG ĐẠT (Bước 1 — Đầu vào): {reasons}\nCách sửa: {tips}")
+        return ok, vals, remedies
 
     def _apply_limit_preset(self, v_rps: float, a_rps2: float) -> None:
         self.var_vmax_rps.set(f"{v_rps:g}")
@@ -622,6 +1087,11 @@ class AppTichHop:
         self.canvas_ghep.draw()
 
     def _populate_b1_b3x_table(self) -> None:
+        if hasattr(self, "grp_b1_b3x") and self.quy_dao is not None:
+            ver = str((self.quy_dao.meta or {}).get("phien_ban_xu_ly_anh") or self._selected_xla_version())
+            self.grp_b1_b3x.configure(
+                text=f"Kiểm toán độ chính xác {ver} (B1 spline vs tham chiếu & B3x góc bút vs đã xử lý)"
+            )
         for row_id in self.tree_b1_b3x.get_children():
             self.tree_b1_b3x.delete(row_id)
         ht = self.hien_thi or {}
@@ -652,22 +1122,26 @@ class AppTichHop:
         grp_conn = ttk.LabelFrame(top, text="Kết nối STM32 (mặc định GIẢ LẬP)", padding=8)
         grp_conn.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 6))
 
-        ttk.Checkbutton(
+        chk_sim = ttk.Checkbutton(
             grp_conn,
             text="Chế độ GIẢ LẬP (không mở cổng COM)",
             variable=self.var_gia_lap,
             command=self._on_toggle_gia_lap,
-        ).grid(row=0, column=0, columnspan=4, sticky=tk.W, pady=(0, 6))
+        )
+        chk_sim.grid(row=0, column=0, columnspan=4, sticky=tk.W, pady=(0, 6))
+        self._add_tooltip(chk_sim, "Giữ BẬT để chạy thử an toàn trong phần mềm (không mở cổng COM thật).")
 
         ttk.Label(grp_conn, text="Cổng COM:").grid(row=1, column=0, sticky=tk.W)
         self.cmb_com = ttk.Combobox(grp_conn, textvariable=self.var_com_port, width=12, values=liet_ke_cong_com())
         self.cmb_com.grid(row=1, column=1, padx=4)
+        self._add_tooltip(self.cmb_com, "Chọn cổng COM nối với STM32 khi bỏ chế độ Giả lập.")
 
         ttk.Label(grp_conn, text="Baud:").grid(row=1, column=2, sticky=tk.W)
         self.cmb_baud = ttk.Combobox(
             grp_conn, textvariable=self.var_baud, width=10, values=BAUDRATE_CHOICES
         )
         self.cmb_baud.grid(row=1, column=3, padx=4)
+        self._add_tooltip(self.cmb_baud, f"Tốc độ UART (mặc định {DEFAULT_BAUDRATE} {SERIAL_FORMAT} theo firmware STM32).")
 
         ttk.Label(
             grp_conn,
@@ -678,25 +1152,45 @@ class AppTichHop:
 
         btn_row = ttk.Frame(grp_conn)
         btn_row.grid(row=3, column=0, columnspan=4, sticky=tk.W, pady=(4, 0))
-        ttk.Button(btn_row, text="Làm mới COM", command=self.on_refresh_com).pack(side=tk.LEFT, padx=2)
-        ttk.Button(btn_row, text="Kết nối", command=self.on_ket_noi).pack(side=tk.LEFT, padx=2)
-        ttk.Button(btn_row, text="Ngắt", command=self.on_ngat_ket_noi).pack(side=tk.LEFT, padx=2)
+        b_ref = ttk.Button(btn_row, text="Làm mới COM", command=self.on_refresh_com)
+        b_ref.pack(side=tk.LEFT, padx=2)
+        self._add_tooltip(b_ref, "Quét lại danh sách cổng COM đang cắm trên máy tính.")
+        b_con = ttk.Button(btn_row, text="Kết nối", command=self.on_ket_noi)
+        b_con.pack(side=tk.LEFT, padx=2)
+        self._add_tooltip(b_con, "Mở kết nối GIẢ LẬP (nếu đang tick Giả lập) hoặc cổng COM thật.")
+        b_dis = ttk.Button(btn_row, text="Ngắt", command=self.on_ngat_ket_noi)
+        b_dis.pack(side=tk.LEFT, padx=2)
+        self._add_tooltip(b_dis, "Đóng kết nối STM32 / Giả lập an toàn.")
 
         grp_cmd = ttk.LabelFrame(top, text="Lệnh an toàn cánh tay (tái dùng protocol)", padding=8)
         grp_cmd.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(6, 0))
 
         row1 = ttk.Frame(grp_cmd)
         row1.pack(fill=tk.X, pady=2)
-        ttk.Button(row1, text="ON", command=lambda: self.on_enable(True)).pack(side=tk.LEFT, padx=3, expand=True, fill=tk.X)
-        ttk.Button(row1, text="OFF", command=lambda: self.on_enable(False)).pack(side=tk.LEFT, padx=3, expand=True, fill=tk.X)
-        ttk.Button(row1, text="HOME", command=self.on_home).pack(side=tk.LEFT, padx=3, expand=True, fill=tk.X)
-        ttk.Button(row1, text="ARM & Chạy", command=self.on_gui_va_chay).pack(side=tk.LEFT, padx=3, expand=True, fill=tk.X)
+        b_on = ttk.Button(row1, text="ON", command=lambda: self.on_enable(True))
+        b_on.pack(side=tk.LEFT, padx=3, expand=True, fill=tk.X)
+        self._add_tooltip(b_on, "Bật kích hoạt động cơ 6 trục (ENABLE ON).")
+        b_off = ttk.Button(row1, text="OFF", command=lambda: self.on_enable(False))
+        b_off.pack(side=tk.LEFT, padx=3, expand=True, fill=tk.X)
+        self._add_tooltip(b_off, "Tắt kích hoạt động cơ (ENABLE OFF).")
+        b_hm = ttk.Button(row1, text="HOME", command=self.on_home)
+        b_hm.pack(side=tk.LEFT, padx=3, expand=True, fill=tk.X)
+        self._add_tooltip(b_hm, "Đưa cánh tay về vị trí HOME tham chiếu.")
+        self.btn_arm_chay_tab2 = ttk.Button(row1, text="ARM & Chạy", command=self.on_gui_va_chay)
+        self.btn_arm_chay_tab2.pack(side=tk.LEFT, padx=3, expand=True, fill=tk.X)
+        self._add_tooltip(self.btn_arm_chay_tab2, "LỆNH NGUY HIỂM: Có hộp thoại xác nhận trước khi gửi quỹ đạo & ARM chạy.")
 
         row2 = ttk.Frame(grp_cmd)
         row2.pack(fill=tk.X, pady=2)
-        ttk.Button(row2, text="PAUSE", command=self.on_pause).pack(side=tk.LEFT, padx=3, expand=True, fill=tk.X)
-        ttk.Button(row2, text="RESUME", command=self.on_resume).pack(side=tk.LEFT, padx=3, expand=True, fill=tk.X)
-        ttk.Button(row2, text="STOP Khẩn cấp", command=self.on_stop).pack(side=tk.LEFT, padx=3, expand=True, fill=tk.X)
+        b_pa = ttk.Button(row2, text="PAUSE", command=self.on_pause)
+        b_pa.pack(side=tk.LEFT, padx=3, expand=True, fill=tk.X)
+        self._add_tooltip(b_pa, "Tạm dừng chuyển động hiện tại.")
+        b_re = ttk.Button(row2, text="RESUME", command=self.on_resume)
+        b_re.pack(side=tk.LEFT, padx=3, expand=True, fill=tk.X)
+        self._add_tooltip(b_re, "Tiếp tục quỹ đạo đang tạm dừng.")
+        b_st = ttk.Button(row2, text="STOP Khẩn cấp", command=self.on_stop)
+        b_st.pack(side=tk.LEFT, padx=3, expand=True, fill=tk.X)
+        self._add_tooltip(b_st, "Dừng khẩn cấp ngay lập tức và xóa hàng đợi lệnh.")
 
         self.var_safety_line = tk.StringVar(value="ON=0 | HOMED=0 | RUNNING=0 | FAULTS=0 | QUEUE=0")
         ttk.Label(grp_cmd, textvariable=self.var_safety_line, font=("TkDefaultFont", 9, "bold")).pack(anchor=tk.W, pady=(6, 0))
@@ -881,8 +1375,12 @@ class AppTichHop:
     def _build_tab_thuc_nghiem(self) -> None:
         bar = ttk.Frame(self.tab_thuc_nghiem)
         bar.pack(fill=tk.X, pady=(0, 6))
-        ttk.Button(bar, text="Nạp file run_*.jsonl", command=self.on_nap_log_thuc_nghiem).pack(side=tk.LEFT, padx=3)
-        ttk.Button(bar, text="Xóa danh sách", command=self.on_xoa_log_thuc_nghiem).pack(side=tk.LEFT, padx=3)
+        b_load = ttk.Button(bar, text="Nạp file run_*.jsonl", command=self.on_nap_log_thuc_nghiem)
+        b_load.pack(side=tk.LEFT, padx=3)
+        self._add_tooltip(b_load, "Nạp một hoặc nhiều file telemetry run_*.jsonl để so sánh kết quả chạy.")
+        b_clr = ttk.Button(bar, text="Xóa danh sách", command=self.on_xoa_log_thuc_nghiem)
+        b_clr.pack(side=tk.LEFT, padx=3)
+        self._add_tooltip(b_clr, "Xóa danh sách log thực nghiệm đang hiển thị.")
         ttk.Label(bar, text="Khớp vẽ:").pack(side=tk.LEFT, padx=(14, 4))
         cmb = ttk.Combobox(
             bar,
@@ -893,6 +1391,7 @@ class AppTichHop:
         )
         cmb.pack(side=tk.LEFT)
         cmb.bind("<<ComboboxSelected>>", lambda _e: self._draw_exp_plots())
+        self._add_tooltip(cmb, "Chọn khớp J1..J6 để vẽ đồ thị thực nghiệm.")
         ttk.Label(
             bar,
             text="(Chỉ tín hiệu encoder: q_ref, v_ref, q_enc, v_enc, u, xung_bu, e_q, e_v, PSD e_v 1-100Hz — KHÔNG IMU)",
@@ -964,10 +1463,18 @@ class AppTichHop:
     def _refresh_status_views(self) -> None:
         baud_txt = f"{self.var_baud.get().strip() or DEFAULT_BAUDRATE} {SERIAL_FORMAT}"
         if self.ctl.connected:
-            conn_txt = f"Kết nối: {self.ctl.port_name} ({baud_txt})"
+            if self.ctl.gia_lap:
+                conn_txt = f"GIẢ LẬP - an toàn | Đã kết nối ({self.ctl.port_name} | {baud_txt})"
+                conn_col = "#15803D"
+            else:
+                conn_txt = f"COM THẬT: {self.ctl.port_name} ({baud_txt})"
+                conn_col = "#B91C1C"
         else:
-            conn_txt = f"Kết nối: Chưa kết nối ({'GIẢ LẬP' if self.ctl.gia_lap else 'COM'} | {baud_txt})"
+            conn_txt = f"GIẢ LẬP - an toàn | Chưa kết nối ({baud_txt})"
+            conn_col = "#15803D"
         self.var_banner_conn.set(conn_txt)
+        if getattr(self, "lbl_banner_conn", None) is not None:
+            self.lbl_banner_conn.configure(foreground=conn_col)
 
         if self.quy_dao is None:
             self.var_banner_qd.set("Quỹ đạo: Chưa tạo")
@@ -1126,17 +1633,25 @@ class AppTichHop:
 
     def on_tao_va_xem(self) -> Optional[QuyDao]:
         try:
-            chuoi = self.var_chuoi.get().strip()
-            if not chuoi:
-                raise ValueError("Chưa nhập chuỗi ký tự")
-            co_chu = float(_parse_float(self.var_co_chu.get(), "Chiều cao chữ (a/o)", 40.0) or 40.0)
-            he_so_rong = float(_parse_float(self.var_he_so_rong.get(), "Chiều rộng chữ", 1.0) or 1.0)
-            kc_chu = _parse_float(self.var_kc_chu.get(), "Khoảng cách chữ", None)
-            kc_tu = _parse_float(self.var_kc_tu.get(), "Khoảng cách từ", None)
-            kc_dong = _parse_float(self.var_kc_dong.get(), "Khoảng cách dòng", None)
-            vx = _parse_float(self.var_giay_x.get(), "Tâm giấy X", None)
-            vy = _parse_float(self.var_giay_y.get(), "Tâm giấy Y", None)
-            vz = _parse_float(self.var_giay_z.get(), "Mặt giấy Z", None)
+            ok_in, vals, remedies = self.kiem_tra_dau_vao(cap_nhat_ket_luan=True)
+            if not ok_in:
+                err_msg = "; ".join(self.input_errors.values())
+                self._set_step_status(2, "fail")
+                self._set_step_status(3, "idle")
+                self._set_step_status(4, "idle")
+                if self._raise_errors:
+                    raise ValueError(err_msg)
+                return None
+
+            chuoi = vals["chuoi"]
+            co_chu = float(vals["co_chu_mm"])
+            he_so_rong = float(vals["he_so_rong"])
+            kc_chu = vals["kc_chu"]
+            kc_tu = vals["kc_tu"]
+            kc_dong = vals["kc_dong"]
+            vx = vals["giay_x"]
+            vy = vals["giay_y"]
+            vz = vals["giay_z"]
             vi_tri: Dict[str, Any] = {"kho_giay": "FREE"}
             if vx is not None:
                 vi_tri["x_mm"] = vx
@@ -1145,7 +1660,12 @@ class AppTichHop:
             if vz is not None:
                 vi_tri["z_mm"] = vz
 
-            cfg_tl: Dict[str, Any] = {"ti_le_chu_viet": True, "he_so_rong": he_so_rong}
+            ver = self._selected_xla_version()
+            cfg_tl: Dict[str, Any] = {
+                "ti_le_chu_viet": True,
+                "he_so_rong": he_so_rong,
+                "phien_ban_xu_ly_anh": ver,
+            }
             if kc_chu is not None:
                 cfg_tl["khoang_chu_mm"] = float(kc_chu)
             if kc_tu is not None:
@@ -1162,24 +1682,38 @@ class AppTichHop:
                 cfg=cfg_tl,
             )
             self.ke_hoach = None
+            ik_ok = bool((self.quy_dao.meta.get("ik") or {}).get("ok", True))
+            tv_ok = not bool(((self.quy_dao.meta.get("ti_le_chu_viet") or {}).get("canh_bao_tam_voi") or {}).get("vuot_tam_voi"))
+            self._set_step_status(2, "ok" if (ik_ok and tv_ok) else "fail")
+            self._set_step_status(3, "idle")
+            self._set_step_status(4, "idle")
             self._populate_b1_b3x_table()
             self._draw_ghep_chu_plot()
             self._update_ghep_info_box()
             self._refresh_status_views()
             return self.quy_dao
         except Exception as exc:
+            self._set_step_status(2, "fail")
+            self._set_ket_luan("fail", f"KHÔNG ĐẠT (Bước 2 — Tạo quỹ đạo): {exc}\nCách sửa: Kiểm tra lại chuỗi chữ, cỡ chữ hoặc tọa độ tâm giấy.")
             self._show_error("Lỗi Tạo & xem", exc)
             return None
 
     def on_kiem_tra_kha_thi(self) -> Optional[KeHoachChay]:
         try:
+            ok_in, vals, _ = self.kiem_tra_dau_vao(cap_nhat_ket_luan=True)
+            if not ok_in:
+                self._set_step_status(3, "fail")
+                if self._raise_errors:
+                    raise ValueError("; ".join(self.input_errors.values()))
+                return None
+
             if self.quy_dao is None:
                 if self.on_tao_va_xem() is None:
                     return None
             assert self.quy_dao is not None
-            spacing = float(_parse_float(self.var_spacing.get(), "Bước d1", DEFAULT_SPACING_MM) or DEFAULT_SPACING_MM)
-            v_rps = float(_parse_float(self.var_vmax_rps.get(), "V max (vòng/s)", DEFAULT_VMAX_RPS) or DEFAULT_VMAX_RPS)
-            a_rps2 = float(_parse_float(self.var_amax_rps2.get(), "A max (vòng/s²)", DEFAULT_AMAX_RPS2) or DEFAULT_AMAX_RPS2)
+            spacing = float(vals["spacing"])
+            v_rps = float(vals["vmax_rps"])
+            a_rps2 = float(vals["amax_rps2"])
             plan_sel = self.var_plan_mode.get()
             if plan_sel == self.PLAN_EXCEL_LABEL:
                 che_do = "excel_cycle"
@@ -1196,15 +1730,246 @@ class AppTichHop:
                 bu_truoc=bool(self.var_bu_truoc.get()),
                 che_do_lap_lich=che_do,
             )
+            self._set_step_status(3, "ok" if self.ke_hoach.ok else "fail")
+            self._set_step_status(4, "idle")
             self._update_limits_hint()
             self._update_ghep_info_box()
             self._refresh_status_views()
             return self.ke_hoach
         except Exception as exc:
+            self._set_step_status(3, "fail")
+            self._set_ket_luan("fail", f"KHÔNG ĐẠT (Bước 3 — Khả thi): {exc}\nCách sửa: Giảm cỡ chữ, chia dòng hoặc kiểm tra V/A trong Nâng cao.")
             self._show_error("Lỗi Kiểm tra khả thi", exc)
             return None
 
-    def on_gui_va_chay(self, log_path: Optional[Path] = None) -> Optional[Dict[str, Any]]:
+    def _confirm_dangerous_action(self, title: str, message: str) -> bool:
+        if getattr(self, "_auto_confirm_for_capture", False):
+            return True
+        return bool(messagebox.askyesno(title, message, icon="warning", default="no"))
+
+    def on_chay_kiem_tra_day_du(self) -> Dict[str, Any]:
+        """Luồng 1 nút cho người mới: Bước 1 (đầu vào) -> Bước 2 (Tạo & xem) -> Bước 3 (Khả thi) -> Bước 4 (Mô phỏng LQR 3 chế độ)."""
+        self.ket_luan_day_du = {"ok": False, "failed_step": None, "reasons": [], "remedies": []}
+
+        # Bước 1: Kiểm tra đầu vào
+        ok_in, vals, remedies_in = self.kiem_tra_dau_vao(cap_nhat_ket_luan=True)
+        if not ok_in:
+            self._set_step_status(2, "idle")
+            self._set_step_status(3, "idle")
+            self._set_step_status(4, "idle")
+            self.ket_luan_day_du = {
+                "ok": False,
+                "failed_step": 1,
+                "reasons": list(self.input_errors.values()),
+                "remedies": remedies_in,
+                "text": self.var_ket_luan.get(),
+            }
+            return dict(self.ket_luan_day_du)
+
+        # Bước 2: Tạo & xem
+        qd = self.on_tao_va_xem()
+        if qd is None:
+            self.ket_luan_day_du = {
+                "ok": False,
+                "failed_step": 2,
+                "reasons": ["Không tạo được quỹ đạo."],
+                "remedies": ["Kiểm tra chuỗi ký tự và cỡ chữ."],
+                "text": self.var_ket_luan.get(),
+            }
+            return dict(self.ket_luan_day_du)
+
+        ik_meta = qd.meta.get("ik") or {}
+        tl_meta = (qd.meta.get("ti_le_chu_viet") or {})
+        cb_tv = tl_meta.get("canh_bao_tam_voi") or {}
+        reasons_2: List[str] = []
+        remedies_2: List[str] = []
+        if cb_tv.get("vuot_tam_voi"):
+            u_mx = float(cb_tv.get("u_max_vua_tam_voi_mm", 0.0) or 0.0)
+            reasons_2.append(f"Vượt tầm với robot (cỡ tối đa vừa tầm là {u_mx:.1f} mm).")
+            remedies_2.append(f"Giảm 'Chiều cao chữ' xuống <= {u_mx:.0f} mm hoặc xuống dòng ngắn hơn.")
+        if not bool(ik_meta.get("ok", True)):
+            reasons_2.append(f"IK lỗi {int(ik_meta.get('failed_count', 0))} điểm.")
+            remedies_2.append("Giảm chiều cao chữ hoặc đưa Tâm giấy X/Y về gần (400, 0) mm trong mục Nâng cao.")
+        if reasons_2:
+            self._set_step_status(2, "fail")
+            self._set_step_status(3, "idle")
+            self._set_step_status(4, "idle")
+            txt = f"KHÔNG ĐẠT (Bước 2 — Ghép chữ & IK): {' '.join(reasons_2)}\nCách sửa: {' '.join(remedies_2)}"
+            self._set_ket_luan("fail", txt)
+            self.ket_luan_day_du = {"ok": False, "failed_step": 2, "reasons": reasons_2, "remedies": remedies_2, "text": txt}
+            return dict(self.ket_luan_day_du)
+        self._set_step_status(2, "ok")
+
+        # Bước 3: Kiểm tra khả thi
+        kh = self.on_kiem_tra_kha_thi()
+        if kh is None or not kh.ok:
+            reasons_3 = list(kh.issues) if kh is not None and kh.issues else ["Lập lịch thất bại."]
+            remedies_3: List[str] = []
+            if kh is not None and kh.info.get("vuot_timer4"):
+                remedies_3.append("Số đoạn vượt 29.000 (Timer4): hãy mở 'Nâng cao' chọn bộ lập lịch TOPP hoặc viết chuỗi ngắn hơn.")
+            else:
+                remedies_3.append("Mở 'Nâng cao' đưa V/A về mặc định 50/10, hoặc giảm chiều cao chữ.")
+            self._set_step_status(3, "fail")
+            self._set_step_status(4, "idle")
+            txt = f"KHÔNG ĐẠT (Bước 3 — Khả thi): {'; '.join(reasons_3)}\nCách sửa: {' '.join(remedies_3)}"
+            self._set_ket_luan("fail", txt)
+            self.ket_luan_day_du = {"ok": False, "failed_step": 3, "reasons": reasons_3, "remedies": remedies_3, "text": txt}
+            return dict(self.ket_luan_day_du)
+        self._set_step_status(3, "ok")
+
+        # Bước 4: Mô phỏng LQR 3 chế độ (gọi nguyên vẹn hàm on_mo_phong_3_che_do)
+        sim_m = self.on_mo_phong_3_che_do()
+        if not sim_m:
+            self._set_step_status(4, "fail")
+            txt = "KHÔNG ĐẠT (Bước 4 — Mô phỏng LQR): Không chạy được mô phỏng 3 chế độ.\nCách sửa: Kiểm tra RAM trống hoặc thu ngắn chuỗi chữ."
+            self._set_ket_luan("fail", txt)
+            self.ket_luan_day_du = {"ok": False, "failed_step": 4, "reasons": ["Mô phỏng lỗi"], "remedies": ["Thử chuỗi ngắn hơn"], "text": txt}
+            return dict(self.ket_luan_day_du)
+
+        self._set_step_status(4, "ok")
+        rms_0 = sim_m["KHONG"]["metrics"].get("TCP_RMS_mm")
+        rms_q = sim_m["LQG"]["metrics"].get("TCP_RMS_mm")
+        ver = str((qd.meta or {}).get("phien_ban_xu_ly_anh") or self._selected_xla_version())
+        sim_note = (
+            f"TCP RMS: KHÔNG={rms_0:.4f} mm | LQG={rms_q:.4f} mm"
+            if (rms_0 is not None and rms_q is not None)
+            else "Mô phỏng xong"
+        )
+        t4_warn = " (Lưu ý: vượt 29.000 đoạn Timer4, nên chọn TOPP khi chạy thật)" if kh.info.get("vuot_timer4") else ""
+        txt = (
+            f"ĐẠT TOÀN BỘ (XLA {ver}): '{qd.meta.get('chuoi', '')}' (a={qd.meta.get('co_chu_mm'):g} mm) — "
+            f"{kh.n_segments} MOVE, viết {kh.thoi_gian_viet_s:.1f}s / tổng {kh.duration_s:.1f}s. "
+            f"{sim_note}.{t4_warn}\n"
+            f"Bước tiếp theo: Bấm 'Xuất Excel...' để lưu file hoặc sang Tab 2/3 để kiểm tra chi tiết (đang GIẢ LẬP - an toàn)."
+        )
+        self._set_ket_luan("ok", txt)
+        self.ket_luan_day_du = {
+            "ok": True,
+            "failed_step": None,
+            "ver": ver,
+            "n_segments": kh.n_segments,
+            "duration_s": kh.duration_s,
+            "tcp_rms_khong_mm": rms_0,
+            "tcp_rms_lqg_mm": rms_q,
+            "text": txt,
+        }
+        return dict(self.ket_luan_day_du)
+
+    def xuat_excel_chuoi_hien_tai(self, dest_path: Path) -> Dict[str, Any]:
+        """Xuất QuyDao của chuỗi đang nhập ra 1 file `.xlsx` cấu trúc QUY_DAO 7 cột."""
+        from tich_hop.xuat_excel import xuat_quydao_ra_xlsx
+
+        if self.quy_dao is None:
+            if self.on_tao_va_xem() is None:
+                raise RuntimeError("Không tạo được quỹ đạo để xuất Excel.")
+        assert self.quy_dao is not None
+        res = xuat_quydao_ra_xlsx(self.quy_dao, Path(dest_path))
+        self._last_excel_export = res
+        self._set_step_status(5, "ok")
+        self._set_ket_luan(
+            "ok",
+            f"ĐẠT Bước 5 — Đã xuất Excel chuỗi '{self.quy_dao.meta.get('chuoi', '')}': {dest_path} "
+            f"({res['rows']} dòng, sai lệch đọc ngược <= {res['max_xyz_mm']:.2e} mm).",
+        )
+        return res
+
+    def xuat_bo_excel_hien_tai(
+        self,
+        out_dir: Path,
+        *,
+        tokens: Optional[List[str]] = None,
+        tao_zip: bool = True,
+        kiem_c6_day_du: bool = True,
+    ) -> Dict[str, Any]:
+        """Xuất bộ Excel 34 ký tự (hoặc tập con) theo cỡ chữ đang nhập trên Tab 1."""
+        from tich_hop.xuat_excel import xuat_bo_excel_theo_co_chu
+
+        ok_in, vals, remedies = self.kiem_tra_dau_vao(cap_nhat_ket_luan=True)
+        if not ok_in:
+            self._set_step_status(5, "fail")
+            raise ValueError("; ".join(self.input_errors.values()))
+        res = xuat_bo_excel_theo_co_chu(
+            out_dir=Path(out_dir),
+            co_chu_mm=float(vals["co_chu_mm"]),
+            he_so_rong=float(vals["he_so_rong"]),
+            phien_ban=self._selected_xla_version(),
+            tokens=tokens,
+            tao_zip=tao_zip,
+            kiem_c6_day_du=kiem_c6_day_du,
+        )
+        self._last_excel_export = res
+        self._set_step_status(5, "ok" if res["ok"] else "fail")
+        if res["ok"]:
+            self._set_ket_luan(
+                "ok",
+                f"ĐẠT Bước 5 — Đã xuất bộ Excel {res['passed']}/{res['total']} ký tự "
+                f"(a={res['co_chu_mm']:g} mm, XLA {res['phien_ban']}) tại: {res['out_dir']}",
+            )
+        else:
+            self._set_ket_luan(
+                "fail",
+                f"KHÔNG ĐẠT Bước 5 — Bộ Excel đạt {res['passed']}/{res['total']}. "
+                f"Xem chi tiết trong {res['csv_path']}.",
+            )
+        return res
+
+    def on_xuat_excel(self) -> Optional[Dict[str, Any]]:
+        """Nút 'Xuất Excel...': cho chọn xuất 1 file chuỗi hiện tại hoặc cả bộ 34 ký tự theo cỡ chữ."""
+        try:
+            ok_in, vals, _ = self.kiem_tra_dau_vao(cap_nhat_ket_luan=True)
+            if not ok_in:
+                self._set_step_status(5, "fail")
+                return None
+
+            choice = messagebox.askyesnocancel(
+                "Xuất Excel quỹ đạo (cấu trúc QUY_DAO 7 cột)",
+                "Chọn kiểu xuất Excel:\n"
+                "- Chọn 'Yes' (Có): Xuất quỹ đạo CHUỖI HIỆN TẠI thành 1 file .xlsx.\n"
+                "- Chọn 'No' (Không): Xuất CẢ BỘ 34 KÝ TỰ theo cỡ chữ đang nhập (mất ~2 phút).\n"
+                "- Chọn 'Cancel' (Hủy): Thoát không xuất.",
+            )
+            if choice is None:
+                return None
+            default_dir = TOOL_ROOT / "ket_qua"
+            default_dir.mkdir(parents=True, exist_ok=True)
+            if choice is True:
+                fn = filedialog.asksaveasfilename(
+                    title="Lưu file Excel quỹ đạo (QUY_DAO 7 cột)",
+                    initialdir=str(default_dir),
+                    initialfile=f"quydao_{vals['chuoi'] or 'chu'}_co{vals['co_chu_mm']:g}.xlsx",
+                    defaultextension=".xlsx",
+                    filetypes=[("Excel Workbook", "*.xlsx")],
+                )
+                if not fn:
+                    return None
+                res = self.xuat_excel_chuoi_hien_tai(Path(fn))
+                messagebox.showinfo(
+                    "Xuất Excel thành công",
+                    f"Đã xuất file: {res['path']}\nSố dòng: {res['rows']} | Sheet: {res['sheet_name']}\nSai lệch đọc ngược max: {res['max_xyz_mm']:.2e} mm",
+                )
+                return res
+
+            folder = filedialog.askdirectory(
+                title=f"Chọn thư mục lưu bộ 34 file Excel (cỡ chữ a={vals['co_chu_mm']:g} mm)",
+                initialdir=str(default_dir),
+            )
+            if not folder:
+                return None
+            out_dir = Path(folder) / f"bo_excel_co{vals['co_chu_mm']:g}_{self._selected_xla_version()}"
+            res = self.xuat_bo_excel_hien_tai(out_dir, tao_zip=True, kiem_c6_day_du=True)
+            messagebox.showinfo(
+                "Xuất bộ Excel hoàn tất",
+                f"Đã xuất {res['passed']}/{res['total']} ký tự (XLA {res['phien_ban']}, a={res['co_chu_mm']:g} mm).\n"
+                f"Báo cáo kiểm: {res['csv_path']}\nFile nén ZIP: {res.get('zip_path') or 'Không'}",
+            )
+            return res
+        except Exception as exc:
+            self._set_step_status(5, "fail")
+            self._set_ket_luan("fail", f"KHÔNG ĐẠT Bước 5 (Xuất Excel): {exc}")
+            self._show_error("Lỗi Xuất Excel", exc)
+            return None
+
+    def on_gui_va_chay(self, log_path: Optional[Path] = None, *, confirm: bool = True) -> Optional[Dict[str, Any]]:
         try:
             if self.ke_hoach is None:
                 if self.on_kiem_tra_kha_thi() is None:
@@ -1212,6 +1977,21 @@ class AppTichHop:
             assert self.ke_hoach is not None
             if not self.ke_hoach.ok:
                 raise RuntimeError("Kế hoạch chưa đạt kiểm tra khả thi: " + "; ".join(self.ke_hoach.issues))
+
+            if confirm:
+                mode_env = "GIẢ LẬP (an toàn, không mở COM)" if self.ctl.gia_lap else f"COM THẬT ({self.var_com_port.get() or self.ctl.port_name})"
+                chuoi_txt = (self.quy_dao.meta.get("chuoi", "") if self.quy_dao is not None else "")
+                msg = (
+                    f"Xác nhận ARM & Gửi lệnh MOVE chạy quỹ đạo '{chuoi_txt}'?\n\n"
+                    f"- Môi trường: {mode_env}\n"
+                    f"- Số khung MOVE: {self.ke_hoach.n_segments} | Tổng thời gian: {self.ke_hoach.duration_s:.1f} s\n"
+                    f"- Chế độ STM32: {self.ctl.ctrl_mode} ({CHE_DO.get(self.ctl.ctrl_mode, '')}) | "
+                    f"{'Áp dụng' if self.ctl.ctrl_ap_dung else 'Quan sát'}\n\n"
+                    "Nếu chạy robot thật, hãy kiểm tra E-Stop và chắc chắn đã chạy khô an toàn!"
+                )
+                if not self._confirm_dangerous_action("Xác nhận ARM & Chạy robot", msg):
+                    return None
+
             if self.ctl.gia_lap and not self.ctl.connected:
                 self.ctl.ket_noi_gia_lap()
                 self.ctl.bat_dong_co(True)
@@ -1286,12 +2066,104 @@ class AppTichHop:
         except Exception as exc:
             self._show_error("Lỗi STOP", exc)
 
-    def on_gui_ctrl_mode(self) -> None:
+    def on_gui_ctrl_mode(self, *, confirm: bool = True) -> Optional[bytes]:
         try:
-            self.ctl.dat_che_do_dieu_khien(int(self.var_ctrl_mode.get()), int(self.var_ctrl_ap_dung.get()))
+            mode_i = int(self.var_ctrl_mode.get())
+            ap_i = int(self.var_ctrl_ap_dung.get())
+            if confirm and ap_i == 1:
+                mode_env = "GIẢ LẬP" if self.ctl.gia_lap else f"COM THẬT ({self.var_com_port.get() or self.ctl.port_name})"
+                msg = (
+                    f"CẢNH BÁO: Bạn đang bật '1 Áp dụng' cho SET_CTRL_MODE ({mode_i} {CHE_DO.get(mode_i, '')})!\n\n"
+                    f"- Môi trường: {mode_env}\n"
+                    "- Khi ap_dung = 1, STM32 sẽ CỘNG XUNG BÙ trực tiếp vào động cơ khi chạy.\n"
+                    "- Khuyến nghị chỉ bật Áp dụng sau khi đã chạy khô an toàn ở '0 Quan sát'.\n\n"
+                    "Bạn có chắc chắn muốn gửi lệnh SET_CTRL_MODE (ap_dung=1)?"
+                )
+                if not self._confirm_dangerous_action("Xác nhận bật Áp dụng SET_CTRL_MODE", msg):
+                    return None
+            frame = self.ctl.dat_che_do_dieu_khien(mode_i, ap_i)
             self._refresh_status_views()
+            return frame
         except Exception as exc:
             self._show_error("Bị chặn đổi chế độ", exc)
+            return None
+
+    def on_mo_thu_muc_ket_qua(self) -> Path:
+        kq_dir = TOOL_ROOT / "ket_qua"
+        kq_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            if hasattr(os, "startfile"):
+                os.startfile(str(kq_dir))  # type: ignore[attr-defined]
+        except Exception as exc:
+            self._show_error("Không mở được thư mục kết quả", exc)
+        return kq_dir
+
+    def on_mo_huong_dan_nhanh(self) -> tk.Toplevel:
+        if self._help_win is not None:
+            try:
+                if self._help_win.winfo_exists():
+                    self._help_win.lift()
+                    self._help_win.focus_force()
+                    return self._help_win
+            except tk.TclError:
+                self._help_win = None
+
+        win = tk.Toplevel(self.root)
+        win.title("Hướng dẫn nhanh 5 bước — TOOL TÍCH HỢP 6-DOF")
+        win.geometry("760x500")
+        win.transient(self.root)
+        self._help_win = win
+
+        frm = ttk.Frame(win, padding=10)
+        frm.pack(fill=tk.BOTH, expand=True)
+
+        ttk.Label(
+            frm,
+            text="QUY TRÌNH 5 BƯỚC DỄ DÙNG (Mặc định GIẢ LẬP - an toàn | Xử lý ảnh V42.5)",
+            font=("TkDefaultFont", 11, "bold"),
+            foreground="#1E3A8A",
+        ).pack(anchor=tk.W, pady=(0, 6))
+
+        cv = tk.Canvas(frm, height=130, bg="#F8FAFC", highlightthickness=1, highlightbackground="#CBD5E1")
+        cv.pack(fill=tk.X, pady=(0, 8))
+        steps_vis = [
+            ("1. Nhập chữ\n& cỡ chữ (a/o)", "#EFF6FF", "#2563EB"),
+            ("2. Tạo & xem\nquỹ đạo RAM", "#ECFDF5", "#059669"),
+            ("3. Kiểm tra\nkhả thi & Timer4", "#ECFDF5", "#059669"),
+            ("4. Mô phỏng\nLQR 3 chế độ", "#EEF2FF", "#4338CA"),
+            ("5. Xuất Excel\n(nếu cần lưu)", "#FEF3C7", "#D97706"),
+        ]
+        x_cur = 18
+        for idx, (s_txt, fill_c, bd_c) in enumerate(steps_vis):
+            cv.create_rectangle(x_cur, 18, x_cur + 126, 86, fill=fill_c, outline=bd_c, width=2)
+            cv.create_text(x_cur + 63, 52, text=s_txt, font=("TkDefaultFont", 8, "bold"), fill="#111827", justify=tk.CENTER)
+            if idx < len(steps_vis) - 1:
+                cv.create_line(x_cur + 128, 52, x_cur + 144, 52, arrow=tk.LAST, width=2, fill="#475569")
+            x_cur += 146
+        cv.create_oval(20, 100, 32, 112, fill="#9CA3AF", outline="")
+        cv.create_text(38, 106, text="Xám: Chưa chạy", anchor=tk.W, font=("TkDefaultFont", 8))
+        cv.create_oval(160, 100, 172, 112, fill="#16A34A", outline="")
+        cv.create_text(178, 106, text="Xanh: Đạt chuẩn", anchor=tk.W, font=("TkDefaultFont", 8))
+        cv.create_oval(300, 100, 312, 112, fill="#DC2626", outline="")
+        cv.create_text(318, 106, text="Đỏ: Lỗi — xem Kết luận để biết cách sửa", anchor=tk.W, font=("TkDefaultFont", 8))
+
+        guide_txt = (
+            "• Bước 1 (Nhập thông số cơ bản): Nhập chuỗi chữ tiếng Việt (A..Y, có dấu), chiều cao chữ 'a/o' (10..120 mm). "
+            "Ô nào nhập sai sẽ tô đỏ và báo rõ cách sửa ngay.\n"
+            "• Bước 2–4 (Chỉ 1 nút): Bấm 'Chạy kiểm tra đầy đủ (2→4)'. Phần mềm tự ghép quỹ đạo theo QĐ 31/2002 (mặc định V42.5 đạt C6 34/34), "
+            "kiểm tra tầm với/IK/Timer4 và chạy mô phỏng LQR/LQG 3 chế độ rồi hiện KẾT LUẬN ĐẠT/KHÔNG ĐẠT.\n"
+            "• Bước 5 (Tùy chọn): Bấm 'Xuất Excel...' để lưu file .xlsx cho chuỗi hiện tại hoặc cả bộ 34 ký tự theo cỡ chữ đang nhập.\n"
+            "• Thông số kỹ thuật ít dùng (V/A max, bước d1, bộ lập lịch, tâm giấy, V42.4) được thu gọn trong mục 'Nâng cao'.\n"
+            "• An toàn robot thật: Luôn khởi động ở chế độ 'GIẢ LẬP - an toàn' (mode=0, ap_dung=0). Mọi nút nguy hiểm ('Gửi & chạy', 'ARM & Chạy', 'SET_CTRL_MODE Áp dụng=1') đều có hộp thoại xác nhận."
+        )
+        lbl_body = ttk.Label(frm, text=guide_txt, justify=tk.LEFT, wraplength=720)
+        lbl_body.pack(fill=tk.BOTH, expand=True, pady=(0, 8))
+
+        btn_f = ttk.Frame(frm)
+        btn_f.pack(fill=tk.X)
+        ttk.Button(btn_f, text="Mở thư mục kết quả", command=self.on_mo_thu_muc_ket_qua).pack(side=tk.LEFT)
+        ttk.Button(btn_f, text="Đóng", command=win.destroy).pack(side=tk.RIGHT)
+        return win
 
     def on_mo_phong_3_che_do(self) -> Optional[Dict[str, Any]]:
         try:
@@ -1680,6 +2552,85 @@ def _chup_anh_tab_ghep_chu_ti_le(dest_path: Path, chuoi: str = "HOA", co_chu: st
     return dest_path
 
 
+def _chup_anh_a3_giao_dien(out_dir: Path) -> List[Path]:
+    """Chụp bộ ảnh giao diện người mới (LENH 09): 4 tab + luồng 1 nút & bước 5 Xuất Excel."""
+    import ctypes
+    import time
+
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)
+    except Exception:
+        pass
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    root = tk.Tk()
+    app = AppTichHop(root, raise_errors=True)
+    app._auto_confirm_for_capture = True
+    app.var_chuoi.set("BI")
+    app.var_co_chu.set("40")
+    root.geometry("1420x900+30+20")
+    root.update()
+
+    # Chạy luồng 1 nút cho người mới (Bước 1 -> Bước 4) với khung Nâng cao thu gọn mặc định
+    kl = app.on_chay_kiem_tra_day_du()
+    assert kl.get("ok"), f"Luồng 1 nút thất bại khi chụp ảnh: {kl}"
+
+    saved_paths: List[Path] = []
+    app.notebook.select(0)
+    root.update_idletasks()
+    root.update()
+    time.sleep(0.22)
+    root.update()
+    p_tab1 = out_dir / "A3_giao_dien_tab1_ghep_chu.png"
+    _grab_tk_window_win32(root).save(p_tab1)
+    saved_paths.append(p_tab1)
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp = Path(tmp_dir)
+        # Thử Bước 5 Xuất Excel vào thư mục tạm để đèn Bước 5 sáng xanh trong ảnh luồng 1 nút
+        app.xuat_excel_chuoi_hien_tai(tmp / "BI_40mm.xlsx")
+        app.notebook.select(0)
+        root.update_idletasks()
+        root.update()
+        time.sleep(0.20)
+        root.update()
+        p_flow = out_dir / "A3_giao_dien_luong_1_nut.png"
+        _grab_tk_window_win32(root).save(p_flow)
+        saved_paths.append(p_flow)
+
+        log_files: List[Path] = []
+        app.ctl.ket_noi_gia_lap()
+        app.ctl.bat_dong_co(True)
+        for mode_idx, ap_dung, ten in [(0, 0, "khong"), (1, 1, "lqr"), (2, 1, "lqg")]:
+            app.ctl.ve_home()
+            app.ctl.dat_che_do_dieu_khien(mode_idx, ap_dung)
+            lp = tmp / f"run_gialap_{ten}.jsonl"
+            app.ctl.gui_va_chay(app.ke_hoach, log_path=lp)
+            log_files.append(lp)
+
+        app.var_ctrl_mode.set(2)
+        app.var_ctrl_ap_dung.set(1)
+        app.nap_cac_log_thuc_nghiem(log_files)
+        app._refresh_status_views()
+
+        for tab_idx, fname in [
+            (1, "A3_giao_dien_tab2_dieu_khien.png"),
+            (2, "A3_giao_dien_tab3_lqr_lqg.png"),
+            (3, "A3_giao_dien_tab4_thuc_nghiem.png"),
+        ]:
+            app.notebook.select(tab_idx)
+            root.update_idletasks()
+            root.update()
+            time.sleep(0.20)
+            root.update()
+            dest = out_dir / fname
+            _grab_tk_window_win32(root).save(dest)
+            saved_paths.append(dest)
+
+    root.destroy()
+    return saved_paths
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="TOOL_TICH_HOP GUI")
     parser.add_argument(
@@ -1694,7 +2645,18 @@ def main(argv: Optional[List[str]] = None) -> int:
         default=None,
         help="Chụp ảnh Tab 1 ('HOA' 40 mm với tỉ lệ chữ tiếng Việt mặc định BẬT) vào file PNG đích rồi thoát",
     )
+    parser.add_argument(
+        "--capture-a3-ui",
+        type=Path,
+        default=None,
+        help="Chụp bộ 5 ảnh giao diện người mới (LENH 09: 4 tab + luồng 1 nút) vào thư mục đích rồi thoát",
+    )
     args = parser.parse_args(argv)
+    if args.capture_a3_ui is not None:
+        paths = _chup_anh_a3_giao_dien(args.capture_a3_ui)
+        for p in paths:
+            print(f"SAVED:{p}")
+        return 0
     if args.capture_ti_le_chu is not None:
         out = _chup_anh_tab_ghep_chu_ti_le(args.capture_ti_le_chu)
         print(f"SAVED:{out}")

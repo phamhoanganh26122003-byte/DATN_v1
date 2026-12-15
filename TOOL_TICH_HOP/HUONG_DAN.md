@@ -1,6 +1,6 @@
 # HƯỚNG DẪN SỬ DỤNG TOOL_TICH_HOP & QUY TRÌNH THỬ THẬT AN TOÀN
 
-Tài liệu này hướng dẫn sử dụng **`TOOL_TICH_HOP`** (ghép chữ V42.4 trong RAM → kiểm tra khả thi & lập lịch `giao_dien` → mô phỏng & điều khiển bù đàn hồi LQR/LQG → phân tích log thực nghiệm) và **quy trình thử nghiệm trên robot thật theo từng bước an toàn**.
+Tài liệu này hướng dẫn sử dụng **`TOOL_TICH_HOP`** (ghép chữ trong RAM — mặc định V42.5 đạt C6 34/34, giữ tùy chọn V42.4 gốc trong mục Nâng cao → kiểm tra khả thi & lập lịch `giao_dien` → mô phỏng & điều khiển bù đàn hồi LQR/LQG → phân tích log thực nghiệm) và **quy trình thử nghiệm trên robot thật theo từng bước an toàn**.
 
 > **Lưu ý cảm biến & mô hình:**
 > - Toàn bộ pipeline mới **CHỈ sử dụng encoder (KHÔNG dùng IMU)**. Mọi chỉ số rung được tính bằng PSD của sai lệch vận tốc khớp `e_v` trong dải 1–100 Hz (**"rung ước lượng từ encoder"**).
@@ -43,13 +43,13 @@ E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\app.py --captur
   - `Chiều rộng chữ` để trống = `1,0` (co giãn **đồng dạng** XY, giữ nguyên độ sâu Z, RPY và thứ tự/chiều nét). Đặt giá trị khác `1,0` sẽ co giãn riêng trục **X trong mặt giấy** (không đồng dạng) và vẫn giữ nguyên Z, RPY, thứ tự/chiều nét, qua kiểm tra IK.
   - `Khoảng cách chữ`, `Khoảng cách từ`, `Khoảng cách dòng` để trống sẽ tự tính lần lượt là **`0,3 u`**, **`1 u`**, **`5 u`**.
 - **Khổ giấy mặc định `FREE`**: không ép thu nhỏ theo A4/A3; kiểm tra tầm với robot + IK `dh_nghich.py`, nếu vượt sẽ tô đỏ cảnh báo và gợi ý `u_max` cùng số dòng.
-- *(Ghi chú kỹ thuật CLI/test)*: khi cần đối chiếu các mốc số liệu V42.4 cũ trước khi bật tỉ lệ chữ, có thể truyền `cfg={"ti_le_chu_viet": False}` hoặc biến môi trường `TOOL_TICH_HOP_TI_LE_CHU_VIET=0`.
+- *(Ghi chú kỹ thuật CLI/test)*: mặc định xử lý ảnh là **`V42.5`** (đạt C6 `34/34`); khi cần đối chiếu các mốc cũ có thể chọn `V42.4` trong mục **Nâng cao** trên giao diện, truyền `cfg={"phien_ban_xu_ly_anh": "V42.4"}` / `cfg={"ti_le_chu_viet": False}` hoặc đặt biến môi trường `TOOL_TICH_HOP_XLA_VERSION=V42.4`, `TOOL_TICH_HOP_TI_LE_CHU_VIET=0`.
 
 ---
 
 ## 2. Các công cụ dòng lệnh (CLI)
 
-### Chạy đối chứng 12 bài chuẩn V42.4 (offline sau lập lịch)
+### Chạy đối chứng 12 bài chuẩn (offline sau lập lịch)
 ```powershell
 $env:OPENBLAS_NUM_THREADS="1"; $env:OMP_NUM_THREADS="1"; $env:MKL_NUM_THREADS="1"
 E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\chay_so_sanh_12_bai.py

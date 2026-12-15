@@ -50,7 +50,7 @@ class TestC6V425GocChuan(unittest.TestCase):
     def test_cong_tac_phien_ban_va_2a_khong_doi_goc_tren_giay(self) -> None:
         env_no_xla = {k: v for k, v in os.environ.items() if k != "TOOL_TICH_HOP_XLA_VERSION"}
         with patch.dict(os.environ, env_no_xla, clear=True):
-            self.assertEqual(gc_mod.lay_phien_ban_xla_mac_dinh(), "V42.4")
+            self.assertEqual(gc_mod.lay_phien_ban_xla_mac_dinh(), "V42.5")
 
         qd4 = tao_quy_dao("I", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.4"})
         qd5 = tao_quy_dao("I", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.5"})

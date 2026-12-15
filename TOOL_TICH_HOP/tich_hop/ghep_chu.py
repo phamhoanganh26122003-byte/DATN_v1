@@ -32,7 +32,7 @@ TOOL_ROOT = Path(__file__).resolve().parents[1]
 TOOL_CACHE_DIR = TOOL_ROOT / ".cache_chu"
 XU_LY_ANH_V424_ROOT = REPO_ROOT / "xu_ly_anh" / "GOI_THU_PHAP_V42_4_20261213" / "HE_THONG" / "CHUONG_TRINH"
 XU_LY_ANH_V425_ROOT = TOOL_ROOT / "xu_ly_anh_v425"
-MAC_DINH_PHIEN_BAN_XLA = "V42.4"
+MAC_DINH_PHIEN_BAN_XLA = "V42.5"
 ROBOT_V22_DIR = REPO_ROOT / "xu_ly_anh" / "GOI_THU_PHAP_V42_4_20261213" / "HE_THONG" / "ROBOT_V2_2"
 GIAO_DIEN_ROOT = REPO_ROOT / "giao_dien_dieu_khien_stm32"
 

@@ -1461,6 +1461,7 @@ def tao_quy_dao_kem_hien_thi(
     from . import ghep_chu as gc_mod
 
     phien_ban = gc_mod._chuan_hoa_phien_ban((cfg or {}).get("phien_ban_xu_ly_anh"))
+    xla_root = gc_mod._root_cho_phien_ban(phien_ban)
     mods = gc_mod._load_xu_ly_anh_modules(phien_ban)
     rc = mods["robot_compose"]
     rde = mods["robot_d1_export"]
@@ -1470,8 +1471,8 @@ def tao_quy_dao_kem_hien_thi(
     old_dwb = sys.dont_write_bytecode
     sys.dont_write_bytecode = True
     try:
-        if str(gc_mod.XU_LY_ANH_ROOT) not in sys.path:
-            sys.path.insert(0, str(gc_mod.XU_LY_ANH_ROOT))
+        if str(xla_root) not in sys.path:
+            sys.path.insert(0, str(xla_root))
         import core.expressive_path as ep  # type: ignore
     finally:
         sys.dont_write_bytecode = old_dwb

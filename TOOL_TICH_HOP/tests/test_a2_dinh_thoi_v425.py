@@ -50,15 +50,15 @@ class TestA2DinhThoiV425(unittest.TestCase):
                 getattr(rc, "_LETTER_CACHE", {}).clear()
         gc.collect()
 
-    def test_mac_dinh_van_la_v424_va_co_retime_tat(self) -> None:
+    def test_mac_dinh_la_v425_va_co_retime_tat(self) -> None:
         clean_env = {
             k: v
             for k, v in os.environ.items()
             if k not in ("TOOL_TICH_HOP_XLA_VERSION", ENV_DINH_THOI_V425)
         }
         with patch.dict(os.environ, clean_env, clear=True):
-            self.assertEqual(gc_mod.MAC_DINH_PHIEN_BAN_XLA, "V42.4")
-            self.assertEqual(gc_mod.lay_phien_ban_xla_mac_dinh(), "V42.4")
+            self.assertEqual(gc_mod.MAC_DINH_PHIEN_BAN_XLA, "V42.5")
+            self.assertEqual(gc_mod.lay_phien_ban_xla_mac_dinh(), "V42.5")
             self.assertEqual(MAC_DINH_DINH_THOI_V425, "tat")
             self.assertEqual(lay_che_do_dinh_thoi_mac_dinh(), "tat")
             # Mốc 1b (thời gian tuyệt đối & mapped_V424_time_by_arc) đo trên chữ gốc trước khi bật mặc định tỉ lệ chữ

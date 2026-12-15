@@ -1,0 +1,305 @@
+"""Kiểm thử giao diện người mới (LENH 09): XLA V42.5 mặc định, luồng 1 nút, Nâng cao thu gọn,
+tooltip tiếng Việt, kiểm đầu vào, xuất Excel tổng quát, menu Trợ giúp & xác nhận nút nguy hiểm."""
+from __future__ import annotations
+
+import os
+
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
+os.environ.setdefault("MPLBACKEND", "Agg")
+
+import sys
+
+sys.dont_write_bytecode = True
+
+import csv
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import numpy as np
+import openpyxl
+
+TOOL_ROOT = Path(__file__).resolve().parents[1]
+if str(TOOL_ROOT) not in sys.path:
+    sys.path.insert(0, str(TOOL_ROOT))
+
+from tich_hop.ghep_chu import MAC_DINH_PHIEN_BAN_XLA, lay_phien_ban_xla_mac_dinh, tao_quy_dao
+from tich_hop.quy_dao import EXCEL_HEADER
+from tich_hop.xuat_excel import (
+    DANH_SACH_34_KY_TU_CHUAN,
+    doc_cau_truc_mau_excel,
+    xuat_bo_excel_theo_co_chu,
+    xuat_quydao_ra_xlsx,
+)
+
+
+def _new_tk_root():
+    import tkinter as tk
+
+    root = tk.Tk()
+    root.withdraw()
+    return root
+
+
+class TestLenh09XlaVaXuatExcel(unittest.TestCase):
+    def tearDown(self) -> None:
+        import gc
+        import matplotlib.pyplot as plt
+
+        plt.close("all")
+        gc.collect()
+
+    def test_x1_mac_dinh_v425_va_giu_tuy_chon_v424(self) -> None:
+        clean_env = {k: v for k, v in os.environ.items() if k != "TOOL_TICH_HOP_XLA_VERSION"}
+        with patch.dict(os.environ, clean_env, clear=True):
+            self.assertEqual(MAC_DINH_PHIEN_BAN_XLA, "V42.5")
+            self.assertEqual(lay_phien_ban_xla_mac_dinh(), "V42.5")
+            qd5 = tao_quy_dao("I", co_chu_mm=40.0)
+            self.assertEqual(qd5.meta["phien_ban_xu_ly_anh"], "V42.5")
+            qd4 = tao_quy_dao("I", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.4"})
+            self.assertEqual(qd4.meta["phien_ban_xu_ly_anh"], "V42.4")
+
+    def test_xuat_excel_chuoi_va_bo_theo_co_chu_50mm(self) -> None:
+        self.assertEqual(len(DANH_SACH_34_KY_TU_CHUAN), 34)
+        spec = doc_cau_truc_mau_excel()
+        self.assertEqual(spec["sheet_name"], "QUY_DAO")
+        self.assertEqual(spec["header"], EXCEL_HEADER)
+        self.assertEqual(len(spec["tokens"]), 34)
+
+        with tempfile.TemporaryDirectory() as td:
+            td_p = Path(td)
+            # 1) Xuất chuỗi bất kỳ ở cỡ 50 mm
+            qd_hoa = tao_quy_dao("HOA", co_chu_mm=50.0)
+            out_one = td_p / "HOA_50.xlsx"
+            res1 = xuat_quydao_ra_xlsx(qd_hoa, out_one)
+            self.assertTrue(res1["ok"])
+            self.assertTrue(out_one.is_file())
+            self.assertEqual(res1["sheet_name"], "QUY_DAO")
+            self.assertEqual(res1["header"], EXCEL_HEADER)
+            self.assertLessEqual(res1["max_xyz_mm"], 1e-6)
+            self.assertLessEqual(res1["max_rpy_deg"], 1e-6)
+            self.assertLessEqual(res1["max_t_s"], 1e-6)
+
+            # 2) Xuất tập đại diện bộ Excel cỡ 50 mm (chữ 1u, chữ 2.5u lên, chữ 2.5u xuống, dấu thanh)
+            rep_tokens = ["A", "H", "G", "DAU_SAC"]
+            res_set = xuat_bo_excel_theo_co_chu(
+                out_dir=td_p / "bo_50",
+                co_chu_mm=50.0,
+                he_so_rong=1.0,
+                tokens=rep_tokens,
+                tao_zip=True,
+                kiem_c6_day_du=True,
+            )
+            self.assertTrue(res_set["ok"], f"Xuất bộ 50 mm trượt: {res_set['failed_tokens']}")
+            self.assertEqual(res_set["phien_ban"], "V42.5")
+            self.assertEqual(res_set["passed"], len(rep_tokens))
+            self.assertEqual(len(res_set["files"]), len(rep_tokens))
+            self.assertTrue(Path(res_set["zip_path"]).is_file())
+
+            with Path(res_set["csv_path"]).open("r", encoding="utf-8-sig") as fh:
+                rows = {r["ky_tu"]: r for r in csv.DictReader(fh)}
+            # Chiều cao 'A' = 1u = 50 mm; 'H' và 'G' = 2.5u = 125 mm (sai số <= 5% u)
+            self.assertLessEqual(abs(float(rows["A"]["thuc_te_cao_mm"]) - 50.0), 0.05 * 50.0)
+            self.assertLessEqual(abs(float(rows["H"]["thuc_te_cao_mm"]) - 125.0), 0.05 * 50.0)
+            self.assertLessEqual(abs(float(rows["G"]["thuc_te_cao_mm"]) - 125.0), 0.05 * 50.0)
+            self.assertLessEqual(float(rows["DAU_SAC"]["thuc_te_cao_mm"]), 0.5 * 50.0 + 0.05 * 50.0)
+
+            for tok in rep_tokens:
+                fp = Path(res_set["excel_dir"]) / f"{tok}.xlsx"
+                self.assertTrue(fp.is_file())
+                wb = openpyxl.load_workbook(fp, data_only=True)
+                self.assertEqual(wb.sheetnames, ["QUY_DAO"])
+                ws = wb["QUY_DAO"]
+                self.assertEqual([ws.cell(1, c).value for c in range(1, 8)], EXCEL_HEADER)
+                self.assertGreater(ws.max_row, 5)
+                wb.close()
+
+
+class TestLenh09AppNguoiMoi(unittest.TestCase):
+    def tearDown(self) -> None:
+        import gc
+        import matplotlib.pyplot as plt
+
+        plt.close("all")
+        gc.collect()
+
+    def test_bo_cuc_gon_nang_cao_thu_gon_tooltip_va_thanh_trang_thai(self) -> None:
+        import tkinter as tk
+        from tkinter import ttk
+        from app import AppTichHop
+
+        try:
+            root = _new_tk_root()
+        except tk.TclError as exc:
+            self.skipTest(f"Không có display Tk: {exc}")
+            return
+        try:
+            ui = AppTichHop(root, raise_errors=False)
+            self.assertFalse(ui._adv_expanded)
+            self.assertEqual(ui.frm_adv_body.winfo_manager(), "")
+            self.assertIn("GIẢ LẬP - an toàn", ui.var_banner_conn.get())
+            self.assertEqual(ui._selected_xla_version(), "V42.5")
+            self.assertIn("V42.5", str(ui.grp_b1_b3x.cget("text")))
+
+            # Toggle mở rồi đóng Nâng cao + chọn V42.4 cập nhật nhãn động
+            ui.toggle_nang_cao()
+            self.assertTrue(ui._adv_expanded)
+            self.assertEqual(ui.frm_adv_body.winfo_manager(), "pack")
+            ui.var_xla_version.set(ui.XLA_V424_LABEL)
+            ui._on_xla_version_changed()
+            self.assertEqual(ui._selected_xla_version(), "V42.4")
+            self.assertIn("V42.4", str(ui.grp_b1_b3x.cget("text")))
+            ui.toggle_nang_cao(False)
+            self.assertFalse(ui._adv_expanded)
+
+            # Kiểm mọi ô/nút chính trên cả 4 tab đều có tooltip tiếng Việt
+            for tab in (ui.tab_ghep, ui.tab_dieu_khien, ui.tab_lqr, ui.tab_thuc_nghiem):
+                stack = [tab]
+                while stack:
+                    w = stack.pop()
+                    if isinstance(w, (ttk.Button, ttk.Entry, ttk.Combobox, ttk.Checkbutton, ttk.Radiobutton)):
+                        tip = getattr(w, "_tooltip_text", "")
+                        self.assertTrue(
+                            isinstance(tip, str) and len(tip.strip()) >= 8,
+                            f"Thiếu tooltip tiếng Việt cho widget {w} ({type(w).__name__})",
+                        )
+                    stack.extend(w.winfo_children())
+        finally:
+            root.destroy()
+
+    def test_kiem_dau_vao_sai_to_do_khong_bat_loi_python(self) -> None:
+        import tkinter as tk
+        from app import AppTichHop
+
+        try:
+            root = _new_tk_root()
+        except tk.TclError as exc:
+            self.skipTest(f"Không có display Tk: {exc}")
+            return
+        try:
+            ui = AppTichHop(root, raise_errors=False)
+
+            bad_cases = [
+                ("chuoi", "", "chuoi"),
+                ("chuoi", "A@1", "chuoi"),
+                ("co_chu", "-5", "co_chu"),
+                ("co_chu", "abc", "co_chu"),
+                ("co_chu", "999", "co_chu"),
+                ("he_so_rong", "0", "he_so_rong"),
+                ("vmax_rps", "250", "vmax_rps"),
+                ("amax_rps2", "99", "amax_rps2"),
+            ]
+            for attr, val, key in bad_cases:
+                ui.var_chuoi.set("HOA")
+                ui.var_co_chu.set("40")
+                ui.var_he_so_rong.set("")
+                ui.var_vmax_rps.set("50")
+                ui.var_amax_rps2.set("10")
+                getattr(ui, f"var_{attr}").set(val)
+
+                with patch("app.messagebox.showerror") as m_err:
+                    kl = ui.on_chay_kiem_tra_day_du()
+                    self.assertFalse(kl["ok"])
+                    self.assertEqual(kl["failed_step"], 1)
+                    self.assertIn(key, ui.input_errors)
+                    self.assertEqual(ui.step_states[1], "fail")
+                    self.assertEqual(str(ui._input_entries[key].cget("style")), "Invalid.TEntry")
+                    self.assertIn("KHÔNG ĐẠT", ui.var_ket_luan.get())
+                    self.assertIn("Cách sửa:", ui.var_ket_luan.get())
+                    self.assertEqual(m_err.call_count, 0, "Không được bật messagebox lỗi Python khi nhập sai!")
+        finally:
+            root.destroy()
+
+    def test_luong_1_nut_dat_khong_dat_xuat_excel_tro_giup_va_xac_nhan_nguy_hiem(self) -> None:
+        import tkinter as tk
+        from app import AppTichHop
+
+        try:
+            root = _new_tk_root()
+        except tk.TclError as exc:
+            self.skipTest(f"Không có display Tk: {exc}")
+            return
+        try:
+            ui = AppTichHop(root, raise_errors=False)
+            ui.var_chuoi.set("A")
+            ui.var_co_chu.set("40")
+
+            # 1) Luồng 1 nút ĐẠT (Bước 1 -> Bước 4)
+            kl = ui.on_chay_kiem_tra_day_du()
+            self.assertTrue(kl["ok"], f"Luồng 1 nút phải ĐẠT: {kl}")
+            for s in (1, 2, 3, 4):
+                self.assertEqual(ui.step_states[s], "ok")
+            self.assertIn("ĐẠT", ui.var_ket_luan.get())
+            self.assertIn("GIẢ LẬP - an toàn", ui.var_banner_conn.get())
+
+            # 2) Bước 5: Xuất Excel chuỗi đang xem -> đèn Bước 5 xanh
+            with tempfile.TemporaryDirectory() as td:
+                xlsx_p = Path(td) / "chu_A_40.xlsx"
+                res_ex = ui.xuat_excel_chuoi_hien_tai(xlsx_p)
+                self.assertTrue(res_ex["ok"])
+                self.assertEqual(ui.step_states[5], "ok")
+                self.assertTrue(xlsx_p.is_file())
+
+            # 3) Menu Trợ giúp: mở cửa sổ Hướng dẫn nhanh 5 bước & kiểm tra đóng sạch
+            win_help = ui.on_mo_huong_dan_nhanh()
+            self.assertTrue(win_help.winfo_exists())
+            self.assertIn("5 bước", win_help.title())
+            win_help.destroy()
+
+            # 4) Nút nguy hiểm phải hỏi xác nhận
+            # 4a) Người dùng chọn Không (False) -> chặn Gửi & chạy và chặn SET_CTRL_MODE áp dụng=1
+            with patch("app.messagebox.askyesno", return_value=False) as m_ask:
+                res_cancel = ui.on_gui_va_chay()
+                self.assertIsNone(res_cancel)
+                self.assertEqual(m_ask.call_count, 1)
+
+                ui.var_ctrl_mode.set(2)
+                ui.var_ctrl_ap_dung.set(1)
+                frame_cancel = ui.on_gui_ctrl_mode()
+                self.assertIsNone(frame_cancel)
+                self.assertEqual(m_ask.call_count, 2)
+                self.assertEqual(ui.ctl.ctrl_ap_dung, 0)
+
+            # 4b) Quan sát (ap_dung=0) không cần hộp thoại nguy hiểm
+            with patch("app.messagebox.askyesno", return_value=False) as m_ask0:
+                ui.ctl.ket_noi_gia_lap()
+                ui.var_ctrl_mode.set(1)
+                ui.var_ctrl_ap_dung.set(0)
+                f0 = ui.on_gui_ctrl_mode()
+                self.assertIsNotNone(f0)
+                self.assertEqual(m_ask0.call_count, 0)
+
+            # 4c) Người dùng xác nhận Có (True) -> cho phép chạy giả lập & bật ap_dung=1
+            ui.var_ctrl_mode.set(2)
+            ui.var_ctrl_ap_dung.set(1)
+            with patch("app.messagebox.askyesno", return_value=True) as m_ask_yes:
+                f1 = ui.on_gui_ctrl_mode()
+                self.assertIsNotNone(f1)
+                self.assertEqual(ui.ctl.ctrl_ap_dung, 1)
+                with tempfile.TemporaryDirectory() as td2:
+                    ui.ctl.bat_dong_co(True)
+                    ui.ctl.ve_home()
+                    res_run = ui.on_gui_va_chay(log_path=Path(td2) / "run_ok.jsonl")
+                    self.assertIsNotNone(res_run)
+                    self.assertTrue(res_run["ok"])
+                self.assertEqual(m_ask_yes.call_count, 2)
+
+            # 5) Ca KHÔNG ĐẠT tầm với -> đèn Bước 2 đỏ, Kết luận nêu rõ lý do + cách sửa
+            ui.var_chuoi.set("HOA QUẢ")
+            ui.var_co_chu.set("120")
+            ui.var_giay_x.set("620")
+            kl_fail = ui.on_chay_kiem_tra_day_du()
+            self.assertFalse(kl_fail["ok"])
+            self.assertEqual(kl_fail["failed_step"], 2)
+            self.assertEqual(ui.step_states[2], "fail")
+            self.assertIn("KHÔNG ĐẠT", ui.var_ket_luan.get())
+            self.assertIn("Cách sửa:", ui.var_ket_luan.get())
+        finally:
+            root.destroy()
+
+
+if __name__ == "__main__":
+    unittest.main()
