@@ -396,3 +396,32 @@
     `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\chay_so_sanh_12_bai.py --hau-to V425 --phien-ban V42.5 --v-rps 50 --a-rps2 50 --chunk-s 60.0 --log-file E:\GitHub\DATN_v1\TOOL_TICH_HOP\results\A3_V425_log.txt`
   - Lập bảng đối chiếu: `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\so_sanh_a3_v424_v425.py`
   - Test A3: `E:\datn\.venv\Scripts\python.exe -m pytest -v E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a3_so_sanh.py` → **7/7 PASS (25,45 s)**.
+
+## [CLAUDE] 15/12/2026 12:50 — kiểm lần 4: A3 V42.5 XONG, test 53/53, loại ứng viên mapped, giao ứng viên lai
+- **AG thay Codex Mốc 1a — CHẤP NHẬN:** `results/A2_test_sau_duyet_06_07_AG.txt`: V42.4 mặc định `53 passed, 4 subtests passed`; V42.5 `1 failed, 52 passed`, chỉ hỏng test_01 (244.74 != 111.12). Lỗi Tk trước là do môi trường, đã hết.
+- **A3 V42.5 — CHẤP NHẬN** (`results/A3_so_sanh_12_bai_V425.csv`, tính lại): 12/12 bài, `chunk_s = 60` đồng nhất; KHONG TB 0,09487 → có bù trước 0,06225 mm, giảm TB 32,89 % (17,91–44,00 %). `t_lap_lich` TB 1770,19 → 2086,85 s (+17,9 %). Xấu đi có bù trước ở B4 (+8,2 %) và B11 (+8,0 %). So RMS giữa V42.4/V42.5 chỉ tham khảo (khác quỹ đạo).
+- **Ứng viên định thời lại** (`results/A2_thoi_gian_34_ky_tu_V425_dinh_thoi_lai.csv`, tính lại; 34/34 hình học SHA trùng, cổng C6 34/34: B3x max 0,825°, B1 Z max 1,4718 mm, nghiêng max 42,86°, 2c 0):
+  - Tổng d2 so với V42.4 (50/50 | 50/10): V42.5 gốc 1,38 | 1,44; `mapped_V424_time_by_arc` **2,02** | 1,13 (Ơ ×33,6, Ê ×12,9, 3 lỗi) → **LOẠI**; `uniform_knots` **0,84** | **0,94** nhưng 9 chữ > 1,2× (T ×2,31, M ×2,12, R ×2,0, Ê ×1,99); `XYZ_arc` 1,43 | 0,99; `joint_Linf_STEP` 0,23 | 0,25 (bỏ hẳn nhịp viết).
+- **Giao AG 12:50** (luồng A2, sau khi xong kiểm 12 bài đang chạy): ứng viên lai `dt_i = max(dt_uniform_i, Δq_Linf_i / w_ref)` chuẩn hóa tổng t nguồn, quét w_ref; tiêu chí: tổng d2 ≤ V42.4 ở cả 50/50 và 50/10, không chữ nào > 1,2× V42.4, preflight 34/34, SHA hình học trùng, C6 34/34 + 12 bài đạt; thêm chỉ số giữ nhịp viết (tương quan tốc độ trên giấy) → `results/A2_thoi_gian_34_ky_tu_V425_dinh_thoi_lai_v2.csv` + cập nhật `A2_de_xuat_sua_thoi_gian_V425.md`. Vẫn mặc định TẮT, CHỜ Claude duyệt.
+- Luồng AG "Điều Phối Tạm Thời Thay Codex" rảnh (A3 xong). Codex có lại lượt sau 15:07 → kiểm độc lập ứng viên được chọn.
+- Kiểm lần sau khoảng 13:35. Không tắt máy.
+
+## [CLAUDE] 15/12/2026 13:25 — Người dùng: chữ viết quá chậm → phân tích STM32 + giao AG tăng tốc
+- **Firmware STM32 không phải nút thắt** (`firmware/ENCODER/Core/Src/main.c`): STEP_LIMIT 50 000 Hz, ACCEL_LIMIT 20 000 Hz/s, MOVE 2–60 ms; luật kiểm MOVE dòng 2167–2201. Thực đo 34 ký tự (`A2_thoi_gian_34_ky_tu_V424_vs_V425.csv`): chỉ dùng ≤ 4,5 % (V42.4) / 5,25 % (V42.5) trần tốc độ ở 50/50.
+- **Nút thắt là PC:** `fit_timing` giãn đều cả pha theo nút gấp tệ nhất (chữ A ×13 ở 50/50, ×43 ở 50/10) và mặc định A = 10 vòng/s² (4000 STEP/s², firmware cho 20 000). Planner robot cũ NON_UNIFORM_V22 cho chữ A 44,1 s so với 111,12 s.
+- **Không nới firmware** (trái ràng buộc an toàn; chỉ người dùng quyết sau khi kiểm motor/driver thật).
+- **Giao AG 13:25** (luồng "Điều Phối Tạm Thời Thay Codex"): `GIAO_TIEP/LENH_ANTIGRAVITY_07.md` — bộ kiểm MOVE giả lập đúng luật firmware; lập lịch không giãn đều sau cờ (mặc định TẮT, giữ đường đi Q); đo 34 ký tự + 12 bài; mô phỏng rung A/B1/B12; đề xuất CHỜ Claude duyệt. Codex sau 15:07 kiểm độc lập bộ kiểm MOVE và số đo.
+- Ghi nhận luồng A2 (LENH 06): ứng viên lai hybrid(300) đạt tiêu chí thời gian nhưng tương quan nhịp viết TB chỉ 0,2487, 28/34 chữ thành tốc độ hằng → cần cân nhắc khi duyệt. Bộ nhớ ảo trống lúc 13:19 chỉ 0,28 GB → hai luồng phải tránh chạy nặng cùng lúc.
+- Không tắt máy.
+
+## [AG] 15/12/2026 13:34 — LENH 07 Mốc 2a: Hoàn thành bộ kiểm MOVE firmware giả lập
+- **Đã tạo**:
+  - `TOOL_TICH_HOP/tich_hop/kiem_move_firmware.py`: tái lập chính xác luật kiểm MOVE trong `firmware/ENCODER/Core/Src/main.c` dòng 517–521 & 2166–2205 bằng phép chia nguyên (`dt_us` 2000–60000 µs bội 10 → reason 3; `d ≤ (STEP_LIMIT_HZ * us) // 1e6` → reason 5; `rate = (d * 1e6) // us`, `allowance = (ACCEL_LIMIT_HZ_S * us) // 1e6 + 1e6 // us`, `|new_rate - prev_rate| ≤ allowance` với `prev_rate = 0` đầu chuỗi → reason 7).
+  - `TOOL_TICH_HOP/scripts/tu_kiem_move_firmware.py`: tự kiểm kế hoạch thật `fit_timing` (chữ A V42.4 50/50 & 50/10), các ca biên hợp lệ (`dt=2000`, `dt=60000`, ramp đúng `allowance=450` & `50000 Hz`), và 7 ca cố ý vi phạm reason 3/5/7 (kể cả biên chia nguyên `us=30000`).
+  - `TOOL_TICH_HOP/results/A2_kiem_move_firmware_tu_kiem.txt` + `TOOL_TICH_HOP/tests/test_a2_tang_toc_lap_lich.py`.
+- **Kết quả tự kiểm**: **12/12 ca PASS**; `fit_timing` chữ A V42.4 (50/50: 5640 đoạn, 112,80 s; 50/10: 18186 đoạn, 363,72 s) đều **0 lỗi** cả firmware 50k/20k lẫn PC; các ca vi phạm bắt chính xác reason 3 / 5 / 7. Pytest `test_a2_tang_toc_lap_lich.py` **2/2 PASS (23,39 s)**.
+- **Lệnh tái tạo**:
+  - `set OPENBLAS_NUM_THREADS=1 && set OMP_NUM_THREADS=1 && set MKL_NUM_THREADS=1 && set PYTHONPATH=E:\GitHub\DATN_v1\TOOL_TICH_HOP\results\host_build\deps`
+  - `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\tu_kiem_move_firmware.py`
+  - `E:\datn\.venv\Scripts\python.exe -m pytest -v E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_tang_toc_lap_lich.py`
+- **Tiếp theo**: Mốc 2b — bộ lập lịch không giãn đều sau cờ mặc định TẮT (`tich_hop/lap_lich_khong_deu.py`).
