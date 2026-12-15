@@ -61,7 +61,7 @@ CAU_HINH_6: Tuple[Tuple[str, str, bool, int], ...] = (
 
 def _lap_lich_bai(qd: Any, *, v_rps: float = 50.0, a_rps2: float = 50.0) -> Tuple[Any, int]:
     """Lập lịch đúng theo giao_dien (fit_timing); tự nâng dt_s nếu bài rất dài chạm ngưỡng 100k mẫu."""
-    for dt_s in (0.03, 0.04, 0.05):
+    for dt_s in (0.03, 0.04, 0.05, 0.06):
         kh = kiem_tra_quy_dao(
             qd,
             v_max_rps=float(v_rps),
@@ -72,7 +72,7 @@ def _lap_lich_bai(qd: Any, *, v_rps: float = 50.0, a_rps2: float = 50.0) -> Tupl
         )
         if kh.ok:
             return kh, int(round(dt_s * 1_000_000))
-    raise RuntimeError(f"Lập lịch thất bại trên cả 3 mức dt_s: {kh.issues}")
+    raise RuntimeError(f"Lập lịch thất bại trên cả 4 mức dt_s: {kh.issues}")
 
 
 def _chia_khoi_theo_thoi_gian(
@@ -425,6 +425,35 @@ def _build_wide_row(
     return row
 
 
+def _chuan_hoa_phien_ban_arg(raw: str) -> str:
+    val = raw.strip().upper()
+    if not val:
+        return ""
+    if val in ("V42.4", "V42_4", "42.4", "V424"):
+        return "V42.4"
+    if val in ("V42.5", "V42_5", "42.5", "V425"):
+        return "V42.5"
+    raise ValueError(f"--phien-ban không hợp lệ: {raw!r} (chỉ hỗ trợ 'V42.4' hoặc 'V42.5')")
+
+
+def _chuan_hoa_hau_to(raw: str) -> str:
+    clean = raw.strip().lstrip("_")
+    return f"_{clean}" if clean else ""
+
+
+def _tao_ham_log(log_file: Optional[Path]):
+    if log_file is not None:
+        log_file.parent.mkdir(parents=True, exist_ok=True)
+
+    def _log(msg: str) -> None:
+        print(msg, flush=True)
+        if log_file is not None:
+            with log_file.open("a", encoding="utf-8") as fh:
+                fh.write(msg + "\n")
+
+    return _log
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="A3: Đối chứng 12 bài chuẩn sau lập lịch giao_dien")
     parser.add_argument("--only", type=str, default="", help="Chỉ chạy một số bài, ví dụ B1,B12")
@@ -432,10 +461,21 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--a-rps2", type=float, default=50.0, help="A max động cơ (vòng/s²)")
     parser.add_argument("--chunk-s", type=float, default=60.0, help="Độ dài tối đa mỗi khối mô phỏng (s)")
     parser.add_argument("--skip-existing", action="store_true", help="Giữ lại bài đã có trong checkpoint")
+    parser.add_argument("--hau-to", type=str, default="", help="Hậu tố tên file kết quả (ví dụ V425)")
+    parser.add_argument("--phien-ban", type=str, default="", help="Phiên bản xử lý ảnh truyền vào tao_quy_dao (V42.4 hoặc V42.5)")
+    parser.add_argument("--log-file", type=str, default="", help="Đường dẫn file log ghi kèm đầu ra")
     args = parser.parse_args(argv)
 
+    phien_ban_yc = _chuan_hoa_phien_ban_arg(args.phien_ban)
+    suf = _chuan_hoa_hau_to(args.hau_to)
+    if phien_ban_yc == "V42.5" and not suf:
+        raise ValueError("Phải truyền --hau-to (ví dụ --hau-to V425) khi chạy --phien-ban V42.5 để không ghi đè kết quả A3 V42.4!")
+
+    log_path = Path(args.log_file) if args.log_file.strip() else None
+    _log = _tao_ham_log(log_path)
+
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    ckpt_path = RESULTS_DIR / "A3_checkpoint.json"
+    ckpt_path = RESULTS_DIR / f"A3_checkpoint{suf}.json"
     ckpt: Dict[str, Any] = {}
     if args.skip_existing and ckpt_path.is_file():
         ckpt = json.loads(ckpt_path.read_text(encoding="utf-8"))
@@ -446,20 +486,27 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     g_v2 = doc_he_so(DEFAULT_LQG_V2_HEADER)
     lqr_v2 = doc_he_so_lqr(DEFAULT_LQR_HEADER)
 
-    print(f"[A3] Bắt đầu đối chứng {len(targets)} bài chuẩn V42.4 (V={args.v_rps} rps, A={args.a_rps2} rps2)...", flush=True)
+    ver_hdr = phien_ban_yc or "mặc định"
+    _log(f"[A3{suf}] Bắt đầu đối chứng {len(targets)} bài chuẩn {ver_hdr} (V={args.v_rps} rps, A={args.a_rps2} rps2)...")
     chunk_check = _kiem_chung_chia_khoi(g_v2, lqr_v2)
-    print(f"[A3] Kiểm chứng chia khối 25 s: {chunk_check}", flush=True)
+    _log(f"[A3{suf}] Kiểm chứng chia khối: {chunk_check}")
 
     b12_plot_runs: List[Dict[str, Any]] = []
     t_all_0 = time.perf_counter()
+    cfg_xla = {"phien_ban_xu_ly_anh": phien_ban_yc} if phien_ban_yc else None
 
     for bid, chuoi, co in targets:
         if args.skip_existing and bid in ckpt and bid != "B12":
-            print(f"[A3] {bid}: dùng lại từ checkpoint.", flush=True)
+            _log(f"[A3{suf}] {bid}: dùng lại từ checkpoint.")
             continue
 
         t0 = time.perf_counter()
-        qd = tao_quy_dao(chuoi, co_chu_mm=co)
+        qd = tao_quy_dao(chuoi, co_chu_mm=co, cfg=cfg_xla)
+        ver_that = str(qd.meta.get("phien_ban_xu_ly_anh", "")) if isinstance(qd.meta, dict) else ""
+        sha1_xla = qd.meta.get("sha1_xu_ly_anh") if isinstance(qd.meta, dict) else None
+        if phien_ban_yc and ver_that and ver_that != phien_ban_yc:
+            raise RuntimeError(f"Phiên bản thực tế từ qd.meta ({ver_that}) không khớp yêu cầu ({phien_ban_yc}) ở bài {bid}")
+
         so_phan = len(qd.tach_cac_phan())
         so_diem_goc = len(qd.t_s)
         kh, dt_us_sched = _lap_lich_bai(qd, v_rps=args.v_rps, a_rps2=args.a_rps2)
@@ -487,16 +534,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             b12_plot_runs = b12_runs
 
         wide_row = _build_wide_row(bid, chuoi, co, so_phan, so_diem_goc, kh, dt_us_sched, runs_6)
-        ckpt[bid] = {"wide": wide_row, "runs_6": runs_6}
+        ckpt[bid] = {
+            "wide": wide_row,
+            "runs_6": runs_6,
+            "phien_ban_that": ver_that,
+            "sha1_xu_ly_anh": sha1_xla,
+        }
         ckpt_path.write_text(json.dumps(ckpt, ensure_ascii=False, indent=2), encoding="utf-8")
 
         dt_wall = time.perf_counter() - t0
-        print(
-            f"[A3] {bid:3s} | T={kh.duration_s:7.1f}s ({dt_us_sched//1000}ms) | "
+        _log(
+            f"[A3{suf}] {bid:3s} ({ver_that or '?'}) | T={kh.duration_s:7.1f}s ({dt_us_sched//1000}ms) | "
             f"KHONG={wide_row['KHONG_TCP_RMS_mm']:.4f} -> BT={wide_row['KHONG_BT_TCP_RMS_mm']:.4f} | "
             f"LQR+BT={wide_row['LQR_v2_BT_TCP_RMS_mm']:.4f} | LQG_fw+BT={wide_row['LQG_v2_fw_BT_TCP_RMS_mm']:.4f} mm "
-            f"(-{wide_row['giam_BT_pct']:.1f}%) | wall={dt_wall:.1f}s",
-            flush=True,
+            f"(-{wide_row['giam_BT_pct']:.1f}%) | wall={dt_wall:.1f}s"
         )
         del qd, kh, t_sched, q_sched_rad, pd_sched
         gc.collect()
@@ -504,26 +555,39 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ordered_ids = [b[0] for b in BAI_CHUAN_12 if b[0] in ckpt]
     wide_rows = [ckpt[bid]["wide"] for bid in ordered_ids]
     all_runs_72: List[Dict[str, Any]] = []
+    phien_ban_theo_bai: Dict[str, str] = {}
+    sha1_mau: Any = None
     for bid in ordered_ids:
         all_runs_72.extend(ckpt[bid]["runs_6"])
+        if ckpt[bid].get("phien_ban_that"):
+            phien_ban_theo_bai[bid] = str(ckpt[bid]["phien_ban_that"])
+        if sha1_mau is None and ckpt[bid].get("sha1_xu_ly_anh") is not None:
+            sha1_mau = ckpt[bid]["sha1_xu_ly_anh"]
 
-    csv_wide_path = RESULTS_DIR / "A3_so_sanh_12_bai.csv"
+    ver_unique = sorted(set(phien_ban_theo_bai.values()))
+    ver_that_tong = ver_unique[0] if len(ver_unique) == 1 else (",".join(ver_unique) or phien_ban_yc or "V42.4")
+
+    csv_wide_path = RESULTS_DIR / f"A3_so_sanh_12_bai{suf}.csv"
     if wide_rows:
         with csv_wide_path.open("w", newline="", encoding="utf-8-sig") as fh:
             writer = csv.DictWriter(fh, fieldnames=list(wide_rows[0].keys()))
             writer.writeheader()
             writer.writerows(wide_rows)
 
-    csv_detail_path = RESULTS_DIR / "A3_so_sanh_12_bai_chi_tiet.csv"
+    csv_detail_path = RESULTS_DIR / f"A3_so_sanh_12_bai_chi_tiet{suf}.csv"
     bang_so_sanh(all_runs_72, xuat_csv=csv_detail_path)
 
     if len(wide_rows) >= 2:
-        ve_so_sanh_12_bai(wide_rows, RESULTS_DIR / "A3_so_sanh_12_bai.png")
+        ve_so_sanh_12_bai(
+            wide_rows,
+            RESULTS_DIR / f"A3_so_sanh_12_bai{suf}.png",
+            tieu_de=f"Đối chứng 12 bài chuẩn {ver_that_tong} (Sau lập lịch thực tế giao_dien, không IMU)",
+        )
     if b12_plot_runs:
         ve_vao_ra_theo_khop(
             b12_plot_runs,
-            RESULTS_DIR / "A3_vao_ra_B12.png",
-            tieu_de="Bài B12 (HOA QUẢ) — Đối chứng vào/ra J1..J6 (đoạn có bút xuống, chỉ encoder)",
+            RESULTS_DIR / f"A3_vao_ra_B12{suf}.png",
+            tieu_de=f"Bài B12 (HOA QUẢ) — {ver_that_tong} — Đối chứng vào/ra J1..J6 (đoạn có bút xuống, chỉ encoder)",
         )
 
     summary = {}
@@ -542,6 +606,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     meta = {
         "script": "TOOL_TICH_HOP/scripts/chay_so_sanh_12_bai.py",
+        "hau_to": suf,
+        "phien_ban_xu_ly_anh_yeu_cau": phien_ban_yc or "mặc định",
+        "phien_ban_xu_ly_anh_thuc_te": ver_that_tong,
+        "phien_ban_theo_bai": phien_ban_theo_bai,
+        "sha1_xu_ly_anh": sha1_mau,
         "ghi_chu": "Mô hình tuyến tính, tham số k_nom/khối lượng giả định",
         "cam_bien": CAM_BIEN_CHUAN,
         "nhan_rung": NHAN_RUNG_ENCODER,
@@ -560,13 +629,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "tong_thoi_gian_chay_s": round(time.perf_counter() - t_all_0, 2),
         "tom_tat": summary,
     }
-    (RESULTS_DIR / "A3_meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    (RESULTS_DIR / f"A3_meta{suf}.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    # Dọn checkpoint tạm sau khi đã chạy trọn vẹn 12/12 bài
-    if len(wide_rows) == len(BAI_CHUAN_12) and ckpt_path.is_file():
-        ckpt_path.unlink()
-
-    print(f"[A3] Hoàn tất {len(wide_rows)} bài trong {meta['tong_thoi_gian_chay_s']} s -> {csv_wide_path}", flush=True)
+    _log(f"[A3{suf}] Hoàn tất {len(wide_rows)} bài ({ver_that_tong}) trong {meta['tong_thoi_gian_chay_s']} s -> {csv_wide_path}")
     return 0
 
 

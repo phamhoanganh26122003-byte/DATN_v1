@@ -1,0 +1,7 @@
+[A3_V425] Bắt đầu đối chứng 4 bài chuẩn V42.5 (V=50.0 rps, A=50.0 rps2)...
+[A3_V425] Kiểm chứng chia khối: {'full_TCP_load_RMS_mm': 0.09659, 'chunked_TCP_load_RMS_mm': 0.101242, 'abs_diff_load_mm': 0.004652, 'abs_diff_enc_mm': 0.003807}
+[A3_V425] B1  (V42.5) | T= 1962.0s (30ms) | KHONG=0.1240 -> BT=0.0696 | LQR+BT=0.0670 | LQG_fw+BT=0.0696 mm (-43.9%) | wall=372.6s
+[A3_V425] B2  (V42.5) | T= 2471.8s (30ms) | KHONG=0.0754 -> BT=0.0549 | LQR+BT=0.0549 | LQG_fw+BT=0.0549 mm (-27.1%) | wall=351.0s
+[A3_V425] B3  (V42.5) | T= 2811.8s (30ms) | KHONG=0.0816 -> BT=0.0590 | LQR+BT=0.0590 | LQG_fw+BT=0.0590 mm (-27.8%) | wall=432.7s
+[A3_V425] B4  (V42.5) | T= 1906.8s (30ms) | KHONG=0.1294 -> BT=0.0725 | LQR+BT=0.0725 | LQG_fw+BT=0.0725 mm (-44.0%) | wall=444.3s
+[A3_V425] Hoàn tất 4 bài (V42.5) trong 1601.83 s -> E:\GitHub\DATN_v1\TOOL_TICH_HOP\results\A3_so_sanh_12_bai_V425.csv

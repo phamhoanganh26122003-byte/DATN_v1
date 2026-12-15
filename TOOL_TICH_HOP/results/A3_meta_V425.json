@@ -1,0 +1,76 @@
+{
+  "script": "TOOL_TICH_HOP/scripts/chay_so_sanh_12_bai.py",
+  "hau_to": "_V425",
+  "phien_ban_xu_ly_anh_yeu_cau": "V42.5",
+  "phien_ban_xu_ly_anh_thuc_te": "V42.5",
+  "phien_ban_theo_bai": {
+    "B1": "V42.5",
+    "B2": "V42.5",
+    "B3": "V42.5",
+    "B4": "V42.5"
+  },
+  "sha1_xu_ly_anh": {
+    "tong_hop": "07a43831ee8be839ab798acf8937466d23f1d1de",
+    "files": {
+      "core/robot_compose.py": "9eb911d49b473e2a8278f123adfd5d7545619b46",
+      "core/robot_d1_export.py": "07868496dddda732eb073fb5425e47f2328f9081",
+      "core/expressive_path.py": "d8803563fc335c9a47fac81300c544a35b8bd6b6",
+      "core/v42_noi_thang.py": "4a0f708ca160caea619a81669bfcf373cae5c0cc",
+      "core/v42_diem_sach.py": "7466cf4792515246b4106f95b0748d21a317ed9b",
+      "core/v21_plan.py": "7c0e4b8603d701a7ffeba5f99b6baef4262bc3b9",
+      "core/accuracy_audit.py": "5e76b1943650813f9042feda11c242ce792370ed",
+      "configs/tool_config.json": "482371e9c6dc9df7d82f81b374b444cc032fe636"
+    }
+  },
+  "ghi_chu": "Mô hình tuyến tính, tham số k_nom/khối lượng giả định",
+  "cam_bien": "chi_encoder_khong_IMU",
+  "nhan_rung": "rung ước lượng từ encoder",
+  "lap_lich": {
+    "bo_lap_lich": "giao_dien_dieu_khien_stm32/modules/trajectory.py:fit_timing",
+    "v_rps": 50.0,
+    "a_rps2": 50.0,
+    "chunk_s": 60.0
+  },
+  "gains_sha256": {
+    "lqg_v2": "c263ea3fade4fe4bbd8c4042bd4b5552dfdde2cd41477c65991baa8e5b01226c",
+    "lqr_v2": "77e9775f5fae68c6c210d47ae18a4622e58b85caecee662ae0ba71269c2f59fb"
+  },
+  "kiem_chung_chia_khoi": {
+    "full_TCP_load_RMS_mm": 0.09659,
+    "chunked_TCP_load_RMS_mm": 0.101242,
+    "abs_diff_load_mm": 0.004652,
+    "abs_diff_enc_mm": 0.003807
+  },
+  "so_bai_da_chay": 4,
+  "tong_thoi_gian_chay_s": 1601.83,
+  "tom_tat": {
+    "KHONG_TCP_RMS_mm": {
+      "mean": 0.10261,
+      "max": 0.12941
+    },
+    "LQR_v2_TCP_RMS_mm": {
+      "mean": 0.10162,
+      "max": 0.12941
+    },
+    "LQG_v2_fw_TCP_RMS_mm": {
+      "mean": 0.10261,
+      "max": 0.12941
+    },
+    "KHONG_BT_TCP_RMS_mm": {
+      "mean": 0.06399,
+      "max": 0.07247
+    },
+    "LQR_v2_BT_TCP_RMS_mm": {
+      "mean": 0.06332,
+      "max": 0.07246
+    },
+    "LQG_v2_fw_BT_TCP_RMS_mm": {
+      "mean": 0.06399,
+      "max": 0.07247
+    },
+    "giam_BT_pct": {
+      "mean": 35.7,
+      "max": 44.0
+    }
+  }
+}
