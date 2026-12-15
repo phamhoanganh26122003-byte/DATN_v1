@@ -277,18 +277,39 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
         def _cam_excel(*_args, **_kwargs):
             raise AssertionError("CẤM đọc/ghi Excel trong tao_quy_dao_kem_hien_thi!")
 
+        for version in ("V42.4", "V42.5"):
+            with self.subTest(version=version), patch.dict(os.environ, {"TOOL_TICH_HOP_XLA_VERSION": version}):
+                self._kiem_hien_thi_theo_phien_ban(version, _cam_excel, openpyxl)
+
+    def _kiem_hien_thi_theo_phien_ban(self, version, _cam_excel, openpyxl):
         with (
             patch.object(openpyxl, "Workbook", side_effect=_cam_excel),
             patch.object(openpyxl, "load_workbook", side_effect=_cam_excel),
         ):
-            qd, ht = tao_quy_dao_kem_hien_thi("A", co_chu_mm=40.0)
+            qd, ht = tao_quy_dao_kem_hien_thi("A", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": version})
 
         ptd = ht["processed_true_dense"]
         self.assertGreater(len(ptd), len(qd))
         self.assertGreater(len(ht["robot_curve_xyz"]), len(qd))
         self.assertEqual(len(ht["s_ref_mm"]), len(ptd))
         self.assertEqual(len(ht["s_nodes_mm"]), len(qd))
-        self.assertGreater(int(np.sum(ht["adj_mask_nodes"])), 0)
+        self.assertEqual(qd.meta["phien_ban_xu_ly_anh"], version)
+        if version == "V42.4":
+            self.assertGreater(int(np.sum(ht["adj_mask_nodes"])), 0)
+        else:
+            self.assertEqual(int(np.sum(ht["adj_mask_nodes"])), 0)
+            self.assertEqual(int(np.sum(ht["adj_mask_ref"])), 0)
+            self.assertEqual(int(ht["b3x"]["adjusted_samples"]), 0)
+            from tich_hop import ghep_chu as gc_mod
+            rde = gc_mod._load_xu_ly_anh_modules(version)["robot_d1_export"]
+            P = np.column_stack([np.arange(12.), np.zeros(12), np.array([-3., -1., 1., 2., 2., -2., -2., 1.5, 2., 1.5, -1., -3.])])
+            A = np.column_stack([np.linspace(-.2, .3, 12), np.zeros(12), np.ones(12)])
+            A /= np.linalg.norm(A, axis=1)[:, None]
+            out = rde.stabilize_touchdown_lift_angles({"t": np.linspace(0, 1, 12), "P": P.copy(), "A": A.copy()}, {})
+            on = P[:, 2] > .01
+            np.testing.assert_allclose(out["P"][on], P[on], atol=1e-12, rtol=0)
+            np.testing.assert_allclose(out["A"][on], A[on], atol=1e-12, rtol=0)
+            self.assertFalse(bool(np.any(out["touchdown_lift_adjusted_mask"])))
 
         b1 = ht["b1"]
         b3x = ht["b3x"]
@@ -302,6 +323,11 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
         self.assertGreater(float(np.ptp(rd[:, 1])), 30.0)
 
     def test_07_tab_lqr_v2_khop_c4_so_sanh_csv(self) -> None:
+        for version in ("V42.4", "V42.5"):
+            with self.subTest(version=version), patch.dict(os.environ, {"TOOL_TICH_HOP_XLA_VERSION": version}):
+                self._kiem_c4_theo_phien_ban(version)
+
+    def _kiem_c4_theo_phien_ban(self, version):
         import gc
         import tkinter as tk
         from app import AppTichHop
@@ -314,10 +340,30 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
             getattr(vp, "_IK_CACHE", {}).clear()
         gc.collect()
 
-        c4_csv = TOOL_ROOT / "results" / "C4_so_sanh.csv"
+        qd = tao_quy_dao("A", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": version})
+        self.assertEqual(qd.meta["phien_ban_xu_ly_anh"], version)
+        c4_csv = TOOL_ROOT / "results" / ("C4_so_sanh.csv" if version == "V42.4" else "C4_so_sanh_V425.csv")
+        baseline_meta = None
+        if version == "V42.5":
+            import hashlib
+            import json
+            baseline_meta = json.loads((TOOL_ROOT / "results" / "C4_meta_V425.json").read_text("utf-8"))
+            data = np.ascontiguousarray(np.c_[qd.t_s, qd.xyz_mm, qd.rpy_deg, qd.q_deg, qd.but_xuong])
+            digest = hashlib.sha256()
+            digest.update(str((data.shape, data.dtype.str)).encode())
+            digest.update(data.tobytes())
+            self.assertEqual(digest.hexdigest(), baseline_meta["qd_sha256"])
+            self.assertEqual(baseline_meta["gains_lqg_sha256"], doc_he_so(DEFAULT_LQG_V2_HEADER)["sha256"])
+            self.assertEqual(baseline_meta["gains_lqr_sha256"], doc_he_so_lqr(DEFAULT_LQR_HEADER)["sha256"])
         self.assertTrue(c4_csv.is_file(), f"Thiếu {c4_csv}")
-        with c4_csv.open("r", encoding="utf-8") as fh:
+        with c4_csv.open("r", encoding="utf-8-sig") as fh:
             rows = list(csv.DictReader(fh))
+        if version == "V42.5":
+            rows = [r for r in rows if r["version"] == version and r["scope"] == "gui_120s"]
+            self.assertEqual(len(rows), 6)
+            for r in rows:
+                self.assertEqual(r["qd_sha256"], baseline_meta["qd_sha256"])
+                self.assertEqual(r["input_sha256"], baseline_meta["scopes"]["gui_120s"]["input_sha256"])
 
         def _find_c4(kich_ban: str, mode: str) -> tuple[float, float]:
             for r in rows:
@@ -333,9 +379,22 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
         root.withdraw()
         try:
             ui = AppTichHop(root, raise_errors=True)
-            ui.quy_dao = self.qd
-            ui.ke_hoach = kiem_tra_quy_dao(self.qd, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02, bu_truoc=False)
+            ui.quy_dao = qd
+            ui.ke_hoach = kiem_tra_quy_dao(qd, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02, bu_truoc=False)
             self.assertTrue(ui.ke_hoach.ok)
+            if version == "V42.5":
+                kh = ui.ke_hoach
+                n1, n2, _ = kh.phase_points
+                i0 = n1 - 1
+                pts = kh.points_goc[i0:i0 + n2]
+                pd = kh.but_xuong_planned[i0:i0 + n2]
+                t = pts[:, 0] - pts[0, 0]
+                self.assertGreater(float(t[-1]), 150.)
+                m0 = max(0, int(np.flatnonzero(pd)[0]) - 20)
+                keep = t[m0:] - t[m0] <= 120.
+                scope = baseline_meta["scopes"]["gui_120s"]
+                self.assertAlmostEqual(float(t[m0]), scope["source_d2_start_s"], delta=1e-9)
+                self.assertAlmostEqual(float(t[m0:][keep][-1]), scope["source_d2_end_s"], delta=1e-9)
 
             # 1) Không bù trước: KHONG phải khớp sau_lap_lich_gd_khong_bt
             ui.var_sim_dung_lich.set(True)

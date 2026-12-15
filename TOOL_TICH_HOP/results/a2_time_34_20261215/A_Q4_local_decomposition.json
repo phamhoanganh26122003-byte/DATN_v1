@@ -1,0 +1,342 @@
+{
+  "center_node_zero": 21,
+  "source_t_s": [
+    5.044630076691728,
+    5.143682163625864,
+    5.199549096905251
+  ],
+  "XYZ": [
+    [
+      404.3261616680564,
+      20.247937927742758,
+      -5.530327218903509
+    ],
+    [
+      406.4731114988226,
+      18.155834555665876,
+      -5.647416522324064
+    ],
+    [
+      407.84857567644644,
+      15.495718346132291,
+      -5.825966371867177
+    ]
+  ],
+  "RPY_deg": [
+    [
+      -161.14457171946282,
+      11.907780072748103,
+      1.9841905523589314
+    ],
+    [
+      -161.5427754624859,
+      11.056630388852858,
+      1.801961835494459
+    ],
+    [
+      -174.45100027729345,
+      7.708514908606025,
+      0.3752364014678046
+    ]
+  ],
+  "q_original_deg": [
+    [
+      -3.0130043647065183,
+      59.96494815703482,
+      -22.73269981187481,
+      22.462974395231583,
+      -52.94927798756075,
+      -19.123162539020754
+    ],
+    [
+      -3.1892332172828275,
+      60.0233032939361,
+      -22.686682916543596,
+      22.294919641531898,
+      -52.151901368527724,
+      -19.256133815217666
+    ],
+    [
+      0.3313425357023124,
+      62.00848492617243,
+      -24.15559143182285,
+      7.739771518313381,
+      -45.827733151426806,
+      -5.453823396406035
+    ]
+  ],
+  "orientation_step_geodesic_deg": [
+    0.9419849402610707,
+    13.183538495786667
+  ],
+  "local_experiments": [
+    {
+      "case": "actual",
+      "ik_errors": [],
+      "branch_jumps": [],
+      "diagnostic_only_not_candidate": true,
+      "q4_deg": [
+        22.46297439523159,
+        22.2949196415319,
+        7.739771518313399
+      ],
+      "q5_deg": [
+        -52.94927798756075,
+        -52.151901368527724,
+        -45.82773315142681
+      ],
+      "dt_source_s": [
+        0.09905208693413581,
+        0.05586693327938708
+      ],
+      "q4_vel_step_per_source_s": [
+        -62.209770903188144,
+        -9552.855923719086
+      ],
+      "q4_slope_jump_step_per_source_s": -9490.646152815898,
+      "q4_jump_equal_local_dt": -6810.354934536421,
+      "q4_normalized_jump": -137033.09407046487,
+      "recovered_original_max_abs_deg": 1.7763568394002505e-14
+    },
+    {
+      "case": "orientation_fixed_at_center",
+      "ik_errors": [],
+      "branch_jumps": [],
+      "diagnostic_only_not_candidate": true,
+      "q4_deg": [
+        22.44136084636109,
+        22.2949196415319,
+        22.141962454070303
+      ],
+      "q5_deg": [
+        -51.92851586958886,
+        -52.151901368527724,
+        -52.327555051510664
+      ],
+      "dt_source_s": [
+        0.09905208693413581,
+        0.05586693327938708
+      ],
+      "q4_vel_step_per_source_s": [
+        -54.20896227362993,
+        -100.38908308923779
+      ],
+      "q4_slope_jump_step_per_source_s": -46.18012081560786,
+      "q4_jump_equal_local_dt": -3.0844419601816924,
+      "q4_normalized_jump": -666.7833504711406
+    },
+    {
+      "case": "position_fixed_at_center",
+      "ik_errors": [],
+      "branch_jumps": [],
+      "diagnostic_only_not_candidate": true,
+      "q4_deg": [
+        22.31471881197649,
+        22.2949196415319,
+        7.82222750268451
+      ],
+      "q5_deg": [
+        -53.17406261205972,
+        -52.151901368527724,
+        -45.71574942386203
+      ],
+      "dt_source_s": [
+        0.09905208693413581,
+        0.05586693327938708
+      ],
+      "q4_vel_step_per_source_s": [
+        -7.3291699896337725,
+        -9498.738292481165
+      ],
+      "q4_slope_jump_step_per_source_s": -9491.40912249153,
+      "q4_jump_equal_local_dt": -6841.50220045321,
+      "q4_normalized_jump": -137044.11040103398
+    },
+    {
+      "case": "both_fixed",
+      "ik_errors": [],
+      "branch_jumps": [],
+      "diagnostic_only_not_candidate": true,
+      "q4_deg": [
+        22.2949196415319,
+        22.2949196415319,
+        22.2949196415319
+      ],
+      "q5_deg": [
+        -52.151901368527724,
+        -52.151901368527724,
+        -52.151901368527724
+      ],
+      "dt_source_s": [
+        0.09905208693413581,
+        0.05586693327938708
+      ],
+      "q4_vel_step_per_source_s": [
+        0.0,
+        0.0
+      ],
+      "q4_slope_jump_step_per_source_s": 0.0,
+      "q4_jump_equal_local_dt": 0.0,
+      "q4_normalized_jump": 0.0
+    }
+  ],
+  "timing_experiments": [
+    {
+      "profile": "original",
+      "A_rps2": 50.0,
+      "V_rps": 50,
+      "dt_s": 0.02,
+      "n_source_knots": 104,
+      "source_duration_s": 14.438752837688172,
+      "d2_s": 244.74,
+      "status": "OK",
+      "error": "",
+      "same_XYZ_RPY_Q": true,
+      "n_segments": 12237
+    },
+    {
+      "profile": "original",
+      "A_rps2": 10.0,
+      "V_rps": 50,
+      "dt_s": 0.02,
+      "n_source_knots": 104,
+      "source_duration_s": 14.438752837688172,
+      "d2_s": 1013.44,
+      "status": "OK",
+      "error": "",
+      "same_XYZ_RPY_Q": true,
+      "n_segments": 50672
+    },
+    {
+      "profile": "uniform_knots",
+      "A_rps2": 50.0,
+      "V_rps": 50,
+      "dt_s": 0.02,
+      "n_source_knots": 104,
+      "source_duration_s": 14.438752837688172,
+      "d2_s": 106.26,
+      "status": "OK",
+      "error": "",
+      "same_XYZ_RPY_Q": true,
+      "n_segments": 5313
+    },
+    {
+      "profile": "uniform_knots",
+      "A_rps2": 10.0,
+      "V_rps": 50,
+      "dt_s": 0.02,
+      "n_source_knots": 104,
+      "source_duration_s": 14.438752837688172,
+      "d2_s": 413.24,
+      "status": "OK",
+      "error": "",
+      "same_XYZ_RPY_Q": true,
+      "n_segments": 20662
+    },
+    {
+      "profile": "XYZ_arc",
+      "A_rps2": 50.0,
+      "V_rps": 50,
+      "dt_s": 0.02,
+      "n_source_knots": 104,
+      "source_duration_s": 14.438752837688172,
+      "d2_s": 119.5,
+      "status": "OK",
+      "error": "",
+      "same_XYZ_RPY_Q": true,
+      "n_segments": 5975
+    },
+    {
+      "profile": "XYZ_arc",
+      "A_rps2": 10.0,
+      "V_rps": 50,
+      "dt_s": 0.02,
+      "n_source_knots": 104,
+      "source_duration_s": 14.438752837688172,
+      "d2_s": 462.08,
+      "status": "OK",
+      "error": "",
+      "same_XYZ_RPY_Q": true,
+      "n_segments": 23104
+    },
+    {
+      "profile": "joint_Linf_STEP",
+      "A_rps2": 50.0,
+      "V_rps": 50,
+      "dt_s": 0.02,
+      "n_source_knots": 104,
+      "source_duration_s": 14.438752837688172,
+      "d2_s": 31.6,
+      "status": "OK",
+      "error": "",
+      "same_XYZ_RPY_Q": true,
+      "n_segments": 1580
+    },
+    {
+      "profile": "joint_Linf_STEP",
+      "A_rps2": 10.0,
+      "V_rps": 50,
+      "dt_s": 0.02,
+      "n_source_knots": 104,
+      "source_duration_s": 14.438752837688172,
+      "d2_s": 150.5,
+      "status": "OK",
+      "error": "",
+      "same_XYZ_RPY_Q": true,
+      "n_segments": 7525
+    },
+    {
+      "profile": "joint_L2_STEP",
+      "A_rps2": 50.0,
+      "V_rps": 50,
+      "dt_s": 0.02,
+      "n_source_knots": 104,
+      "source_duration_s": 14.438752837688172,
+      "d2_s": 33.36,
+      "status": "OK",
+      "error": "",
+      "same_XYZ_RPY_Q": true,
+      "n_segments": 1668
+    },
+    {
+      "profile": "joint_L2_STEP",
+      "A_rps2": 10.0,
+      "V_rps": 50,
+      "dt_s": 0.02,
+      "n_source_knots": 104,
+      "source_duration_s": 14.438752837688172,
+      "d2_s": 166.46,
+      "status": "OK",
+      "error": "",
+      "same_XYZ_RPY_Q": true,
+      "n_segments": 8323
+    },
+    {
+      "profile": "mapped_V424_time_by_arc",
+      "A_rps2": 50.0,
+      "V_rps": 50,
+      "dt_s": 0.02,
+      "n_source_knots": 104,
+      "source_duration_s": 14.438752837688172,
+      "d2_s": 96.34,
+      "status": "OK",
+      "error": "",
+      "same_XYZ_RPY_Q": true,
+      "n_segments": 4817
+    },
+    {
+      "profile": "mapped_V424_time_by_arc",
+      "A_rps2": 10.0,
+      "V_rps": 50,
+      "dt_s": 0.02,
+      "n_source_knots": 104,
+      "source_duration_s": 14.438752837688172,
+      "d2_s": 419.72,
+      "status": "OK",
+      "error": "",
+      "same_XYZ_RPY_Q": true,
+      "n_segments": 20986
+    }
+  ],
+  "source_npz_sha256": "99d2690ffd03a9735dc701745c8e9ed617903c4b2e5eb2f84b77248b606bd95f"
+}
