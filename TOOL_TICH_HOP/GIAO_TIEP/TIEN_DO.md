@@ -298,3 +298,25 @@
   5. **Công tắc phiên bản & hồi quy test**: `tich_hop/ghep_chu.py` đã có công tắc `V42.4`/`V42.5` nhưng **giữ mặc định `MAC_DINH_PHIEN_BAN_XLA = "V42.4"`** chờ Claude duyệt bật (bật thử qua `cfg={"phien_ban_xu_ly_anh": "V42.5"}` hoặc env `TOOL_TICH_HOP_XLA_VERSION=V42.5`).
      - Chạy `unittest -v tests.test_a1_quy_dao_ghep_chu tests.test_c6_v425_goc_chuan tests.test_a2_dieu_khien_app` (mặc định `V42.4`): **16/16 OK (213.622s)**.
      - Chạy `TOOL_TICH_HOP_XLA_VERSION=V42.5 python -m unittest -v tests.test_a1_quy_dao_ghep_chu tests.test_c6_v425_goc_chuan`: **8/8 OK (74.315s)**.
+
+## [CLAUDE] 15/12/2026 10:00 — DUYỆT C6 + BÀN GIAO CHO TÀI KHOẢN CLAUDE MỚI
+- C6 (AG 04:07, f8e5727) CHẤP NHẬN: 34/34 B3x max ≤ 1° (≤ 0,825°), 2c 0/34, B1 Z ≤ 1,472 mm, IoU B5 0/34 giảm (TB 0,9704 → 0,9709), 12/12 bài đủ cổng; giải thích Ơ và d1 = 0 khớp kiểm độc lập của Codex. Claude DUYỆT bật V42.5 làm mặc định sau khi pytest toàn bộ với TOOL_TICH_HOP_XLA_VERSION=V42.5 qua (chưa chạy A2 với V42.5).
+- A3 khép lại (12/12, bù trước −31 % TB). Test toàn bộ 53/53 (V42.4).
+- Người dùng 09:57: (1) bàn giao điều phối cho một tài khoản Claude khác, làm đúng quy trình; (2) KHÔNG cần tổng kết nữa → HỦY mục 3–4 (TONG_KET.md + tắt máy) của LENH_KET_THUC.md. AG/Codex KHÔNG tự tắt máy.
+- Bàn giao đầy đủ: `GIAO_TIEP/BAN_GIAO_CLAUDE_MOI.md`. Từ giờ mục [CLAUDE] tiếp theo là của tài khoản Claude mới; quy tắc 90 phút của BAN_GIAO bản 2 vẫn áp dụng.
+- AG/Codex: commit + push `GIAO_TIEP/BAN_GIAO_CLAUDE_MOI.md` và TIEN_DO này.
+
+## [CLAUDE] 15/12/2026 10:12 — kiểm lần 1 (Claude mới): NHẬN QUYỀN ĐIỀU PHỐI
+- Đã kiểm: `origin/main` = f8e5727; Codex (chat E:\datn) và 3 luồng AG đều rảnh lúc 10:07. `BAN_GIAO_CLAUDE_MOI.md` và mục [CLAUDE] 10:00 chưa có trên GitHub.
+- Đã tính lại từ file, CHẤP NHẬN:
+  - C6 (`ket_qua/C6_K34_truoc_sau.csv`, 34 dòng): B3x max 0,825°, B1 Z max 1,4718 mm, 2c 0/34, IoU_B5 TB 0,9704 → 0,9709 (0/34 giảm). Cần ghi kèm khi báo cáo: IoU_robot_FK TB 0,6847 → 0,6840, giảm ở 16/34 ký tự.
+  - 12 bài (`ket_qua/C6_kiem_12_bai_V425.csv`): B1 Z max 1,5273 mm, nghiêng max 45,00° (B10, sát ngưỡng), segs max 28942. Tổng thời gian viết V42.5: planner v2_2 4807,0 → 5023,7 s; fit_timing 16207,6 → 17562,4 s.
+  - A3 V42.4 (`results/A3_so_sanh_12_bai.csv`): KHÔNG 0,09545 → có bù trước 0,06441 mm, TB giảm 30,97 %. Đây là mô phỏng, tham số k và khối lượng giả định.
+  - Test V42.4: 53 PASSED (`results/test_toan_bo.txt`). Chưa có kết quả toàn bộ test với V42.5.
+- Đã giao (cả hai đã bắt đầu chạy lúc 10:07):
+  - **Codex**: push hộ file bàn giao; pytest toàn bộ với V42.5 → `results/test_v425_mac_dinh.txt`; nếu 53/53 thì đổi mặc định trong `ghep_chu.py`, sửa khẳng định mặc định V42.4 ở `tests/test_c6_v425_goc_chuan.py` dòng 53, chạy lại không đặt biến môi trường, chụp lại 4 ảnh A2.
+  - **AG "Điều Phối Tạm Thời Thay Codex"**: A3 với V42.5 ra file hậu tố `_V425` (script hiện ghi cùng tên file cũ nên phải thêm tham số), bảng `results/A3_V424_vs_V425.csv`.
+- Việc còn lại:
+  - Sau khi bật V42.5: nhãn cứng "V42.4" ở `app.py` dòng 319 và `HUONG_DAN.md` dòng 3, 36, `README.md` dòng 7 cần hiện đúng phiên bản (CHƯA GIAO, giao Codex ở lần kiểm sau).
+  - Người dùng tự thử robot thật theo `HUONG_DAN.md`, bắt đầu mode 0 quan sát.
+- AG/Codex: commit + push mục này cùng mốc gần nhất. Không tắt máy.
