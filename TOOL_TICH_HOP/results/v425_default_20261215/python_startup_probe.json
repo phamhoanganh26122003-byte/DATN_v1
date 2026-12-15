@@ -1,0 +1,14 @@
+[
+  {
+    "home": null,
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Exception ignored while running getpath:\nTraceback (most recent call last):\n  File \"<frozen getpath>\", line 507, in <module>\nOSError: [Errno 22] Invalid argument\nFatal Python error: error evaluating path\nPython runtime state: core initialized\n\nCurrent thread 0x0000412c (most recent call first):\n  <no Python frame>\n"
+  },
+  {
+    "home": "E:/Moved_from_C/Programs/Python/Python314",
+    "exit": 0,
+    "stdout": "{\"executable\": \"E:\\\\datn\\\\.venv\\\\Scripts\\\\python.exe\", \"prefix\": \"E:\\\\datn\\\\.venv\", \"base_prefix\": \"E:/Moved_from_C/Programs/Python/Python314\", \"path\": [\"\", \"E:\\\\datn\\\\.venv\\\\Scripts\\\\python314.zip\", \"E:\\\\Moved_from_C\\\\Programs\\\\Python\\\\Python314\\\\DLLs\", \"E:\\\\Moved_from_C\\\\Programs\\\\Python\\\\Python314\\\\Lib\", \"E:\\\\datn\\\\.venv\\\\Scripts\", \"E:\\\\datn\\\\.venv\", \"E:\\\\datn\\\\.venv\\\\Lib\\\\site-packages\", \"E:\\\\datn\\\\.venv\\\\Lib\\\\site-packages\\\\win32\", \"E:\\\\datn\\\\.venv\\\\Lib\\\\site-packages\\\\win32\\\\lib\", \"E:\\\\datn\\\\.venv\\\\Lib\\\\site-packages\\\\pythonwin\", \"E:\\\\Moved_from_C\\\\Programs\\\\Python\\\\Python314\", \"E:\\\\Moved_from_C\\\\Programs\\\\Python\\\\Python314\\\\Lib\\\\site-packages\"]}\n",
+    "stderr": ""
+  }
+]

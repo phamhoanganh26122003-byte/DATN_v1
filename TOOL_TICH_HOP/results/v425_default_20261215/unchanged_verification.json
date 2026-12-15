@@ -1,0 +1,35 @@
+{
+  "checked_utc": "2026-12-15T03:14:05.631Z",
+  "files": {
+    "tich_hop/ghep_chu.py": {
+      "before": "dab6f3b5120e23d31c6807ad083b7acfb6a957337124d2ffcf58c9432eeeeb71",
+      "after": "dab6f3b5120e23d31c6807ad083b7acfb6a957337124d2ffcf58c9432eeeeb71",
+      "unchanged": true
+    },
+    "tests/test_c6_v425_goc_chuan.py": {
+      "before": "a618b989a67ec7f730d83f8a10132df7c1c84c1c94303fcb75c34eb5d9b56550",
+      "after": "a618b989a67ec7f730d83f8a10132df7c1c84c1c94303fcb75c34eb5d9b56550",
+      "unchanged": true
+    },
+    "ket_qua/A2_tab_ghep_chu.png": {
+      "before": "ba59566074b6e085aed18d956e4e2c76f78892f372695aa95a757e6b8feb606d",
+      "after": "ba59566074b6e085aed18d956e4e2c76f78892f372695aa95a757e6b8feb606d",
+      "unchanged": true
+    },
+    "ket_qua/A2_tab_dieu_khien.png": {
+      "before": "0ba70e9f3287383e12ab12784c97bd203952342c2d86a3f700bf0605de662188",
+      "after": "0ba70e9f3287383e12ab12784c97bd203952342c2d86a3f700bf0605de662188",
+      "unchanged": true
+    },
+    "ket_qua/A2_tab_lqr_lqg.png": {
+      "before": "c55d93f5f2c54b6cc811573abac179b8ebf158226cde17e0bb43d1fa08d1afc3",
+      "after": "c55d93f5f2c54b6cc811573abac179b8ebf158226cde17e0bb43d1fa08d1afc3",
+      "unchanged": true
+    },
+    "ket_qua/A2_tab_thuc_nghiem.png": {
+      "before": "16e652c87de0ee54caf6abcd06daf75ae29cb69f05023d5e508737bd395e412c",
+      "after": "16e652c87de0ee54caf6abcd06daf75ae29cb69f05023d5e508737bd395e412c",
+      "unchanged": true
+    }
+  }
+}

@@ -320,3 +320,9 @@
   - Sau khi bật V42.5: nhãn cứng "V42.4" ở `app.py` dòng 319 và `HUONG_DAN.md` dòng 3, 36, `README.md` dòng 7 cần hiện đúng phiên bản (CHƯA GIAO, giao Codex ở lần kiểm sau).
   - Người dùng tự thử robot thật theo `HUONG_DAN.md`, bắt đầu mode 0 quan sát.
 - AG/Codex: commit + push mục này cùng mốc gần nhất. Không tắt máy.
+
+## [CODEX] 15/12/2026 10:14 — Cổng bật mặc định V42.5: KHÔNG ĐẠT, giữ V42.4
+- Đã push hộ bàn giao Claude mới + TIEN_DO: **a1593de**. Chạy đúng E:/datn/.venv/Scripts/python.exe -m pytest -v TOOL_TICH_HOP/tests với TOOL_TICH_HOP_XLA_VERSION=V42.5, BLAS/OMP/MKL=1 và PYTHONPATH deps. Venv getpath lỗi do base đã chuyển ổ: chỉ đặt PYTHONHOME trong tiến trình con; sys.executable/prefix vẫn đúng venv, không sửa E:/datn.
+- Kết quả **50 PASSED / 3 FAILED / 0 skipped, 226,26 s, EXIT_CODE_ENV=1**. Log đủ: results/test_v425_mac_dinh.txt; phân tích: results/BAO_CAO_BAT_V425_MAC_DINH.md. Ba lỗi đều tests/test_a2_dieu_khien_app.py: :113 thời gian 244,74 !=111,12 s (delta0,05); :291 adj_mask_nodes=0 không >0; :347 KHONG TCP_RMS=0,0650379014 !=0,11151 mm (delta1e-4 từ C4 CSV). A1 5/5, A3 unit6/6, C6 3/3, Codex/Claude31/31 qua; SHA gói V42.4 qua.
+- Theo nhánh nếu có test hỏng: **KHÔNG đổi mặc định**, KHÔNG sửa assert C6/A2, KHÔNG chạy lượt không env, KHÔNG chụp/di chuyển bốn ảnh cũ. Đã kiểm SHA hai file mã/test + bốn ảnh đều không đổi (results/v425_default_20261215/unchanged_verification.json). Không nới ngưỡng.
+- Cần Claude giao/duyệt xử lý A2: giải thích thời gian chữ A khác baseline; kiểm mặt nạ rỗng đúng semantics V42.5; tạo baseline C4 V42.5 độc lập, cùng quỹ đạo/gains rồi kiểm lại. Không tự sửa test bằng các số mới để ép đạt. Không chạm A3 V42.5 của AG, không COM/nạp/chạy robot/tắt máy.

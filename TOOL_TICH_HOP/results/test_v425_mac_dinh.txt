@@ -1,0 +1,187 @@
+
+=== PHASE env | 2026-12-15T10:09:31.308921 ===
+COMMAND: E:/datn/.venv/Scripts/python.exe -m pytest -v TOOL_TICH_HOP/tests
+TOOL_TICH_HOP_XLA_VERSION=V42.5
+OPENBLAS_NUM_THREADS=1
+OMP_NUM_THREADS=1
+MKL_NUM_THREADS=1
+PYTHONPATH=E:\GitHub\DATN_v1\TOOL_TICH_HOP\results\host_build\deps
+PYTHONHOME=E:/Moved_from_C/Programs/Python/Python314
+============================= test session starts =============================
+platform win32 -- Python 3.14.0, pytest-9.2.0, pluggy-1.7.0 -- E:\datn\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: E:\GitHub\DATN_v1
+collecting ... collected 53 items
+
+TOOL_TICH_HOP/tests/test_a1_quy_dao_ghep_chu.py::TestQuyDao::test_excel_rows_raw_d2_and_npz_roundtrip PASSED [  1%]
+TOOL_TICH_HOP/tests/test_a1_quy_dao_ghep_chu.py::TestQuyDao::test_validate_ok_and_errors PASSED [  3%]
+TOOL_TICH_HOP/tests/test_a1_quy_dao_ghep_chu.py::TestGhepChu::test_khoa_goc_va_an_toan PASSED [  5%]
+TOOL_TICH_HOP/tests/test_a1_quy_dao_ghep_chu.py::TestGhepChu::test_khong_gioi_han_a4_va_bao_loi_ik_ngoai_tam_voi PASSED [  7%]
+TOOL_TICH_HOP/tests/test_a1_quy_dao_ghep_chu.py::TestGhepChu::test_khop_excel_cu_hoa_qua_va_excel_cycle_ram PASSED [  9%]
+TOOL_TICH_HOP/tests/test_a2_dieu_khien_app.py::TestA2LuongDieuKhienKhongExcel::test_00_mac_dinh_va_tran_lay_tu_giao_dien PASSED [ 11%]
+TOOL_TICH_HOP/tests/test_a2_dieu_khien_app.py::TestA2LuongDieuKhienKhongExcel::test_01_luong_chuoi_quydao_kiemtra_move_gialap_khong_excel FAILED [ 13%]
+TOOL_TICH_HOP/tests/test_a2_dieu_khien_app.py::TestA2LuongDieuKhienKhongExcel::test_02_bu_truoc_mac_dinh_tat_va_tuy_chon_bat PASSED [ 15%]
+TOOL_TICH_HOP/tests/test_a2_dieu_khien_app.py::TestA2LuongDieuKhienKhongExcel::test_03_khoa_doi_che_do_set_ctrl_mode_khi_dang_chay PASSED [ 16%]
+TOOL_TICH_HOP/tests/test_a2_dieu_khien_app.py::TestA2LuongDieuKhienKhongExcel::test_04_doc_va_so_sanh_log_schema2_schema1_va_type20 PASSED [ 18%]
+TOOL_TICH_HOP/tests/test_a2_dieu_khien_app.py::TestA2LuongDieuKhienKhongExcel::test_05_app_gui_4_tab_va_trang_thai_mac_dinh PASSED [ 20%]
+TOOL_TICH_HOP/tests/test_a2_dieu_khien_app.py::TestA2LuongDieuKhienKhongExcel::test_06_hien_thi_huong_doc_da_xu_ly_day_va_b1_b3x FAILED [ 22%]
+TOOL_TICH_HOP/tests/test_a2_dieu_khien_app.py::TestA2LuongDieuKhienKhongExcel::test_07_tab_lqr_v2_khop_c4_so_sanh_csv FAILED [ 24%]
+TOOL_TICH_HOP/tests/test_a3_so_sanh.py::TestA3SoSanh::test_bang_so_sanh_chung_mo_phong_va_log_that PASSED [ 26%]
+TOOL_TICH_HOP/tests/test_a3_so_sanh.py::TestA3SoSanh::test_chia_khoi_khop_mo_phong_day_du PASSED [ 28%]
+TOOL_TICH_HOP/tests/test_a3_so_sanh.py::TestA3SoSanh::test_cmd_va_huong_dan PASSED [ 30%]
+TOOL_TICH_HOP/tests/test_a3_so_sanh.py::TestA3SoSanh::test_doc_log_type21_schema2_schema1_va_type20_khong_imu PASSED [ 32%]
+TOOL_TICH_HOP/tests/test_a3_so_sanh.py::TestA3SoSanh::test_ket_qua_a3_12_bai_csv_va_hinh PASSED [ 33%]
+TOOL_TICH_HOP/tests/test_a3_so_sanh.py::TestA3SoSanh::test_ve_vao_ra_theo_khop_xuat_png PASSED [ 35%]
+TOOL_TICH_HOP/tests/test_c6_v425_goc_chuan.py::TestC6V425GocChuan::test_cong_tac_phien_ban_va_2a_khong_doi_goc_tren_giay PASSED [ 37%]
+TOOL_TICH_HOP/tests/test_c6_v425_goc_chuan.py::TestC6V425GocChuan::test_goi_goc_v424_khong_bi_sua_sha1 PASSED [ 39%]
+TOOL_TICH_HOP/tests/test_c6_v425_goc_chuan.py::TestC6V425GocChuan::test_ky_tu_kho_v425_dat_b3x_va_z_an_toan PASSED [ 41%]
+TOOL_TICH_HOP/tests/test_claude_bu_truoc.py::test_dung_yen_khong_bu PASSED [ 43%]
+TOOL_TICH_HOP/tests/test_claude_bu_truoc.py::test_bu_ty_le_tai PASSED    [ 45%]
+TOOL_TICH_HOP/tests/test_codex_c4.py::test_headers_v2_and_orig_unchanged PASSED [ 47%]
+TOOL_TICH_HOP/tests/test_codex_c4.py::test_audit_72_lqr_and_lqg_v2_robust_stiffness[0.7] PASSED [ 49%]
+TOOL_TICH_HOP/tests/test_codex_c4.py::test_audit_72_lqr_and_lqg_v2_robust_stiffness[1.0] PASSED [ 50%]
+TOOL_TICH_HOP/tests/test_codex_c4.py::test_audit_72_lqr_and_lqg_v2_robust_stiffness[1.3] PASSED [ 52%]
+TOOL_TICH_HOP/tests/test_codex_c4.py::test_tcp_batch_matches_tcp PASSED  [ 54%]
+TOOL_TICH_HOP/tests/test_codex_c4.py::test_step_fast_matches_scalar_step[0] PASSED [ 56%]
+TOOL_TICH_HOP/tests/test_codex_c4.py::test_step_fast_matches_scalar_step[1] PASSED [ 58%]
+TOOL_TICH_HOP/tests/test_codex_c4.py::test_step_fast_matches_scalar_step[2] PASSED [ 60%]
+TOOL_TICH_HOP/tests/test_codex_c4.py::test_c_fast_matches_python_sim_and_bu_truoc PASSED [ 62%]
+TOOL_TICH_HOP/tests/test_codex_c4.py::test_lqg_v2_motor_step_disturbance_non_degrading PASSED [ 64%]
+TOOL_TICH_HOP/tests/test_codex_host.py::test_float32_vector_equals_C[0-0] PASSED [ 66%]
+TOOL_TICH_HOP/tests/test_codex_host.py::test_float32_vector_equals_C[0-1] PASSED [ 67%]
+TOOL_TICH_HOP/tests/test_codex_host.py::test_float32_vector_equals_C[0-2] PASSED [ 69%]
+TOOL_TICH_HOP/tests/test_codex_host.py::test_float32_vector_equals_C[1-0] PASSED [ 71%]
+TOOL_TICH_HOP/tests/test_codex_host.py::test_float32_vector_equals_C[1-1] PASSED [ 73%]
+TOOL_TICH_HOP/tests/test_codex_host.py::test_float32_vector_equals_C[1-2] PASSED [ 75%]
+TOOL_TICH_HOP/tests/test_codex_host.py::test_float32_vector_equals_C_v2[0-0] PASSED [ 77%]
+TOOL_TICH_HOP/tests/test_codex_host.py::test_float32_vector_equals_C_v2[0-1] PASSED [ 79%]
+TOOL_TICH_HOP/tests/test_codex_host.py::test_float32_vector_equals_C_v2[0-2] PASSED [ 81%]
+TOOL_TICH_HOP/tests/test_codex_host.py::test_float32_vector_equals_C_v2[1-0] PASSED [ 83%]
+TOOL_TICH_HOP/tests/test_codex_host.py::test_float32_vector_equals_C_v2[1-1] PASSED [ 84%]
+TOOL_TICH_HOP/tests/test_codex_host.py::test_float32_vector_equals_C_v2[1-2] PASSED [ 86%]
+TOOL_TICH_HOP/tests/test_codex_host.py::test_C_busy_and_payload PASSED   [ 88%]
+TOOL_TICH_HOP/tests/test_codex_model.py::test_offline_three_modes PASSED [ 90%]
+TOOL_TICH_HOP/tests/test_codex_protocol.py::test_gains_and_defaults PASSED [ 92%]
+TOOL_TICH_HOP/tests/test_codex_protocol.py::test_frame_crc_fragments_and_log PASSED [ 94%]
+TOOL_TICH_HOP/tests/test_codex_protocol.py::test_legacy_and_bad_page PASSED [ 96%]
+TOOL_TICH_HOP/tests/test_codex_protocol.py::test_limits_and_observe PASSED [ 98%]
+TOOL_TICH_HOP/tests/test_codex_protocol.py::test_schema2_no_imu PASSED   [100%]
+
+================================== FAILURES ===================================
+_ TestA2LuongDieuKhienKhongExcel.test_01_luong_chuoi_quydao_kiemtra_move_gialap_khong_excel _
+
+self = <test_a2_dieu_khien_app.TestA2LuongDieuKhienKhongExcel testMethod=test_01_luong_chuoi_quydao_kiemtra_move_gialap_khong_excel>
+
+    def test_01_luong_chuoi_quydao_kiemtra_move_gialap_khong_excel(self) -> None:
+        """Ch\u1eb7n to\xe0n b\u1ed9 openpyxl.Workbook / load_workbook \u0111\u1ec3 ch\u1ee9ng minh kh\xf4ng \u0111\u1ecdc/ghi Excel."""
+        import openpyxl
+    
+        def _cam_excel(*_args, **_kwargs):
+            raise AssertionError("C\u1ea4M \u0111\u1ecdc/ghi Excel trong lu\u1ed3ng \u0111i\u1ec1u khi\u1ec3n A2!")
+    
+        with (
+            patch.object(openpyxl, "Workbook", side_effect=_cam_excel),
+            patch.object(openpyxl, "load_workbook", side_effect=_cam_excel),
+        ):
+            qd = tao_quy_dao("A", co_chu_mm=40.0)
+            kh = kiem_tra_quy_dao(qd, bu_truoc=False)
+            self.assertTrue(kh.ok, f"K\u1ebf ho\u1ea1ch th\u1ea5t b\u1ea1i: {kh.issues}")
+            self.assertEqual(kh.che_do_lap_lich, "fit_timing")
+            self.assertEqual(kh.dt_us_thuc_te, 20000)
+            self.assertGreater(kh.thoi_gian_viet_s, 10.0)
+            self.assertGreater(kh.thoi_gian_di_chuyen_s, 1.0)
+            self.assertAlmostEqual(
+                kh.thoi_gian_viet_s + kh.thoi_gian_di_chuyen_s, kh.duration_s, delta=0.05
+            )
+            self.assertEqual(len(kh.prepacked_payloads), kh.n_segments)
+            self.assertTrue(all(len(p) == 28 for p in kh.prepacked_payloads))
+    
+            kh_c4 = kiem_tra_quy_dao(qd, v_max_rps=50.0, a_max_rps2=50.0, bu_truoc=False)
+            self.assertTrue(kh_c4.ok)
+>           self.assertAlmostEqual(kh_c4.phase_durations_s[1], 111.12, delta=0.05)
+E           AssertionError: 244.74 != 111.12 within 0.05 delta (133.62 difference)
+
+TOOL_TICH_HOP\tests\test_a2_dieu_khien_app.py:113: AssertionError
+_ TestA2LuongDieuKhienKhongExcel.test_06_hien_thi_huong_doc_da_xu_ly_day_va_b1_b3x _
+
+self = <test_a2_dieu_khien_app.TestA2LuongDieuKhienKhongExcel testMethod=test_06_hien_thi_huong_doc_da_xu_ly_day_va_b1_b3x>
+
+    def test_06_hien_thi_huong_doc_da_xu_ly_day_va_b1_b3x(self) -> None:
+        import openpyxl
+    
+        def _cam_excel(*_args, **_kwargs):
+            raise AssertionError("C\u1ea4M \u0111\u1ecdc/ghi Excel trong tao_quy_dao_kem_hien_thi!")
+    
+        with (
+            patch.object(openpyxl, "Workbook", side_effect=_cam_excel),
+            patch.object(openpyxl, "load_workbook", side_effect=_cam_excel),
+        ):
+            qd, ht = tao_quy_dao_kem_hien_thi("A", co_chu_mm=40.0)
+    
+        ptd = ht["processed_true_dense"]
+        self.assertGreater(len(ptd), len(qd))
+        self.assertGreater(len(ht["robot_curve_xyz"]), len(qd))
+        self.assertEqual(len(ht["s_ref_mm"]), len(ptd))
+        self.assertEqual(len(ht["s_nodes_mm"]), len(qd))
+>       self.assertGreater(int(np.sum(ht["adj_mask_nodes"])), 0)
+E       AssertionError: 0 not greater than 0
+
+TOOL_TICH_HOP\tests\test_a2_dieu_khien_app.py:291: AssertionError
+____ TestA2LuongDieuKhienKhongExcel.test_07_tab_lqr_v2_khop_c4_so_sanh_csv ____
+
+self = <test_a2_dieu_khien_app.TestA2LuongDieuKhienKhongExcel testMethod=test_07_tab_lqr_v2_khop_c4_so_sanh_csv>
+
+    def test_07_tab_lqr_v2_khop_c4_so_sanh_csv(self) -> None:
+        import gc
+        import tkinter as tk
+        from app import AppTichHop
+        from tich_hop import ghep_chu as gc_mod
+    
+        xla = gc_mod._XLA_CACHE or {}
+        vp = xla.get("v21_plan")
+        if vp is not None:
+            getattr(vp, "_PLAN_CACHE", {}).clear()
+            getattr(vp, "_IK_CACHE", {}).clear()
+        gc.collect()
+    
+        c4_csv = TOOL_ROOT / "results" / "C4_so_sanh.csv"
+        self.assertTrue(c4_csv.is_file(), f"Thi\u1ebfu {c4_csv}")
+        with c4_csv.open("r", encoding="utf-8") as fh:
+            rows = list(csv.DictReader(fh))
+    
+        def _find_c4(kich_ban: str, mode: str) -> tuple[float, float]:
+            for r in rows:
+                if r["bai_test"] == "chuoi_A" and r["kich_ban"] == kich_ban and r["mode"] == mode:
+                    return float(r["TCP_RMS_mm"]), float(r["TCP_max_mm"])
+            raise AssertionError(f"Kh\xf4ng th\u1ea5y chuoi_A/{kich_ban}/{mode} trong C4_so_sanh.csv")
+    
+        try:
+            root = tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest(f"M\xf4i tr\u01b0\u1eddng kh\xf4ng c\xf3 display Tk: {exc}")
+            return
+        root.withdraw()
+        try:
+            ui = AppTichHop(root, raise_errors=True)
+            ui.quy_dao = self.qd
+            ui.ke_hoach = kiem_tra_quy_dao(self.qd, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02, bu_truoc=False)
+            self.assertTrue(ui.ke_hoach.ok)
+    
+            # 1) Kh\xf4ng b\xf9 tr\u01b0\u1edbc: KHONG ph\u1ea3i kh\u1edbp sau_lap_lich_gd_khong_bt
+            ui.var_sim_dung_lich.set(True)
+            ui.var_sim_bu_truoc.set(False)
+            ui.var_sim_tau_lqg.set(False)
+            res_nobt = ui.on_mo_phong_3_che_do()
+            assert res_nobt is not None
+            exp_khong_rms, exp_khong_max = _find_c4("sau_lap_lich_gd_khong_bt", "KHONG")
+>           self.assertAlmostEqual(res_nobt["KHONG"]["metrics"]["TCP_RMS_mm"], exp_khong_rms, delta=1e-4)
+E           AssertionError: 0.06503790144180085 != 0.11151 within 0.0001 delta (0.04647209855819914 difference)
+
+TOOL_TICH_HOP\tests\test_a2_dieu_khien_app.py:347: AssertionError
+=========================== short test summary info ===========================
+FAILED TOOL_TICH_HOP/tests/test_a2_dieu_khien_app.py::TestA2LuongDieuKhienKhongExcel::test_01_luong_chuoi_quydao_kiemtra_move_gialap_khong_excel
+FAILED TOOL_TICH_HOP/tests/test_a2_dieu_khien_app.py::TestA2LuongDieuKhienKhongExcel::test_06_hien_thi_huong_doc_da_xu_ly_day_va_b1_b3x
+FAILED TOOL_TICH_HOP/tests/test_a2_dieu_khien_app.py::TestA2LuongDieuKhienKhongExcel::test_07_tab_lqr_v2_khop_c4_so_sanh_csv
+================== 3 failed, 50 passed in 226.26s (0:03:46) ===================
+
+EXIT_CODE_ENV=1

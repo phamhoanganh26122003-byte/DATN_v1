@@ -1,0 +1,11 @@
+{
+  "captured_utc": "2026-12-15T03:10:43.897Z",
+  "files": {
+    "tich_hop/ghep_chu.py": "dab6f3b5120e23d31c6807ad083b7acfb6a957337124d2ffcf58c9432eeeeb71",
+    "tests/test_c6_v425_goc_chuan.py": "a618b989a67ec7f730d83f8a10132df7c1c84c1c94303fcb75c34eb5d9b56550",
+    "ket_qua/A2_tab_ghep_chu.png": "ba59566074b6e085aed18d956e4e2c76f78892f372695aa95a757e6b8feb606d",
+    "ket_qua/A2_tab_dieu_khien.png": "0ba70e9f3287383e12ab12784c97bd203952342c2d86a3f700bf0605de662188",
+    "ket_qua/A2_tab_lqr_lqg.png": "c55d93f5f2c54b6cc811573abac179b8ebf158226cde17e0bb43d1fa08d1afc3",
+    "ket_qua/A2_tab_thuc_nghiem.png": "16e652c87de0ee54caf6abcd06daf75ae29cb69f05023d5e508737bd395e412c"
+  }
+}
