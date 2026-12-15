@@ -711,3 +711,27 @@
 - **Lệnh tái tạo**:
   - `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\mo_phong_rung_scurve_bo_sung.py --chunk-s 60.0`
   - `E:\datn\.venv\Scripts\python.exe -m pytest -v TOOL_TICH_HOP/tests/test_a2_tang_toc_lap_lich.py TOOL_TICH_HOP/tests/test_a3_so_sanh.py`
+
+## [CLAUDE] 16/12/2026 00:52 — NGHIỆM THU bộ Excel cỡ 60 (trước hạn 02:00); rung: không mức chung nào đạt
+- **Bộ Excel** `ket_qua/file_excel_bang_chu_co60.zip` (SHA256 `8c08f457…ee1e`, Claude tính lại khớp; AG báo bản `E:\file_excel_bang_chu_co60.zip` cùng SHA): 34 file `.xlsx` + BAO_CAO_KIEM + BAO_CAO_CAU_TRUC + README + 34 ảnh xem trước. Claude giải nén và kiểm: 34/34 `dat_tat_ca`, bản V42.5, B3x max 0,825°, 2c = 0, B1 Z ≤ 1,4718 mm, đọc ngược ≤ 5,7e-14 mm; cấu trúc khớp mẫu (sheet `QUY_DAO`, 7 cột x y z rx ry rz t). Chiều cao đo lại từ Excel: A 60,0; H/G/Y 150,0; Đ/P 120,0; R 75,0 mm. → **CHẤP NHẬN**.
+- **Vì sao V42.5**: theo `ket_qua/C6_K34_truoc_sau.csv` (bộ kiểm chính thức, cỡ 40) V42.4 đã trượt B3x ở đúng 18 chữ; giá trị ở cỡ 60 trùng 0,000° → không phải lỗi bộ kiểm. Mặc định tool vẫn V42.4.
+- **Lưu ý hình chữ**: Ư — râu cao vượt 1u khoảng 0,6u (lấy nguyên nét từ video thư pháp, không chỉnh).
+- **Tool**: tỉ lệ chữ luôn bật, bỏ ô tick và ô khổ giấy, lưới ô-li; pytest `71 passed, 67 subtests` (AG, `results/A2_test_sau_bat_ti_le_AG.txt`).
+- **Rung + S-curve** (AG 00:48, 416 dòng): không có mức trần chung nào đạt cả RMS ≤ +10 % và PSD ≤ +25 % cho A và B12; chỉ A V42.4 trần 3 mm/s đạt (nhanh 1,37×). S-curve giảm mạnh sai số TCP (B12 V42.5 50/10 trần 5 + T_J 0,5 s: nhanh 3,52×, RMS +9,03 %) nhưng PSD khớp J6 (78–100 Hz) vẫn +65 %. **Quyết định**: KHÔNG bật tăng tốc mặc định; `results/A2_de_xuat_tang_toc.md` để người dùng chọn đánh đổi.
+
+## [AG] 16/12/2026 01:34 — Hoàn tất LENH 08: Kiểm & sửa Tab 3 LQR/LQG
+- **Chẩn đoán L1 (`TOOL_TICH_HOP/results/A2_kiem_tab_lqr.md`)**:
+  - **(a) Nạp gains & gọi LQR**: LQR **có** được gọi (`mode=1`), nạp `lqr_gains.h` (`SHA=77e9775f5fae`, `LQR_HYST=0,75`, `LQR_DEADZONE_STEPS=1,0`) và `lqg_gains_v2.h` (`SHA=c263ea3fade4`, `LQG_HYST=0,75`) — không phải lỗi nạp gains.
+  - **(b) Nguyên nhân gốc = lượng tử hóa 1 bước động cơ (`400 step/vòng`)**:
+    - `N_gearbox = [18, 70, 100, 33, 21, 1]` -> `DQ_STEP (mrad)` = `[0,87266, 0,22440, 0,15708, 0,47600, 0,74800, 15,70796]` (`0,050°..0,900°`); `DELTA_ENC = 0,1 × DQ_STEP`; ngưỡng phát 1 xung bù (`0,75 × DQ_STEP`, mrad) = `[0,65450, 0,16830, 0,11781, 0,35700, 0,56100, 11,78097]`.
+    - Trên quỹ đạo êm `A V42.4 50/10` (TẮT BT, không nhiễu): `e_q` nằm trọn trong deadzone LQR (`0,0%` vượt), còn `u` của LQG (`u_RMS_max = 0,694 mrad` ở 60s / `0,741 mrad` ở 120s; `u_max = [0,0922, 0,0104, 0,0092, 0,0461, 0,0908, 2,7947] mrad`) không vượt ngưỡng phát xung ở khớp nào (`0,0%` mẫu vượt ngưỡng), nên `Tổng xung_bu/s = 0,00` và cả 3 chế độ trùng nhau (`TCP RMS = 0,05066 mm` ở mẫu `60s` trên ảnh cũ `A2_tab_lqr_lqg.png` / `0,04632 mm` ở mẫu `120s` trên ảnh mới `A2_tab_lqr_lqg_v2.png`).
+    - Khi cấp nhiễu bước động cơ `2,0 mrad` (`A 50/10`, 20s): `KHONG TCP RMS = 2,39075 mm` (`max 2,42222`), **`LQR = 1,61603 mm`** (`max 1,87552`, `Tổng xung_bu/s = 255,45/s`, vượt ngưỡng `[19,34%, 99,98%, 99,98%, 99,98%, 6,41%, 0,00%]`), `LQG_v2_fw(tau=0) = 2,57201 mm` (`xung_bu/s = 0,70/s`).
+  - **(c) `0 Quan sát` vs `1 Áp dụng`**: Radio chỉ dùng khi gửi `SET_CTRL_MODE (=22)` xuống STM32; `mo_phong_3_che_do` luôn kiểm với `ap_dung=1` cho `LQR/LQG` — đã ghi chú rõ ngay trên Tab 3.
+- **Sửa Tab 3 L2/L3/L4 (`TOOL_TICH_HOP/app.py`, chỉ 4 hàm `_build_tab_lqr_lqg`, `_draw_lqr_plots`, `on_mo_phong_3_che_do`, `_populate_sim_table`)**:
+  - Thêm ô tick ẩn/hiện `KHÔNG / LQR / LQG`, tách màu/nét, mặc định bật lọc xu hướng `TB trượt` + tùy chọn `Đường gốc (răng cưa)`, chia khối `<= 25s` vẽ đủ pha + ô `t từ / đến / Áp dụng / Toàn pha` + `NavigationToolbar2Tk`, chọn `Tất cả 6 khớp` (`2x3`), vẽ `±ngưỡng 1 bước (0,75×DQ_STEP)` và `xung_bu` trên trục phụ.
+  - Thêm cột `% cải thiện vs KHÔNG`, `Kết luận` tô màu, dải cảnh báo `CẢNH BÁO GIỚI HẠN LƯỢNG TỬ BƯỚC` + đề xuất (vi bước 1/8–1/16, chỉnh gains, bật `+BT`, thử nhiễu ĐC) không sửa firmware/không nới ngưỡng, ô `Nhiễu ĐC thử (mrad)` (mặc định `0`, an toàn giữ nguyên).
+  - Ảnh đối chiếu mới: `TOOL_TICH_HOP/ket_qua/A2_tab_lqr_lqg_v2.png` (`1436×884`, đủ 3 dòng bảng không cắt lề).
+- **Kiểm thử toàn bộ**: `pytest -v --tb=short TOOL_TICH_HOP/tests` (gồm `tests/test_a2_tab_lqr.py` 2/2 xanh) → **`78 passed, 67 subtests passed in 554.70s (0:09:14)` (`EXIT_CODE = 0`)**.
+- **Ghi chú phối hợp Git với Luồng Dự Án**: Toàn bộ sửa đổi `app.py` (4 hàm Tab 3) + `tests/test_a2_tab_lqr.py` đã xanh trên đĩa; tuy nhiên `TOOL_TICH_HOP/app.py` đang chứa đồng thời bản sửa chưa commit của Luồng Dự Án (`LENH 09`, gọi `tich_hop/xuat_excel.py` chưa track), nên đợt push này chỉ commit 3 file độc lập (`results/A2_kiem_tab_lqr.md`, `ket_qua/A2_tab_lqr_lqg_v2.png`, `GIAO_TIEP/TIEN_DO.md`); `app.py` (Tab 3) và `tests/test_a2_tab_lqr.py` sẽ được commit cùng hoặc ngay sau khi Luồng Dự Án chốt commit `LENH 09`.
+- **Lệnh tái tạo**:
+  - `E:\datn\.venv\Scripts\python.exe -m pytest -v --tb=short E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests` (kèm `TCL_LIBRARY`, `TK_LIBRARY` Python 3.14, `OPENBLAS_NUM_THREADS=1`, `OMP_NUM_THREADS=1`, `MKL_NUM_THREADS=1`, `PYTHONPATH=TOOL_TICH_HOP\results\host_build\deps`).
