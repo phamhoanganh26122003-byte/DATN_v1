@@ -25,6 +25,7 @@ import numpy as np
 
 from .dinh_thoi_v425 import ap_dung_dinh_thoi_quydao, tach_che_do_va_w_ref
 from .quy_dao import QuyDao
+from .ti_le_chu_viet import lay_che_do_ti_le_chu_viet_mac_dinh, tao_quy_dao_ti_le_chu_viet
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TOOL_ROOT = Path(__file__).resolve().parents[1]
@@ -387,6 +388,16 @@ def tao_quy_dao(
     _kiem_tra_khoa_goc_va_an_toan(cfg)
 
     phien_ban = _chuan_hoa_phien_ban((cfg or {}).get("phien_ban_xu_ly_anh"))
+    if lay_che_do_ti_le_chu_viet_mac_dinh(cfg):
+        return tao_quy_dao_ti_le_chu_viet(
+            chuoi,
+            co_chu_mm=float(co_chu_mm),
+            khoang_chu=khoang_chu,
+            khoang_dong=khoang_dong,
+            vi_tri_giay=vi_tri_giay,
+            cfg=cfg,
+            tao_quy_dao_fn=tao_quy_dao,
+        )
     che_do_retime, hybrid_w_ref = tach_che_do_va_w_ref(
         (cfg or {}).get("che_do_dinh_thoi_v425"),
         (cfg or {}).get("hybrid_w_ref_step_per_s"),
@@ -409,6 +420,10 @@ def tao_quy_dao(
         cfg_eff.update(cfg)
     cfg_eff.pop("che_do_dinh_thoi_v425", None)
     cfg_eff.pop("hybrid_w_ref_step_per_s", None)
+    cfg_eff.pop("ti_le_chu_viet", None)
+    cfg_eff.pop("khe_ho_ky_tu_u", None)
+    cfg_eff.pop("khoang_cach_tu_u", None)
+    cfg_eff.pop("khoang_cach_dong_u", None)
     cfg_eff.update(
         v21_dir=str(ROBOT_V22_DIR),
         planner_dir=str(ROBOT_V22_DIR),

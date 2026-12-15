@@ -23,6 +23,7 @@ sys.dont_write_bytecode = True
 
 import argparse
 import gc
+import math
 from pathlib import Path
 import tempfile
 import tkinter as tk
@@ -75,6 +76,7 @@ from tich_hop.lqg.gains import (
 )
 from tich_hop.quy_dao import QuyDao
 from tich_hop.stm32_link import CHE_DO
+from tich_hop.ti_le_chu_viet import lay_che_do_ti_le_chu_viet_mac_dinh
 
 
 def _parse_float(text: str, label: str, default: Optional[float] = None) -> Optional[float]:
@@ -139,6 +141,7 @@ class AppTichHop:
         self.var_giay_y = tk.StringVar(value="")
         self.var_giay_z = tk.StringVar(value="")
         self.var_kho_giay = tk.StringVar(value="FREE")
+        self.var_ti_le_chu_viet = tk.BooleanVar(value=lay_che_do_ti_le_chu_viet_mac_dinh())
 
         self.var_spacing = tk.StringVar(value=f"{DEFAULT_SPACING_MM:.1f}")
         self.var_vmax_rps = tk.StringVar(value=f"{DEFAULT_VMAX_RPS:g}")
@@ -229,6 +232,11 @@ class AppTichHop:
         for r, (text, var) in enumerate(fields):
             ttk.Label(grp_in, text=text).grid(row=r, column=0, sticky=tk.W, pady=1)
             ttk.Entry(grp_in, textvariable=var, width=16).grid(row=r, column=1, sticky=tk.EW, padx=(6, 0), pady=1)
+        ttk.Checkbutton(
+            grp_in,
+            text="Tỉ lệ chữ tiếng Việt (QĐ 31/2002, cỡ = 1u)",
+            variable=self.var_ti_le_chu_viet,
+        ).grid(row=len(fields), column=0, columnspan=2, sticky=tk.W, pady=(3, 1))
         grp_in.columnconfigure(1, weight=1)
 
         grp_plan = ttk.LabelFrame(left, text="Tham số lập lịch & giới hạn (giao_dien / FW v31)", padding=6)
@@ -474,6 +482,34 @@ class AppTichHop:
 
         ax.scatter([n_xy[0, 0]], [n_xy[0, 1]], color="#38761D", s=45, zorder=6, label="Đầu")
         ax.scatter([n_xy[-1, 0]], [n_xy[-1, 1]], color="#990000", marker="x", s=50, zorder=6, label="Cuối")
+
+        # Vẽ lưới ô li 0,5u (khi bật chế độ tỉ lệ chữ Việt QĐ 31/2002)
+        tl_meta = (self.quy_dao.meta or {}).get("ti_le_chu_viet") or {}
+        if is_reading and tl_meta.get("bat"):
+            u_mm = float(tl_meta.get("u_mm", 40.0))
+            o_li = float(tl_meta.get("o_li_mm", 0.5 * u_mm))
+            blk = tl_meta.get("block_box_read_mm") or [float(n_xy[:, 0].min()), float(n_xy[:, 1].min()), float(n_xy[:, 0].max()), float(n_xy[:, 1].max())]
+            x_min_g = float(blk[0]) - 0.5 * u_mm
+            x_max_g = float(blk[2]) + 0.75 * u_mm
+            # Lưới đứng cách đều 1 ô li (0,5u)
+            if o_li > 1e-6:
+                gx = np.arange(math.floor(x_min_g / o_li) * o_li, x_max_g + 0.5 * o_li, o_li)
+                for xv in gx:
+                    ax.axvline(float(xv), color="#B4C6E7", linewidth=0.55, alpha=0.6, zorder=0)
+            duong_u = tl_meta.get("cac_duong_luoi_u") or [-1.5, -1.0, 0.0, 1.0, 1.25, 1.5, 2.0, 2.5]
+            for b_idx, y_base in enumerate(tl_meta.get("baselines_read_y_mm") or []):
+                for lv in duong_u:
+                    y_lv = float(y_base) - float(lv) * u_mm
+                    is_base = abs(float(lv)) < 1e-9
+                    is_half_grid = abs((float(lv) / 0.5) - round(float(lv) / 0.5)) < 1e-6
+                    col_l = "#2F5597" if is_base else ("#8FAADC" if is_half_grid else "#D9A74A")
+                    lw_l = 1.25 if is_base else 0.75
+                    ls_l = "-" if is_half_grid else "--"
+                    ax.axhline(y_lv, color=col_l, linewidth=lw_l, linestyle=ls_l, alpha=0.8, zorder=0)
+                    if b_idx == 0:
+                        lbl_lv = "0 (chân)" if is_base else f"{float(lv):g}u"
+                        ax.text(x_max_g, y_lv, f" {lbl_lv}", fontsize=6.5, color=col_l, va="center", ha="left")
+
         ax.autoscale_view()
         ax.set_aspect("equal", adjustable="datalim")
         if is_reading:
@@ -935,6 +971,15 @@ class AppTichHop:
             lines.append(f"Chuỗi: '{qd.meta.get('chuoi', '')}' | Cỡ chữ: {qd.meta.get('co_chu_mm')} mm")
             lines.append(f"Nút d1: {len(qd)} | Đã xử lý dày: {ptd_len} | Số phần: {len(qd.tach_cac_phan())}")
             lines.append(f"Thời lượng video QuyDao: {float(qd.t_s[-1]):.2f} s | IK lỗi: {int(ik_meta.get('failed_count', 0) or 0)}")
+            tl_m = (qd.meta or {}).get("ti_le_chu_viet") or {}
+            if tl_m.get("bat"):
+                lines.append(
+                    f"Tỉ lệ QĐ 31/2002: 1u={tl_m.get('u_mm'):g} mm | ô li={tl_m.get('o_li_mm'):g} mm "
+                    f"| nét TB≈{tl_m.get('be_rong_net_tb_mm')} mm ({float(tl_m.get('ty_le_net_tren_u', 0))*100:.1f}% u)"
+                )
+                cb_tv = tl_m.get("canh_bao_tam_voi") or {}
+                if cb_tv.get("vuot_tam_voi"):
+                    lines.append(f"[CẢNH BÁO TẦM VỚI] {cb_tv.get('thong_bao')}")
         if self.ke_hoach is not None:
             kh = self.ke_hoach
             lines.append("-" * 38)
@@ -982,6 +1027,7 @@ class AppTichHop:
                 khoang_chu=kc_chu,
                 khoang_dong=kc_dong,
                 vi_tri_giay=vi_tri,
+                cfg={"ti_le_chu_viet": bool(self.var_ti_le_chu_viet.get())},
             )
             self.ke_hoach = None
             self._populate_b1_b3x_table()

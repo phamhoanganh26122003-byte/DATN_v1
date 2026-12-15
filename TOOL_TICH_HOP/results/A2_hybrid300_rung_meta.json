@@ -1,0 +1,50 @@
+{
+  "thoi_diem": "2026-12-15 19:06:16",
+  "mo_hinh": "Mô hình tuyến tính, tham số k_nom/khối lượng giả định",
+  "cam_bien": "chi_encoder_khong_IMU",
+  "nhan_rung": "rung ước lượng từ encoder",
+  "chunk_s": 60.0,
+  "tau_lqg_fw": 0,
+  "so_ca": 9,
+  "so_dong": 54,
+  "doi_tuong": [
+    {
+      "id": "A",
+      "chuoi": "A",
+      "co_chu_mm": 40.0
+    },
+    {
+      "id": "B1",
+      "chuoi": "ABCDE GYIKL MNOPR",
+      "co_chu_mm": 40.0
+    },
+    {
+      "id": "B12",
+      "chuoi": "HOA QUẢ",
+      "co_chu_mm": 40.0
+    }
+  ],
+  "bien_the": [
+    {
+      "ten": "V42.4",
+      "phien_ban": "V42.4",
+      "che_do_dinh_thoi": "tat",
+      "w_ref": null
+    },
+    {
+      "ten": "V42.5_goc",
+      "phien_ban": "V42.5",
+      "che_do_dinh_thoi": "tat",
+      "w_ref": null
+    },
+    {
+      "ten": "V42.5_hybrid300",
+      "phien_ban": "V42.5",
+      "che_do_dinh_thoi": "hybrid",
+      "w_ref": 300.0
+    }
+  ],
+  "gains_lqg_v2": "E:\\GitHub\\DATN_v1\\TOOL_TICH_HOP\\firmware\\ENCODER\\Core\\Inc\\lqg_gains_v2.h",
+  "gains_lqr_v2": "E:\\GitHub\\DATN_v1\\TOOL_TICH_HOP\\firmware\\ENCODER\\Core\\Inc\\lqr_gains.h",
+  "thoi_gian_chay_s": 1838.62
+}

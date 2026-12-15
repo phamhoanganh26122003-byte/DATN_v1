@@ -1462,7 +1462,8 @@ def tao_quy_dao_kem_hien_thi(
             rc.compose_text = orig_compose_text
 
     cfg_used = dict((qd.meta or {}).get("cfg") or {})
-    t_rp = captured.get("T_robot_paper")
+    tl_meta = (qd.meta or {}).get("ti_le_chu_viet") or {}
+    t_rp = captured.get("T_robot_paper") or tl_meta.get("T_robot_paper")
     ptd = captured.get("processed_true_dense")
     if ptd is None or len(ptd) < 2:
         ptd = np.column_stack([qd.xyz_mm, qd.rpy_deg, qd.t_s])

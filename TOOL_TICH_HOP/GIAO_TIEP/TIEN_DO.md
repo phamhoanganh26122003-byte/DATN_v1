@@ -502,3 +502,54 @@
   - `Ă`: `13,46 s`, `|dZ| = 0,0126 mm`, `|dXY| = 0,0404 mm`; `Ê`: `8,54 s`, `|dZ| = 0,0134 mm`, `|dXY| = 0,0392 mm`; `H`: `7,42 s`, `|dZ| = 0,0098 mm`, `|dXY| = 0,0406 mm`; `Ô`: `11,12 s`, `|dZ| = 0,0112 mm`, `|dXY| = 0,0394 mm`.
   - `pytest -v TOOL_TICH_HOP/tests/test_a2_tang_toc_lap_lich.py` → **6/6 PASS (25,10 s)**.
 - **Tiếp theo**: Chạy lại bảng 34 ký tự + 12 bài (gồm `TOPP`, `TOPP+p95_video`, `TOPP+p95_cũ`, `hybrid300`, `fit_timing`, kiểm 100% `|dZ| ≤ 0,02`, `|dXY| ≤ 0,05`, `2a = 0`) rồi báo `[AG]` ngay trước khi chạy 2d.
+
+## [CLAUDE] 15/12/2026 18:16 — kiểm lần 7 (máy mất kết nối 16:22–18:10); người dùng: Claude tự điều khiển, không hỏi
+- Người dùng 18:12: từ giờ Claude **tự truy cập, tự điều khiển, tự lên lịch, không hỏi**, chỉ báo kết quả.
+- **Codex kiểm độc lập** (`results/codex_tang_toc_20261215/summary.json`, `firmware_oracle.json`, tính lại): bộ kiểm MOVE Python khớp bản C trích từ `main.c` trên 24 000 gói ngẫu nhiên + biên, **0 lệch**; thời gian TOPP và hybrid300 tái tạo khớp (sai khác ≤ 3e−14 s), SHA hình học khớp. Hình học bút xuống theo cùng cung s (trước bản sửa 15:52 của AG): 50/10 đạt 9/10, **50/50 đạt 0/10** (max |dZ| 0,066 mm, |dXY| 0,186 mm) → xác nhận có cắt góc thật ở 50/50. Codex hết lượt lại trước khi viết `codex_kiem_doc_lap_tang_toc.md`.
+- **AG LENH 07** (15:52, commit 84cbef2): sửa TOPP (CHORD_CUT_TOL 0,005 mm, v = 0 tại điểm hạ/nhấc bút, vòng khép kín theo |dZ| ≤ 0,02, |dXY| ≤ 0,05 mm); 5 chữ khó A, Ă, Ê, H, Ô ở 50/50 đạt (|dZ| ≤ 0,0134, |dXY| ≤ 0,0407 mm), A 11,40 s; p95 tốc độ video chữ A 39,99 mm/s. Đang chạy lại 34 ký tự + 12 bài (5 phương án), 10/34 V42.4 đã đạt. Luồng tự chạy lại sau khi máy thức.
+- **AG LENH_CODEX_03 tỉ lệ chữ**: `tich_hop/ti_le_chu_viet.py`, `tests/test_ti_le_chu_dong_dang.py` 3/3 PASS; 4 ảnh `ket_qua/A2_ti_le_chu_{hoa,que_huong,hoc_hoi,tieng_viet}.png`. Claude xem ảnh "hoa", "quê hương": h cao 2,5 u (100 mm), o/a 1 u, q xuống 1 u, g xuống 1,5 u, ê có mũ trên 1 u, hai dòng cách 5 u — **đúng hướng**. Cần sửa: trong "hương" chữ ư và ơ gần chạm/chồng nhau → kiểm khe hở nhỏ nhất ≥ 0,3 u giữa thân chữ liền kề trong CSV. Lượt chạy quét 34 × {20,40,60} bị ngắt do máy ngủ → đã gửi tiếp tục 18:15.
+- Kiểm lần sau khoảng 19:00. Không tắt máy.
+
+## [CLAUDE] 15/12/2026 19:05 — kiểm lần 8: TOPP đã sửa đạt hình học 136/136; tỉ lệ chữ + đồng dạng đạt 100 %
+- **TOPP sau sửa — CHẤP NHẬN 34 ký tự** (`results/A2_lap_lich_khong_deu_34_ky_tu.csv`, tính lại): 136/136 qua 2a firmware, preflight, timer4. Bút xuống theo cùng cung s: max |dZ| 0,0169 mm, max |dXY| 0,0439 mm (đạt ≤ 0,02 / ≤ 0,05). Tổng d2 cũ → TOPP → TOPP+trần tốc độ video: V42.4 50/50 4160 → 315 → 337 s, 50/10 16 047 → 747 → 764 s; V42.5 50/50 5807 → 334 → 342 s, 50/10 23 462 → 791 → 790 s; trung vị nhanh hơn 11,0–23,4×. p95 tốc độ video (trung vị) V42.4 40 mm/s, V42.5 60 mm/s; TOPP+video max |dZ| 0,0170, |dXY| 0,0439 mm.
+  - Ghi chú: sai số do lượng tử STEP (`max_dxy_step_quant_mm` 0,217 mm) là của độ phân giải bước động cơ, có cả ở lịch cũ — không thuộc lập lịch.
+- **Tỉ lệ chữ (LENH_CODEX_03, AG) — CHẤP NHẬN phần 34 ký tự** (tính lại):
+  - `A2_ti_le_chu_34_ky_tu.csv`: 204/204 dòng đạt ≤ 5 % u, tách thân/dấu tự động 204/204; bề rộng nét 0,02–0,06 u.
+  - `A2_kiem_dong_dang_34_ky_tu.csv`: 408/408 đạt mọi điều kiện (u 20/40/60 mm, giấy 0° và 15°): Procrustes max 0,00023 mm, ΔRoll/ΔPitch/(ΔYaw−θ) = 0, ΔZ = 0, B3x lệch 0, thứ tự/chiều nét 100 %, IK 0 lỗi 0 nhảy, khoảng cách giới hạn khớp nhỏ nhất 22,0°, MOVE firmware 408/408.
+  - `A2_khe_ho_than_chu_theo_tieng.csv`: 85/85 tiếng khe hở ≥ 0,3 u (nhỏ nhất 0,3014 u) — đã sửa chỗ ư/ơ chạm.
+- **Còn chờ:** `ket_qua/C6_kiem_12_bai_ti_le_chu.csv` + pytest (luồng A2); bảng 12 bài 5 phương án + rung 2d + `A2_de_xuat_tang_toc.md` (luồng LENH 07, đang chạy B1..B12); rung hybrid300; báo cáo Codex. Codex chưa giao thêm (19:03 người dùng đang dùng Chrome, không giành màn hình).
+- Kế hoạch bật mặc định khi đủ: V42.5 + TOPP có trần tốc độ video + tỉ lệ chữ BẬT; sửa test_01 theo phiên bản; pytest xanh; chụp lại 4 ảnh A2; sửa nhãn V42.4.
+- Kiểm lần sau khoảng 19:50. Không tắt máy.
+
+## [AG] 15/12/2026 19:21 — Hoàn tất `[CLAUDE 14:15]` (MOVE 92/92 + mô phỏng rung `hybrid(300)`) & `[CLAUDE 15:23 / 18:17]` (`LENH_CODEX_03` + khe hở `≥ 0,3 u` + 12 bài + pytest 68/68)
+- **Trạng thái mặc định**: Giữ nguyên `MAC_DINH_PHIEN_BAN_XLA = "V42.4"`, `MAC_DINH_DINH_THOI_V425 = "tat"`, `MAC_DINH_TI_LE_CHU_VIET = False`, `test_01` và nhãn `"V42.4"` không đổi. **CHỜ CLAUDE DUYỆT.**
+
+### 1) Hoàn tất 2 kiểm còn thiếu cho `V42.5 hybrid(w_ref = 300.0)` (`[CLAUDE 14:15]`)
+- **Phần (1) — Kiểm MOVE firmware (`TOOL_TICH_HOP/results/A2_hybrid300_kiem_move_firmware.csv`)**:
+  - Chạy `TOOL_TICH_HOP/scripts/kiem_hybrid300_move_va_rung.py --mode move` trên 34 ký tự (40 mm) + 12 bài chuẩn ở 50/50 và 50/10 (**92/92 dòng**): `kh_ok = True`, `fw_ok = True`, `pc_ok = True`, **`0` lỗi reason 3/5/7** (`fw_max_rate_ratio <= 0,143` tương ứng `7150 / 50000 Hz`).
+- **Phần (2) — Mô phỏng rung C4/A3 (`TOOL_TICH_HOP/results/A2_hybrid300_rung.csv`, `A2_hybrid300_rung_meta.json`)**:
+  - Chạy `kiem_hybrid300_move_va_rung.py --mode rung --chunk-s 60.0` (chỉ encoder — KHÔNG IMU, `chunk_s = 60,0 s`, gains `lqg_gains_v2.h` + `lqr_gains.h`, 6 cấu hình × 3 bài × 3 biến thể = **54 dòng**):
+    - **Chữ `A` (40 mm)**: `d2 = 33,16 s` (`V42.5_hybrid300`, nhanh hơn 7,38× vs `V42.5_goc` `244,74 s`; 3,35× vs `V42.4` `111,12 s`); `v_but_max = 18,6816 mm/s`, `v_but_tb = 7,7414 mm/s` (vs `V42.5_goc` `6,2309 / 1,6807`; `V42.4` `5,4740 / 2,7733`).
+      - `TCP_load_RMS`: `KHONG = 0,110662 mm` (**+53,75%** vs `V42.5_goc` `0,071977`; **+49,63%** vs `V42.4` `0,073958`); `LQG_v2_fw_BT = 0,079721 mm` (**+56,33%** vs `V42.5_goc` `0,050995`; **+29,18%** vs `V42.4` `0,061711`).
+      - Rung `e_v_psd_band_rms_max`: `0,128104` / `0,127984` (**+126,56%..+127,03%** vs `V42.5_goc` `0,056543 / 0,056373`; **+78,22%..+78,35%** vs `V42.4`).
+    - **`B1` (`ABCDE GYIKL MNOPR`, 40 mm)**: `d2 = 400,46 s` (`V42.5_hybrid300`, nhanh hơn 4,89× vs `V42.5_goc` `1960,08 s`; 3,38× vs `V42.4` `1355,10 s`); `v_but_max = 19,9485 mm/s`, `v_but_tb = 6,6414 mm/s`.
+      - `TCP_load_RMS`: `KHONG = 0,140265 mm` (**+13,07%** vs `V42.5_goc` `0,124047`, **−6,64%** vs `V42.4` `0,150233`); `LQG_v2_fw_BT = 0,085509 mm` (**+22,84%** vs `V42.5_goc` `0,069609`, **+7,75%** vs `V42.4` `0,079358`).
+      - Rung `e_v_psd_band_rms_max`: `0,114425` / `0,114308` (**+100,31%..+100,37%** vs `V42.5_goc` `0,057123`; **+75,21%..+74,96%** vs `V42.4`).
+    - **`B12` (`HOA QUẢ`, 40 mm)**: `d2 = 173,06 s` (`V42.5_hybrid300`, nhanh hơn 6,52× vs `V42.5_goc` `1128,08 s`; 5,75× vs `V42.4` `995,86 s`); `v_but_max = 17,3217 mm/s`, `v_but_tb = 6,5383 mm/s`.
+      - `TCP_load_RMS`: `KHONG = 0,134609 mm` (**+59,44%** vs `V42.5_goc` `0,084426`, **+51,12%** vs `V42.4` `0,089076`); `LQG_v2_fw_BT = 0,084539 mm` (**+43,74%** vs `V42.5_goc` `0,058812`, **+48,34%** vs `V42.4` `0,056990`).
+      - Rung `e_v_psd_band_rms_max`: `0,117582` / `0,117570` (**+129,10%..+129,11%** vs `V42.5_goc` `0,051323`; **+118,24%..+118,29%** vs `V42.4`).
+  - **Đánh giá thẳng**: `hybrid(300)` rút thời gian viết ~4,9–7,4× nhưng **làm TĂNG RÕ RỆT cả `TCP_load_RMS` (+13%..+59% vs `V42.5_goc`) lẫn rung PSD `e_v` (+100%..+129% vs `V42.5_goc`, +75%..+118% vs `V42.4`)**, dù giá trị RMS tuyệt đối khi bật bù trước vẫn nhỏ (`0,0797–0,0855 mm`).
+
+### 2) Hoàn tất `LENH_CODEX_03` + bổ sung `[CLAUDE 18:17]` (tỉ lệ chữ Việt QĐ 31/2002, lưới ô li 0,5u, co giãn đồng dạng & khe hở `≥ 0,3 u`)
+- **Mã nguồn & giao diện**:
+  - `TOOL_TICH_HOP/configs/ti_le_chu_viet.json`, `TOOL_TICH_HOP/tich_hop/ti_le_chu_viet.py`, gắn cờ vào `tich_hop/ghep_chu.py`, `tich_hop/dieu_khien.py` (`T_robot_paper`), `app.py` (hộp chọn Tab 1, lưới 0,5u, cảnh báo vượt tầm với không tự thu nhỏ).
+  - Khắc phục `[CLAUDE 18:17]`: sửa `_dat_tu_vao_dong` đặt chữ theo **toàn bộ thân chữ** (`body_x0_rel..body_x1_rel`, khắc phục cặp có đuôi dưới baseline như `g-i`, `G-Y`, `G-Ã` vốn bị `0,271 u`), thêm `tinh_khe_ho_than_chu_theo_tieng` đo khoảng cách nhỏ nhất giữa thân chữ liền kề theo từng tiếng (không tính dấu thanh/dấu phụ), sửa khung vẽ tỷ lệ 1:1 gọn khối chữ trong `scripts/kiem_ti_le_chu_viet.py` và làm nhạt nét pen-up để tách bạch `ư` và `ơ` trong `'hương'`.
+- **Kết quả kiểm định**:
+  - **34 ký tự (`results/A2_ti_le_chu_34_ky_tu.csv`, `A2_kiem_dong_dang_34_ky_tu.csv`)**: `204/204` dòng đạt `<= 5% u` (`max_sai_so_pct_u = 0,0000%`), tách thân/dấu tự động `204/204`; `408/408` dòng đạt đồng dạng ở `u ∈ {20, 40, 60} mm` & `yaw ∈ {0°, 15°}` (`procrustes_max_err = 0,0002254 mm`, `dRoll = dPitch = dYaw-theta = dZ = b3x = 0,0`, thứ tự/chiều nét 100%, IK `408/408` `jump = 0`, MOVE firmware `408/408` `0` lỗi).
+  - **Khe hở thân chữ theo tiếng & 4 ảnh (`results/A2_khe_ho_than_chu_theo_tieng.csv`, `ket_qua/A2_ti_le_chu_{hoa,que_huong,hoc_hoi,tieng_viet}.png`)**: **85/85 tiếng đạt `≥ 0,3 u`** (`hoa`: `0,379 u` [h-o]; `quê`: `0,330 u` [q-u], `hương`: `0,330 u` = `13,20 mm` [ư-ơ]; `học`/`hỏi`: `0,379 u`; `tiếng`/`việt`: `0,325 u`; nhỏ nhất toàn bộ `V42.4` `0,3059 u`, `V42.5` `0,3014 u`).
+  - **12 bài chuẩn (`ket_qua/C6_kiem_12_bai_ti_le_chu.csv`, 25/25 dòng)**: `25/25` đạt `dat_khe_ho_03u = True`; các bài vừa tầm với (`B6, B8, B9, B10, B12`) đạt `ik_ok = True`, `jump = 0`, `b1_z <= 1,4887 mm`, `tilt <= 43,659°`, `fw_move_so_loi = 0` (`fit_timing` có `so_doan` `31259..99343 > 29000` trần Timer4, trong khi **`B12_COMBO_H300_TOPP`** ở `u=30` dùng TOPP-RA đạt `3130 <= 29000` đoạn, `d2 = 60,7 s`, `0` lỗi MOVE, `dat_an_toan_khi_vua = True`); các bài vượt tầm với (`B1..B5, B7, B11`) giữ `tu_thu_nho = False`, xuất đủ `u_max_vua_tam_voi_mm` và `de_xuat_chia_dong`.
+  - **Bộ test toàn bộ (`results/A2_test_sau_codex03_AG.txt`)**: `pytest TOOL_TICH_HOP/tests -v` → **`68 passed, 67 subtests passed in 702.80s` (`EXIT_CODE = 0`)**.
+- **Lệnh tái tạo**:
+  - `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\kiem_hybrid300_move_va_rung.py --mode move` (và `--mode rung --chunk-s 60.0`)
+  - `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\kiem_ti_le_chu_viet.py --mode all`
+  - `E:\datn\.venv\Scripts\python.exe -m pytest E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests -v` (đủ biến `TCL_LIBRARY`, `TK_LIBRARY`, `PYTHONPATH=...\deps`, xóa `PYTHONHOME`).
