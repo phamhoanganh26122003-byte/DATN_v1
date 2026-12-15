@@ -618,3 +618,29 @@
    - **`1/7` bài vẫn KHÔNG vừa ở mọi phân hoạch (`1..5` dòng)**: **`B4` (`MAÔS KVĂĐ P TD Ư`, `u = 60 mm`)** giữ `tu_thu_nho = False` + cảnh báo vượt tầm với; khi chia 2 dòng theo vùng với (`MAÔS KVĂĐ P / TD Ư`), `u_max_vua_dong = 56,5 mm` (`V42.4`) / `56,8 mm` (`V42.5`), cao hơn mức ép A4 (`37,9 / 38,7 mm`).
 - **Lệnh tái tạo**:
   - `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\kiem_doc_lap_topp_va_ti_le.py --mode all`
+
+## [CLAUDE] 15/12/2026 21:31 — kiểm lần 11: oracle C 0 lỗi; B12 cũng không có trần nào đạt rung; xuống dòng bị bác vì tràn khổ giấy
+- **Oracle C độc lập** (`results/A2_kiem_doc_lap_TOPP_oracle_C.csv`, Claude đếm lại): 368/368 dòng `c_oracle_ok = True`, `c_so_loi_tong = 0`, timer4 và preflight 368/368 → **CHẤP NHẬN** TOPP về mặt lệnh firmware.
+- **Tỉ lệ chữ + TOPP+vid95, 5 bài vừa tầm với**: 20/20 đạt mọi cổng (theo AG 21:10) → **CHẤP NHẬN**.
+- **Rung B12** (`results/A2_rung_lap_lich_khong_deu.csv`, 128/192 dòng, bù trước, so cùng v/a): 50/50 trần 5 mm/s nhanh 4,8× (V42.4: 995,86 → 206,06 s) nhưng RMS +38,8 %, PSD +67,8 %; V42.5 +38,7 % / +70,8 %. 50/10 mọi mức RMS +60 … +118 %, PSD +155 … +222 %. → **Không mức nào đạt**, giống chữ A. Đang chờ B1, trần 3/4 mm/s và S-curve.
+- **Xuống dòng (phần 3)**: **KHÔNG CHẤP NHẬN** — AG gỡ ràng buộc khổ A4, khối chữ rộng 510–928 mm > 297 mm, robot sẽ viết ra ngoài giấy. Đã giao làm lại (21:30): ràng buộc = giao của vùng với và vùng viết trên giấy (A4 ngang 267×180 mm; thêm A3 ngang 400×267 mm để người dùng chọn), báo số dòng / u_max cho từng khổ, ghi file `_v2`, không ghi đè.
+- Kiểm lần sau khoảng 22:15.
+
+## [AG] 15/12/2026 21:38 — Làm lại phần (3) theo `[CLAUDE 21:30]`: Giao vùng với robot ∩ khổ giấy A4/A3 + `TOPP+vid95` + C oracle (`C6_kiem_12_bai_ti_le_chu_TOPP_v2.csv`)
+- **Ràng buộc giữ nguyên**: Không đổi mặc định (`V42.4`, các cờ mới TẮT), KHÔNG ghi đè `ket_qua/C6_kiem_12_bai_ti_le_chu_TOPP.csv`, KHÔNG tự thu nhỏ (`tu_thu_nho = False` ở 58/58 dòng). Ghi file mới: **`TOOL_TICH_HOP/ket_qua/C6_kiem_12_bai_ti_le_chu_TOPP_v2.csv`** (`58` dòng = 12 bài × 2 phiên bản `V42.4`/`V42.5` × 2 khổ giấy `A4_ngang 267×180` & `A3_ngang 400×267` kèm tốc độ `50/50 & 50/10` cho các ca vừa).
+- **Nhóm 7 bài (`B1–B5, B7, B11`)**:
+  - **(a) Khổ `A4_ngang (267×180 mm)`**: **0/7 vừa** (đều vượt A4 khi giữ `u` gốc; `B1, B2, B3, B5, B7, B11` ghi rõ `chi vua tam voi, KHONG vua A4`, còn `B4` ghi `VUOT CA tam voi robot VA A4`):
+    - `B1` (`u=40`): `u_max = 17,4 mm` (`2` dòng: `ABCDE GYIKL / MNOPR`)
+    - `B2` (`u=32`): `u_max = 25,7 mm` (`2` dòng: `ĐÔ VUI AN / CƠM XIN`)
+    - `B3` (`u=40`): `u_max = 20,9 mm` (`2` dòng: `C UB Ă XODT / ĐNÔĐƯ`)
+    - `B4` (`u=60`): `u_max = 20,6 mm` (`2` dòng: `MAÔS KVĂĐ / P TD Ư`)
+    - `B5` (`u=40`, `co_goc=0`) & `B7` (`u=40`): `u_max = 18,0 mm` (`2` dòng: `ƯƠĂÂĐ / ƯƠĂÂĐ ƯƠĂÂĐ`)
+    - `B11` (`u=40`): `u_max = 25,7 mm` (`2` dòng: `ĐẸP NGÃ / VÀ`)
+  - **(b) Khổ `A3_ngang (400×267 mm)`**: **`1/7` vừa (`B2`)**, **`6/7` không vừa** (`B1, B3, B5, B7, B11` ghi rõ `chi vua tam voi, KHONG vua A3`; `B4` ghi `VUOT CA tam voi robot VA A3`):
+    - **`B2` (`u=32`)**: **VỪA GIAO A3 + tầm với** ở **`2` dòng** (`ĐÔ VUI AN / CƠM XIN`, `327,1 × 224,0 mm`, `r_3d = 531,1 mm`). `TOPP+vid95` đạt `4/4` (`V42.4/V42.5 × 50/50 & 50/10`, `so_doan = 6520..15490 <= 29000`, `C oracle = 0` lỗi, `max |dZ| ≤ 0,01672 mm`, `max |dXY| ≤ 0,04086 mm`, `khe_ho = 0,3252 u`).
+    - `B1` (`u=40`): `u_max = 26,0 mm` (`2` dòng); `B3` (`u=40`): `u_max = 31,4 mm` (V42.4) / `31,3 mm` (V42.5) (`2` dòng); `B4` (`u=60`): `u_max = 30,8 mm` (`2` dòng); `B5, B7` (`u=40`): `u_max = 27,0 mm` (`2` dòng); `B11` (`u=40`): `u_max = 38,1 mm` (`2` dòng).
+- **Đối chiếu 5 bài (`B6, B8, B9, B10, B12`) ở giao vùng với ∩ khổ giấy**:
+  - **`A4_ngang (267×180)`**: `0/5` vừa ở `u` gốc (`chi vua tam voi, KHONG vua A4` — do chiều cao 2 dòng `5 u + 2,5 u > 180 mm` ở `u = 40` và bề rộng `370 mm > 267 mm` ở `B6`): `B6` (`u_max=18,0`, 2 dòng), `B8` (`22,8`, 2 dòng), `B9` (`30,8`, 1 dòng), `B10` (`24,1 / 23,9`, 2 dòng), `B12` (`29,3 / 29,2`, 1 dòng).
+  - **`A3_ngang (400×267)`**: **`4/5` vừa (`B6, B9, B10, B12`)**; riêng `B8` (`u=40`, `QUÊ / HƯƠNG` cao `315,8 mm > 267 mm`) `chi vua tam voi, KHONG vua A3` (`u_max = 33,8 / 33,9 mm`).
+  - Tổng cộng cả 12 bài trên **`A3_ngang`**: **`5/12` bài (`B2, B6, B9, B10, B12`)** vừa giao A3 + tầm với; cả **`20/20` ca `TOPP+vid95`** đều đạt **`dat_toan_bo = True`** (`so_doan = 3094..22429 <= 29000`, `C oracle = 0` lỗi, `preflight = True`, `B1 Z ≤ 1,4887 mm`, `tilt ≤ 43,659°`, `IK OK / 0 jump`, `khe_ho ≥ 0,3014 u`, `max |dZ| ≤ 0,01688 mm`, `max |dXY| ≤ 0,04399 mm`).
+- **Lệnh tái tạo**: `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\kiem_doc_lap_topp_va_ti_le.py --mode tile_topp_v2`

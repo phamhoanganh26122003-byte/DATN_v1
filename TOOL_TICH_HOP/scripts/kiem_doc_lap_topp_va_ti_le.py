@@ -44,6 +44,12 @@ REF_12_CSV = RESULTS_DIR / "A2_lap_lich_khong_deu_12_bai.csv"
 
 OUT_ORACLE_CSV = RESULTS_DIR / "A2_kiem_doc_lap_TOPP_oracle_C.csv"
 OUT_TILE_TOPP_CSV = KET_QUA_DIR / "C6_kiem_12_bai_ti_le_chu_TOPP.csv"
+OUT_TILE_TOPP_V2_CSV = KET_QUA_DIR / "C6_kiem_12_bai_ti_le_chu_TOPP_v2.csv"
+
+KHO_GIAY_LIST: Tuple[Tuple[str, float, float], ...] = (
+    ("A4_ngang", 267.0, 180.0),
+    ("A3_ngang", 400.0, 267.0),
+)
 
 if str(TOOL_ROOT) not in sys.path:
     sys.path.insert(0, str(TOOL_ROOT))
@@ -833,12 +839,349 @@ def run_mode_tile_topp() -> int:
     return 0
 
 
+def _tim_bo_cuc_giao_giay_va_tam_voi(
+    chuoi: str,
+    u_mm: float,
+    ver: str,
+    w_lim: float,
+    h_lim: float,
+    ik_mod: Any,
+    ts_mod: Any,
+) -> Dict[str, Any]:
+    """Tìm bố cục chia dòng (KHÔNG giảm `u`) đạt GIAO của vừa khổ giấy (`w_lim x h_lim`) VÀ vừa tầm với + IK."""
+    words = [w for w in str(chuoi).replace("\n", " ").split(" ") if w]
+    partitions = _tat_ca_phan_hoach_dong(words)
+    ok_both: List[Dict[str, Any]] = []
+    reach_only_count = 0
+    best_near: Optional[Dict[str, Any]] = None
+
+    for lines in partitions:
+        text_split = "\n".join(lines)
+        bc = bo_cuc_va_ghep_ti_le(text_split, float(u_mm), ver, chieu_rong_dong_mm=0.0, tu_xuong_dong=False)
+        blk = bc["block_box_read_mm"]
+        w_mm = float(blk[2] - blk[0])
+        h_mm = float(blk[3] - blk[1])
+        vua_giay = (w_mm <= float(w_lim) + 1e-6) and (h_mm <= float(h_lim) + 1e-6)
+        xyz, rpy = chuyen_sang_he_robot_cung(bc)
+        chk = kiem_tra_tam_voi_va_ik_ti_le(xyz, rpy, ik_mod, ts_mod)
+        tv = chk["tam_voi_robot"]
+        ik = chk["ik_info"]
+        vua_tv = bool(chk["vua_tam_voi_va_ik"])
+        if vua_tv and not vua_giay:
+            reach_only_count += 1
+
+        over_ratio = max(w_mm / float(w_lim), h_mm / float(h_lim), 1.0)
+        cand = {
+            "n_lines": len(lines),
+            "text_split": text_split,
+            "label": " / ".join(lines),
+            "w_mm": round(w_mm, 2),
+            "h_mm": round(h_mm, 2),
+            "r_3d_max_mm": float(tv["r_3d_max_mm"]),
+            "q_min_margin_deg": float(ik["q_min_margin_deg"]) if ik.get("q_min_margin_deg") is not None else -999.0,
+            "ik_fail": int(ik["failed_count"]),
+            "over_ratio": over_ratio,
+        }
+        if best_near is None or (cand["over_ratio"], cand["ik_fail"], cand["r_3d_max_mm"]) < (
+            best_near["over_ratio"],
+            best_near["ik_fail"],
+            best_near["r_3d_max_mm"],
+        ):
+            best_near = cand
+        if vua_giay and vua_tv:
+            ok_both.append(cand)
+
+    if ok_both:
+        chosen = min(ok_both, key=lambda c: (round(c["r_3d_max_mm"], 2), -c["q_min_margin_deg"], c["n_lines"]))
+        so_dong_ok = sorted({int(c["n_lines"]) for c in ok_both})
+        return {
+            "vua_giay": True,
+            "vua_tam_voi_khong_rang_buoc_giay": True,
+            "vua_giao": True,
+            "cac_so_dong_vua": ",".join(str(x) for x in so_dong_ok),
+            "so_dong_vua_min": int(min(so_dong_ok)),
+            "so_dong_chon": int(chosen["n_lines"]),
+            "bo_cuc_dong_chon": chosen["label"],
+            "text_chon": chosen["text_split"],
+            "w_mm": chosen["w_mm"],
+            "h_mm": chosen["h_mm"],
+            "r_3d_max_mm": chosen["r_3d_max_mm"],
+            "u_max_vua_kho_giay_mm": float(u_mm),
+            "so_dong_de_xuat_u_max": int(chosen["n_lines"]),
+            "bo_cuc_de_xuat_u_max": chosen["label"],
+        }
+
+    # Không vừa giao (khổ giấy ∩ tầm với) ở cỡ u_mm: tính u_max vừa CẢ khổ giấy và tầm với (không tự thu nhỏ)
+    best_u = 0.0
+    best_u_n = 0
+    best_u_lbl = ""
+    for lines in partitions:
+        txt_c = "\n".join(lines)
+        bc0 = bo_cuc_va_ghep_ti_le(txt_c, 40.0, ver, chieu_rong_dong_mm=0.0, tu_xuong_dong=False)
+        b0 = bc0["block_box_read_mm"]
+        w0, h0 = max(float(b0[2] - b0[0]), 1e-6), max(float(b0[3] - b0[1]), 1e-6)
+        u_geo = min(float(u_mm), 40.0 * float(w_lim) / w0, 40.0 * float(h_lim) / h0)
+        if u_geo <= best_u + 0.05:
+            continue
+
+        def _fits_both(u_t: float) -> bool:
+            bc_t = bo_cuc_va_ghep_ti_le(txt_c, u_t, ver, chieu_rong_dong_mm=0.0, tu_xuong_dong=False)
+            bt = bc_t["block_box_read_mm"]
+            if (float(bt[2] - bt[0]) > float(w_lim) + 1e-6) or (float(bt[3] - bt[1]) > float(h_lim) + 1e-6):
+                return False
+            xyz_t, rpy_t = chuyen_sang_he_robot_cung(bc_t)
+            return bool(kiem_tra_tam_voi_va_ik_ti_le(xyz_t, rpy_t, ik_mod, ts_mod)["vua_tam_voi_va_ik"])
+
+        lo, hi = 4.0, u_geo
+        if not _fits_both(lo):
+            continue
+        if _fits_both(hi):
+            bu = hi
+        else:
+            bu = lo
+            for _ in range(11):
+                mid = 0.5 * (lo + hi)
+                if _fits_both(mid):
+                    bu = mid
+                    lo = mid
+                else:
+                    hi = mid
+        if bu > best_u:
+            best_u = bu
+            best_u_n = len(lines)
+            best_u_lbl = " / ".join(lines)
+
+    return {
+        "vua_giay": False,
+        "vua_tam_voi_khong_rang_buoc_giay": reach_only_count > 0,
+        "vua_giao": False,
+        "cac_so_dong_vua": "",
+        "so_dong_vua_min": 0,
+        "so_dong_chon": 0,
+        "bo_cuc_dong_chon": best_near["label"] if best_near else chuoi,
+        "text_chon": None,
+        "w_mm": best_near["w_mm"] if best_near else 0.0,
+        "h_mm": best_near["h_mm"] if best_near else 0.0,
+        "r_3d_max_mm": best_near["r_3d_max_mm"] if best_near else 0.0,
+        "u_max_vua_kho_giay_mm": round(float(best_u), 1),
+        "so_dong_de_xuat_u_max": int(best_u_n),
+        "bo_cuc_de_xuat_u_max": best_u_lbl,
+    }
+
+
+def _worker_tile_topp_v2(ver: str) -> List[Dict[str, Any]]:
+    ik_mod, ts_mod = gc_mod._load_giao_dien_ik()
+    dh_thuan = _load_giao_dien_modules()["dh_thuan"]
+    rows: List[Dict[str, Any]] = []
+
+    for bid, chuoi, co_goc in BAI_CHUAN_12:
+        _don_cache_xla()
+        u_use = 40.0 if float(co_goc) <= 0.0 else float(co_goc)
+        nhom_bai = "vua_tam_voi_goc" if bid in BAI_VUA_GOC else "vuot_tam_voi_a4_goc"
+
+        for kho_giay, w_lim, h_lim in KHO_GIAY_LIST:
+            ten_giay_ngan = "A4" if kho_giay.startswith("A4") else "A3"
+            info = _tim_bo_cuc_giao_giay_va_tam_voi(chuoi, u_use, ver, w_lim, h_lim, ik_mod, ts_mod)
+
+            if info["vua_giao"] and info["text_chon"] is not None:
+                qd = tao_quy_dao(
+                    info["text_chon"],
+                    co_chu_mm=u_use,
+                    vi_tri_giay={"wrap": False},
+                    cfg={"phien_ban_xu_ly_anh": ver, "ti_le_chu_viet": True},
+                )
+                tl = qd.meta["ti_le_chu_viet"]
+                ik = qd.meta["ik"]
+                tv = qd.meta["tam_voi_robot"]
+                comp = qd.meta.get("compose_summary") or {}
+                b1_z = comp.get("b1_z_max_mm")
+                tilt_m = _tilt_max_deg(qd.rpy_deg)
+                z_lim = float(np.max(qd.xyz_mm[qd.but_xuong, 2])) + 1.0 if np.any(qd.but_xuong) else None
+                vv = do_toc_do_video_nguon(qd)
+                v_vid = float(vv["v_video_p95_mm_s"])
+
+                for v_rps, a_rps2 in TOC_DO_MUC:
+                    kh, oc = _kiem_topp_va_oracle_c(
+                        qd,
+                        v_rps=v_rps,
+                        a_rps2=a_rps2,
+                        v_giay_max_mm_s=v_vid if v_vid > 0 else None,
+                    )
+                    pts_d2, pd_d2 = _trich_pha_d2(kh)
+                    vg = do_toc_do_dau_but_tren_giay(pts_d2, pd_d2, z_max_giay_mm=z_lim, dh_thuan=dh_thuan)
+                    ss = do_sai_so_but_xuong_theo_s(qd, pts_d2, dh_thuan=dh_thuan)
+                    timer4_ok = int(oc["so_doan_phan_max"]) <= MAX_SEGMENTS_TIMER4
+                    pre_ok = bool(kh.preflight.get("is_valid", False))
+                    dat_all = bool(
+                        info["vua_giay"]
+                        and tv["trong_tam_voi_hinh_hoc"]
+                        and ik["ok"]
+                        and int(ik["jump_count"]) == 0
+                        and not tl["tu_thu_nho"]
+                        and bool(tl.get("dat_khe_ho_03u", True))
+                        and (b1_z is None or float(b1_z) <= 1.60 + 1e-9)
+                        and tilt_m <= 45.0 + 1e-9
+                        and timer4_ok
+                        and pre_ok
+                        and oc["c_ok"]
+                        and float(ss["max_dz_but_xuong_mm"]) <= 0.02 + 1e-9
+                        and float(ss["max_dxy_but_xuong_mm"]) <= 0.05 + 1e-9
+                    )
+                    rows.append(
+                        {
+                            "phien_ban": ver,
+                            "bai_id": bid,
+                            "nhom_bai": nhom_bai,
+                            "chuoi": chuoi,
+                            "u_yeu_cau_mm": u_use,
+                            "co_chu_goc_mm": float(co_goc),
+                            "kho_giay": kho_giay,
+                            "gioi_han_giay_mm": f"{w_lim:g}x{h_lim:g}",
+                            "vua_giay": True,
+                            "vua_tam_voi_khong_rang_buoc_giay": True,
+                            "vua_giao_giay_va_tam_voi": True,
+                            "tu_thu_nho": False,
+                            "cac_so_dong_vua": info["cac_so_dong_vua"],
+                            "so_dong_chon": info["so_dong_chon"],
+                            "bo_cuc_dong_chon": info["bo_cuc_dong_chon"],
+                            "chieu_rong_khoi_mm": info["w_mm"],
+                            "chieu_cao_khoi_mm": info["h_mm"],
+                            "u_max_vua_kho_giay_mm": u_use,
+                            "so_dong_de_xuat_u_max": info["so_dong_chon"],
+                            "bo_cuc_de_xuat_u_max": info["bo_cuc_dong_chon"],
+                            "tam_voi_ok": tv["trong_tam_voi_hinh_hoc"],
+                            "r_3d_max_mm": tv["r_3d_max_mm"],
+                            "ik_ok": ik["ok"],
+                            "ik_jump_count": ik["jump_count"],
+                            "q_min_margin_deg": ik.get("q_min_margin_deg"),
+                            "b1_z_max_mm": b1_z,
+                            "tilt_max_deg": round(tilt_m, 3),
+                            "khe_ho_nho_nhat_mm": tl.get("khe_ho_nho_nhat_mm", ""),
+                            "khe_ho_nho_nhat_u": tl.get("khe_ho_nho_nhat_u", ""),
+                            "dat_khe_ho_03u": tl.get("dat_khe_ho_03u", True),
+                            "v_rps": int(v_rps),
+                            "a_rps2": int(a_rps2),
+                            "v_tran_video_mm_s": round(v_vid, 3),
+                            "dt_us": int(kh.dt_us_thuc_te),
+                            "d2_s": round(float(kh.phase_durations_s[1]), 4),
+                            "tong_t_s": round(float(kh.duration_s), 4),
+                            "so_doan": int(kh.n_segments),
+                            "max_doan_phan": int(oc["so_doan_phan_max"]),
+                            "timer4_ok": timer4_ok,
+                            "preflight_ok": pre_ok,
+                            "c_so_loi_tong": int(oc["c_so_loi_tong"]),
+                            "c_oracle_ok": bool(oc["c_ok"]),
+                            "v_giay_p95_mm_s": round(float(vg["v_giay_p95_mm_s"]), 3),
+                            "max_dz_but_xuong_mm": round(float(ss["max_dz_but_xuong_mm"]), 5),
+                            "max_dxy_but_xuong_mm": round(float(ss["max_dxy_but_xuong_mm"]), 5),
+                            "dat_toan_bo": dat_all,
+                            "ghi_chu": f"Dat GIAO (tam voi robot & kho giay {ten_giay_ngan}) o u={u_use:g}mm",
+                        }
+                    )
+            else:
+                if info["vua_tam_voi_khong_rang_buoc_giay"]:
+                    st_lbl = "KHONG_VUA_GIAY_DA_BAO"
+                    note_str = (
+                        f"chi vua tam voi, KHONG vua {ten_giay_ngan} ({w_lim:g}x{h_lim:g}mm) o u={u_use:g}mm; "
+                        f"de xuat u_max={info['u_max_vua_kho_giay_mm']}mm ({info['so_dong_de_xuat_u_max']} dong: {info['bo_cuc_de_xuat_u_max']})"
+                    )
+                else:
+                    st_lbl = "VUOT_CA_GIAY_VA_TAM_VOI"
+                    note_str = (
+                        f"VUOT CA tam voi robot VA {ten_giay_ngan} ({w_lim:g}x{h_lim:g}mm) o u={u_use:g}mm; "
+                        f"de xuat u_max={info['u_max_vua_kho_giay_mm']}mm ({info['so_dong_de_xuat_u_max']} dong: {info['bo_cuc_de_xuat_u_max']})"
+                    )
+                rows.append(
+                    {
+                        "phien_ban": ver,
+                        "bai_id": bid,
+                        "nhom_bai": nhom_bai,
+                        "chuoi": chuoi,
+                        "u_yeu_cau_mm": u_use,
+                        "co_chu_goc_mm": float(co_goc),
+                        "kho_giay": kho_giay,
+                        "gioi_han_giay_mm": f"{w_lim:g}x{h_lim:g}",
+                        "vua_giay": False,
+                        "vua_tam_voi_khong_rang_buoc_giay": bool(info["vua_tam_voi_khong_rang_buoc_giay"]),
+                        "vua_giao_giay_va_tam_voi": False,
+                        "tu_thu_nho": False,
+                        "cac_so_dong_vua": "",
+                        "so_dong_chon": 0,
+                        "bo_cuc_dong_chon": info["bo_cuc_dong_chon"],
+                        "chieu_rong_khoi_mm": info["w_mm"],
+                        "chieu_cao_khoi_mm": info["h_mm"],
+                        "u_max_vua_kho_giay_mm": info["u_max_vua_kho_giay_mm"],
+                        "so_dong_de_xuat_u_max": info["so_dong_de_xuat_u_max"],
+                        "bo_cuc_de_xuat_u_max": info["bo_cuc_de_xuat_u_max"],
+                        "tam_voi_ok": bool(info["vua_tam_voi_khong_rang_buoc_giay"]),
+                        "r_3d_max_mm": info["r_3d_max_mm"],
+                        "ik_ok": bool(info["vua_tam_voi_khong_rang_buoc_giay"]),
+                        "ik_jump_count": 0,
+                        "q_min_margin_deg": "",
+                        "b1_z_max_mm": "",
+                        "tilt_max_deg": "",
+                        "khe_ho_nho_nhat_mm": "",
+                        "khe_ho_nho_nhat_u": "",
+                        "dat_khe_ho_03u": True,
+                        "v_rps": "",
+                        "a_rps2": "",
+                        "v_tran_video_mm_s": "",
+                        "dt_us": 0,
+                        "d2_s": "",
+                        "tong_t_s": "",
+                        "so_doan": 0,
+                        "max_doan_phan": 0,
+                        "timer4_ok": False,
+                        "preflight_ok": False,
+                        "c_so_loi_tong": 0,
+                        "c_oracle_ok": False,
+                        "v_giay_p95_mm_s": "",
+                        "max_dz_but_xuong_mm": "",
+                        "max_dxy_but_xuong_mm": "",
+                        "dat_toan_bo": st_lbl,
+                        "ghi_chu": note_str,
+                    }
+                )
+    return rows
+
+
+def run_mode_tile_topp_v2() -> int:
+    t0 = time.perf_counter()
+    rows: List[Dict[str, Any]] = []
+    env = _worker_env()
+    with tempfile.TemporaryDirectory(prefix="ag_tile_topp_v2_") as tmp:
+        tmp_d = Path(tmp)
+        for ver in PHIEN_BAN_LIST:
+            out_j = tmp_d / f"tile_v2_{ver}.json"
+            subprocess.run(
+                [sys.executable, str(SCRIPT_PATH), "--worker-tile-topp-v2", ver, str(out_j)],
+                check=True,
+                env=env,
+            )
+            part_rows = json.loads(out_j.read_text(encoding="utf-8"))
+            rows.extend(part_rows)
+            n_dat = sum(1 for r in part_rows if r["dat_toan_bo"] is True)
+            n_kg = sum(1 for r in part_rows if r["dat_toan_bo"] == "KHONG_VUA_GIAY_DA_BAO")
+            n_vc = sum(1 for r in part_rows if r["dat_toan_bo"] == "VUOT_CA_GIAY_VA_TAM_VOI")
+            print(f"[tile_topp_v2/{ver}] rows={len(part_rows)} dat={n_dat} chi_vua_tv_ko_vua_giay={n_kg} vuot_ca_2={n_vc}", flush=True)
+
+    KET_QUA_DIR.mkdir(parents=True, exist_ok=True)
+    with OUT_TILE_TOPP_V2_CSV.open("w", encoding="utf-8-sig", newline="") as f:
+        fn = list(rows[0].keys())
+        w = csv.DictWriter(f, fieldnames=fn)
+        w.writeheader()
+        w.writerows(rows)
+    print(f"HOAN_TAT_TILE_TOPP_V2 ({time.perf_counter()-t0:.1f}s): {len(rows)} dong -> {OUT_TILE_TOPP_V2_CSV}", flush=True)
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=("oracle", "tile_topp", "all"), default="all")
+    parser.add_argument("--mode", choices=("oracle", "tile_topp", "tile_topp_v2", "all"), default="all")
     parser.add_argument("--worker-oracle-34", nargs=2, default=None)
     parser.add_argument("--worker-oracle-12", nargs=2, default=None)
     parser.add_argument("--worker-tile-topp", nargs=2, default=None)
+    parser.add_argument("--worker-tile-topp-v2", nargs=2, default=None)
     args = parser.parse_args()
 
     if args.worker_oracle_34 is not None:
@@ -853,11 +1196,17 @@ def main() -> int:
         ver, out_p = args.worker_tile_topp
         Path(out_p).write_text(json.dumps(_worker_tile_topp(ver), ensure_ascii=False), encoding="utf-8")
         return 0
+    if args.worker_tile_topp_v2 is not None:
+        ver, out_p = args.worker_tile_topp_v2
+        Path(out_p).write_text(json.dumps(_worker_tile_topp_v2(ver), ensure_ascii=False), encoding="utf-8")
+        return 0
 
     if args.mode in ("oracle", "all"):
         run_mode_oracle()
     if args.mode in ("tile_topp", "all"):
         run_mode_tile_topp()
+    if args.mode == "tile_topp_v2":
+        run_mode_tile_topp_v2()
     return 0
 
 
