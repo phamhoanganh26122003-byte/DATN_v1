@@ -42,7 +42,12 @@ _QD_CACHE = {}
 
 def _lay_qd_mau(ky_tu: str):
     if ky_tu not in _QD_CACHE:
-        _QD_CACHE[ky_tu] = tao_quy_dao(ky_tu, co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.4"})
+        # Dùng chữ gốc V42.4 (ti_le_chu_viet=False) cho các ngưỡng đối chiếu đơn ký tự LENH 07
+        _QD_CACHE[ky_tu] = tao_quy_dao(
+            ky_tu,
+            co_chu_mm=40.0,
+            cfg={"phien_ban_xu_ly_anh": "V42.4", "ti_le_chu_viet": False},
+        )
         v21 = sys.modules.get("core.v21_plan")
         if v21 is not None:
             for attr in ("_PLAN_CACHE", "_IK_CACHE"):
