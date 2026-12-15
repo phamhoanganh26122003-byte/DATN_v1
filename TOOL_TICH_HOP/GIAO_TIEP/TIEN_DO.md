@@ -553,3 +553,30 @@
   - `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\kiem_hybrid300_move_va_rung.py --mode move` (và `--mode rung --chunk-s 60.0`)
   - `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\kiem_ti_le_chu_viet.py --mode all`
   - `E:\datn\.venv\Scripts\python.exe -m pytest E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests -v` (đủ biến `TCL_LIBRARY`, `TK_LIBRARY`, `PYTHONPATH=...\deps`, xóa `PYTHONHOME`).
+
+## [AG] 15/12/2026 19:50 — LENH 07 Mốc 2c hoàn tất (34 ký tự 136/136 & 12 bài 48/48 × 5 phương án)
+- **Kết quả 34 ký tự (`TOOL_TICH_HOP/results/A2_lap_lich_khong_deu_34_ky_tu.csv`, 136 dòng)**:
+  - `TOPP` & `TOPP+tran_video` (`v_tran = v_video_p95` nguồn từng chữ) & `TOPP+tran_giay` (`fit_timing V42.4 50/50 p95`): **136/136** đạt `2a_fw = 0` lỗi, `preflight = True`, `timer4 <= 29 000`; `fit_timing` gốc lỗi `133/136` (vì chữ `H` `V42.4` vượt ngưỡng).
+  - Sai số hình học đoạn bút xuống theo cùng cung `s` (tiêu chí `|dZ| ≤ 0,020`, `|dXY| ≤ 0,050 mm`):
+    - `TOPP`: `max |dZ| = 0,01693 mm`, `max |dXY| = 0,04393 mm`;
+    - `TOPP+tran_video`: `max |dZ| = 0,01696 mm`, `max |dXY| = 0,04392 mm`;
+    - `TOPP+tran_giay`: `max |dZ| = 0,01681 mm`, `max |dXY| = 0,04260 mm`.
+  - Tổng `d2` 34 chữ (`cũ → TOPP → TOPP+vid95 → TOPP+tran_cu`, đơn vị s):
+    - `V42.4 50/50` (`33/34` cũ): `4159,96 → 322,28` (trung vị **11,03×**) `→ 337,36` (**10,83×**) `→ 1581,70`;
+    - `V42.4 50/10` (`33/34` cũ): `16047,42 → 765,28` (trung vị **18,70×**) `→ 764,32` (**18,34×**) `→ 1750,44`;
+    - `V42.5 50/50` (`34/34` cũ): `5807,04 → 334,48` (trung vị **13,28×**) `→ 342,34` (**11,98×**) `→ 1595,74`;
+    - `V42.5 50/10` (`34/34` cũ): `23461,50 → 791,30` (trung vị **23,41×**) `→ 790,20` (**24,03×**) `→ 1763,62`.
+  - Tốc độ bút trên giấy `p95` trung vị (mm/s): nguồn video `V42.4` `40,00` / `V42.5` `60,01` (khoảng `30,63–100,65 mm/s`); `fit_timing` cũ `1,07–4,55`; `TOPP` `21,46–50,19` (`max` tới `106,0`); `TOPP+vid95` `21,47–45,52` (`max` tới `90,8`).
+- **Kết quả 12 bài chuẩn × 5 phương án (`TOOL_TICH_HOP/results/A2_lap_lich_khong_deu_12_bai.csv`, 48 dòng)**:
+  - `TOPP`, `TOPP+tran_video`, `TOPP+tran_giay`, `fit_timing+hybrid300`: **48/48** đạt `2a_fw = 0` lỗi (`TOPP`, `TOPP+vid95`, `TOPP+tran_giay` đạt **48/48** `timer4 <= 29 000`; `fit_timing` gốc lỗi `10/12` ở `V42.4 50/10` và `6/12` ở `V42.5 50/10` vì >100k mẫu).
+  - Hình học bút xuống theo cung `s`: `TOPP` `max |dZ| = 0,01699 mm, max |dXY| = 0,04399 mm`; `TOPP+vid95` `max |dZ| = 0,01692 mm, max |dXY| = 0,04397 mm`; `TOPP+tran_cu` `max |dZ| = 0,01697 mm, max |dXY| = 0,04399 mm`.
+  - Tổng `d2` 12 bài (`cũ → hybrid300 → TOPP → TOPP+vid95 → TOPP+tran_cu`, đơn vị s):
+    - `V42.4 50/50` (`12/12` cũ): `22662,95 → 4322,82` (**5,53×**) `→ 1382,02` (**18,03×**) `→ 1389,56` (**17,85×**) `→ 7838,59`;
+    - `V42.4 50/10` (`10/12` cũ): `41487,13 → 16460,27` (**2,94×**) `→ 3197,98` (**17,57×**) `→ 3218,88` (**17,57×**) `→ 8061,85`;
+    - `V42.5 50/50` (`12/12` cũ): `26056,08 → 4602,92` (**5,21×**) `→ 1459,50` (**17,23×**) `→ 1471,64` (**17,23×**) `→ 8031,04`;
+    - `V42.5 50/10` (`6/12` cũ): `21994,36 → 17265,09` (**3,19×**) `→ 3383,64` (**18,34×**) `→ 3358,52` (**18,57×**) `→ 8290,22`.
+  - Tốc độ giấy `p95` trung vị 12 bài (mm/s): video nguồn `79,41–80,30`; `cũ` `1,17–3,23`; `hybrid300` `4,25–17,72` (`max` `26,2`); `TOPP` `19,77–46,20` (`max` `111,9`); `TOPP+vid95` `19,77–45,50` (`max` `91,3`).
+- **Lệnh tái tạo**:
+  - `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\danh_gia_lap_lich_khong_deu.py --bo 34_ky_tu`
+  - `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\danh_gia_lap_lich_khong_deu.py --bo 12_bai`
+- **Tiếp theo**: Kiểm tra RAM, chạy Mốc 2d (`scripts/mo_phong_rung_lap_lich_khong_deu.py --chunk-s 60.0`), kiểm kết quả và viết đề xuất 2e (`results/A2_de_xuat_tang_toc.md`).
