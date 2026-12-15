@@ -1,0 +1,58 @@
+{
+  "thoi_diem": "2026-12-15 23:29:26",
+  "mo_hinh": "Mô hình tuyến tính, tham số k_nom/khối lượng giả định",
+  "cam_bien": "chi_encoder_khong_IMU",
+  "nhan_rung": "rung ước lượng từ encoder",
+  "chunk_s": 60.0,
+  "tau_lqg_fw": 0,
+  "cau_hinh_mo_phong": [
+    "KHONG",
+    "LQG_v2_fw_BT"
+  ],
+  "so_ca_da_xong": 96,
+  "so_dong": 192,
+  "doi_tuong": {
+    "A": [
+      "A",
+      40.0
+    ],
+    "B12": [
+      "HOA QUẢ",
+      40.0
+    ],
+    "B1": [
+      "ABCDE GYIKL MNOPR",
+      40.0
+    ]
+  },
+  "phien_ban": [
+    "V42.4",
+    "V42.5"
+  ],
+  "muc_va": [
+    [
+      50,
+      50
+    ],
+    [
+      50,
+      10
+    ]
+  ],
+  "lich_quet": [
+    "fit_timing",
+    "lap_lich_khong_deu",
+    "TOPP_tran_video",
+    "TOPP_v30",
+    "TOPP_v20",
+    "TOPP_v15",
+    "TOPP_v10",
+    "TOPP_v5"
+  ],
+  "nguong_chap_nhan_bt": {
+    "TCP_load_RMS_max_pct": 10.0,
+    "PSD_ev_max_pct": 25.0
+  },
+  "gains_lqg_v2": "E:\\GitHub\\DATN_v1\\TOOL_TICH_HOP\\firmware\\ENCODER\\Core\\Inc\\lqg_gains_v2.h",
+  "gains_lqr_v2": "E:\\GitHub\\DATN_v1\\TOOL_TICH_HOP\\firmware\\ENCODER\\Core\\Inc\\lqr_gains.h"
+}

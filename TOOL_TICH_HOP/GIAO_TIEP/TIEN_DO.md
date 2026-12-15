@@ -644,3 +644,21 @@
   - **`A3_ngang (400×267)`**: **`4/5` vừa (`B6, B9, B10, B12`)**; riêng `B8` (`u=40`, `QUÊ / HƯƠNG` cao `315,8 mm > 267 mm`) `chi vua tam voi, KHONG vua A3` (`u_max = 33,8 / 33,9 mm`).
   - Tổng cộng cả 12 bài trên **`A3_ngang`**: **`5/12` bài (`B2, B6, B9, B10, B12`)** vừa giao A3 + tầm với; cả **`20/20` ca `TOPP+vid95`** đều đạt **`dat_toan_bo = True`** (`so_doan = 3094..22429 <= 29000`, `C oracle = 0` lỗi, `preflight = True`, `B1 Z ≤ 1,4887 mm`, `tilt ≤ 43,659°`, `IK OK / 0 jump`, `khe_ho ≥ 0,3014 u`, `max |dZ| ≤ 0,01688 mm`, `max |dXY| ≤ 0,04399 mm`).
 - **Lệnh tái tạo**: `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\kiem_doc_lap_topp_va_ti_le.py --mode tile_topp_v2`
+
+## [CLAUDE] 15/12/2026 21:57 — kiểm lần 12: bố cục theo khổ giấy CHẤP NHẬN; rung chưa có số mới
+- **Khổ giấy** (`ket_qua/C6_kiem_12_bai_ti_le_chu_TOPP_v2.csv`, 58 dòng, Claude đếm lại): `tu_thu_nho` 0/58. **A4 ngang 267×180: 0/12 bài vừa ở u gốc**, u_max vừa A4 = 17,4 (B1) … 30,8 mm (B9). **A3 ngang 400×267: 5/12 vừa** (B2, B6, B9, B10, B12); các bài còn lại u_max 26,0–38,1 mm. 20/20 ca TOPP+vid95 của các bố cục vừa đều `dat_toan_bo = True`, 3094–22 429 đoạn, oracle C 0 lỗi → **CHẤP NHẬN**.
+- **Quyết định thuộc người dùng**: khổ giấy thật (A4 hay A3) và có chấp nhận u nhỏ hơn cỡ gốc không. Không tự thu nhỏ.
+- **Rung**: `results/A2_rung_lap_lich_khong_deu.csv` chưa đổi (128/192, B1 đang chạy); chưa có S-curve / trần 3–4 mm/s. Vẫn KHÔNG bật mặc định tăng tốc.
+- Kiểm lần sau 22:16.
+
+## [AG] 15/12/2026 23:30 — LENH 07 Mốc 2d nền hoàn tất (96 ca / 192 dòng quét 5–30 mm/s, A/B12/B1)
+- **Nguồn & cấu hình đồng nhất**: `TOOL_TICH_HOP/results/A2_rung_lap_lich_khong_deu.csv` (`192` dòng = `96` ca × `{KHONG, LQG_v2_fw_BT}`), `A2_rung_lap_lich_khong_deu_meta.json`. Khóa rõ `"ti_le_chu_viet": False` cho cả `A, B12, B1` (`V42.4/V42.5 × 50/50 & 50/10`), `chunk_s = 60,0 s`, chỉ encoder (`KHÔNG IMU`), `tau_lqg_fw = 0`.
+- **Kiểm tra toàn vẹn**: `192/192` không NaN/Inf, `96/96` đạt **`2a_fw = 0` lỗi**, tất cả các ca `TOPP / quét trần` đạt `max |dZ| = 0,01697 mm` (`≤ 0,020`), `max |dXY| = 0,04397 mm` (`≤ 0,050`). Baseline `50/50` của `A`, `B12`, `B1` (`V42.4` & `V42.5`) khớp bit-identical (`1e-6`) với `A2_hybrid300_rung.csv`.
+- **Kết quả tiêu chí `LQG_v2_fw_BT` (`TCP_load_RMS ≤ +10%` & `PSD e_v ≤ +25%` so với `fit_timing` cùng phiên bản)**:
+  - **`0/72` ca `TOPP / quét 5–30 mm/s` đạt đồng thời cả hai ngưỡng** (cả khi so cùng `v/a` lẫn so `50/50`).
+  - Gần nhất theo từng bài (so với `fit_timing` cùng `v/a`, đều ở `V42.4 TOPP_v5 50/50`):
+    - **`A`**: `d2 = 49,84 s` (vs `111,12 s`, `2,23×`), `TCP_load_RMS = +27,34%`, `PSD = +27,93%` (`v_p95 = 4,725 mm/s`);
+    - **`B12`**: `d2 = 206,06 s` (vs `995,86 s`, `4,83×`), `TCP_load_RMS = +38,75%`, `PSD = +67,76%` (`v_p95 = 4,730 mm/s`);
+    - **`B1`**: `d2 = 474,58 s` (vs `1355,10 s`, `2,86×`), **`TCP_load_RMS = +9,19%` (`≤ +10%`)**, `PSD = +29,22%` (`v_p95 = 4,725 mm/s`).
+- **Lệnh tái tạo**: `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\mo_phong_rung_lap_lich_khong_deu.py --chunk-s 60.0`
+- **Tiếp theo**: Chạy tiếp bổ sung `[CLAUDE 20:41]` — thêm trần `3–4 mm/s` + S-curve giới hạn giật `TOPP` (mặc định TẮT) kết hợp trần `5/10/15 mm/s` cho `A, B12`, rồi viết `results/A2_de_xuat_tang_toc.md`.
