@@ -1,0 +1,45 @@
+BÁO CÁO ĐỐI CHIẾU CẤU TRÚC: E:\file_excel_bang_chu.zip (MẪU) vs BỘ MỚI CỠ 60 MM (V42.5)
+=========================================================================================
+Zip mẫu (CHỈ ĐỌC) : E:\file_excel_bang_chu.zip (SHA256=28181314539fd4d99326e37e56a22ed20662a5b8726bd7290500e9893e561266)
+Thư mục mới       : E:\GitHub\DATN_v1\TOOL_TICH_HOP\ket_qua\bang_chu_excel_co60\file_excel_bang_chu
+Số file .xlsx mẫu : 34 | Số file .xlsx mới : 34
+Sheet mẫu vs mới  : ['QUY_DAO'] == ['QUY_DAO'] (khớp 34/34)
+Tiêu đề 7 cột     : ['x (mm)', 'y (mm)', 'z (mm)', 'rx (độ)', 'ry (độ)', 'rz (độ)', 't (s)'] (khớp 34/34)
+Số chữ số / định  : '0.000000', font Helvetica Neue 10pt, freeze_panes='A2', col width=16.0
+
+Tên file         | Sheet   | Cột | Dòng mẫu | Dòng mới | Cao (mm)  | Đọc ngược dXYZ
+----------------------------------------------------------------------------------
+A.xlsx           | QUY_DAO |   7 |      120 |      104 |      60.0 | 5.68e-14      
+B.xlsx           | QUY_DAO |   7 |       55 |       64 |     150.0 | 5.68e-14      
+C.xlsx           | QUY_DAO |   7 |       65 |       69 |      60.0 | 5.68e-14      
+D.xlsx           | QUY_DAO |   7 |       74 |       86 |     120.0 | 5.68e-14      
+DAU_HOI.xlsx     | QUY_DAO |   7 |       50 |      165 |      30.0 | 5.68e-14      
+DAU_HUYEN.xlsx   | QUY_DAO |   7 |       54 |      122 |      16.4 | 5.68e-14      
+DAU_NANG.xlsx    | QUY_DAO |   7 |      102 |      150 |      13.2 | 5.68e-14      
+DAU_NGA.xlsx     | QUY_DAO |   7 |       99 |      184 |      14.7 | 5.68e-14      
+DAU_SAC.xlsx     | QUY_DAO |   7 |       45 |      145 |      26.7 | 5.68e-14      
+E.xlsx           | QUY_DAO |   7 |       66 |       73 |      60.0 | 5.68e-14      
+G.xlsx           | QUY_DAO |   7 |       81 |       83 |     150.0 | 5.68e-14      
+H.xlsx           | QUY_DAO |   7 |       74 |       76 |     150.0 | 5.68e-14      
+I.xlsx           | QUY_DAO |   7 |       64 |       72 |      60.0 | 5.68e-14      
+K.xlsx           | QUY_DAO |   7 |      112 |      102 |     150.0 | 5.68e-14      
+L.xlsx           | QUY_DAO |   7 |       42 |       55 |     150.0 | 5.68e-14      
+M.xlsx           | QUY_DAO |   7 |      101 |       89 |      60.0 | 5.68e-14      
+N.xlsx           | QUY_DAO |   7 |      105 |      101 |      60.0 | 5.68e-14      
+O.xlsx           | QUY_DAO |   7 |       72 |       75 |      60.0 | 5.68e-14      
+P.xlsx           | QUY_DAO |   7 |       76 |       79 |     120.0 | 5.68e-14      
+Q.xlsx           | QUY_DAO |   7 |       53 |       63 |     120.0 | 5.68e-14      
+R.xlsx           | QUY_DAO |   7 |       78 |       82 |      75.0 | 5.68e-14      
+S.xlsx           | QUY_DAO |   7 |       81 |       87 |      75.0 | 5.68e-14      
+T.xlsx           | QUY_DAO |   7 |       78 |       82 |      90.0 | 5.68e-14      
+U.xlsx           | QUY_DAO |   7 |       98 |      100 |      60.0 | 5.68e-14      
+V.xlsx           | QUY_DAO |   7 |       90 |       87 |      60.0 | 5.68e-14      
+X.xlsx           | QUY_DAO |   7 |      132 |      128 |      60.0 | 5.68e-14      
+Y.xlsx           | QUY_DAO |   7 |       98 |       91 |     150.0 | 5.68e-14      
+Â.xlsx           | QUY_DAO |   7 |      162 |      135 |      60.0 | 5.68e-14      
+Ê.xlsx           | QUY_DAO |   7 |      105 |      105 |      60.0 | 5.68e-14      
+Ô.xlsx           | QUY_DAO |   7 |      111 |      101 |      60.0 | 5.68e-14      
+Ă.xlsx           | QUY_DAO |   7 |      143 |      121 |      60.0 | 5.68e-14      
+Đ.xlsx           | QUY_DAO |   7 |      127 |       97 |     120.0 | 5.68e-14      
+Ơ.xlsx           | QUY_DAO |   7 |      129 |      123 |      60.0 | 5.68e-14      
+Ư.xlsx           | QUY_DAO |   7 |      166 |      134 |      60.0 | 5.68e-14      

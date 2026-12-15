@@ -396,11 +396,18 @@ def kiem_tra_quy_dao(
 ) -> KeHoachChay:
     """Chạy kiểm tra khả thi và lập lịch của bảng điều khiển trực tiếp từ QuyDao trong RAM.
 
-    Hỗ trợ 2 bộ lập lịch của giao_dien_dieu_khien_stm32/modules/trajectory.py (KHÔNG qua Excel):
+    Hỗ trợ các bộ lập lịch:
     - 'fit_timing' (mặc định, dt_s=0.02 s): nối Home (d1) + fit_timing trực tiếp trên q_deg (d2) + về Home (d3).
       Khớp số liệu đánh giá C4 và tách rành mạch thời gian viết vs di chuyển.
     - 'excel_cycle' (dt_s=0.03 s): chu trình spline C2 chia bước spacing_mm + tự hạ dt_us=10ms khi góc nhọn.
+    - 'topp_thu_nghiem': lập lịch TOPP+vid95 (thử nghiệm, rung cao hơn fit_timing), chỉ chạy khi chọn tường minh.
     """
+    from .lap_lich_khong_deu import (
+        MAX_SEGMENTS_TIMER4,
+        do_toc_do_video_nguon,
+        lap_ke_hoach_khong_deu,
+    )
+
     qd.validate()
     if part_index is not None:
         parts = qd.tach_cac_phan()
@@ -409,8 +416,10 @@ def kiem_tra_quy_dao(
     else:
         qd_use = qd
 
-    if che_do_lap_lich not in ("fit_timing", "excel_cycle"):
-        raise ValueError(f"che_do_lap_lich phải là 'fit_timing' hoặc 'excel_cycle', nhận '{che_do_lap_lich}'")
+    if che_do_lap_lich not in ("fit_timing", "excel_cycle", "topp_thu_nghiem"):
+        raise ValueError(
+            f"che_do_lap_lich phải là 'fit_timing', 'excel_cycle' hoặc 'topp_thu_nghiem', nhận '{che_do_lap_lich}'"
+        )
 
     mods = _load_giao_dien_modules()
     traj = mods["trajectory"]
@@ -433,12 +442,68 @@ def kiem_tra_quy_dao(
         accels = _normalize_axis_limits(max_accel, "A max STEP/s²")
         a_rps2_eff = float(max(accels)) / MOTOR_STEP_PULSES_PER_REV
 
-    dt_use_s = float(dt_s) if dt_s is not None else (DEFAULT_DT_S if che_do_lap_lich == "fit_timing" else DEFAULT_EXCEL_CYCLE_DT_S)
+    dt_use_s = float(dt_s) if dt_s is not None else (
+        DEFAULT_EXCEL_CYCLE_DT_S if che_do_lap_lich == "excel_cycle" else DEFAULT_DT_S
+    )
     dt_us_cfg = int(round(dt_use_s * 1_000_000.0))
 
     issues: List[str] = []
     warnings: List[str] = []
     info: Dict[str, Any] = {"che_do_lap_lich": che_do_lap_lich, "limits_source": LIMITS_SOURCE}
+
+    ik_meta = qd_use.meta.get("ik") if isinstance(qd_use.meta, dict) else None
+    n_ik_fail = int(ik_meta.get("failed_count", ik_meta.get("n_failed", 0)) or 0) if isinstance(ik_meta, dict) else 0
+    if n_ik_fail > 0:
+        issues.append(f"Quỹ đạo có {n_ik_fail} điểm lỗi IK ngoài tầm với.")
+
+    tl_meta = qd_use.meta.get("ti_le_chu_viet") if isinstance(qd_use.meta, dict) else None
+    cb_giay = tl_meta.get("canh_bao_kho_giay") if isinstance(tl_meta, dict) else None
+    if isinstance(cb_giay, dict) and cb_giay.get("vua_giay") is False:
+        issues.append(str(cb_giay.get("thong_bao") or f"Khối chữ không vừa khổ giấy {cb_giay.get('kho_giay')}."))
+        info["canh_bao_kho_giay"] = cb_giay
+
+    if che_do_lap_lich == "topp_thu_nghiem":
+        try:
+            traj._check_firmware_caps(rates, accels)
+        except Exception as exc:
+            issues.append(str(exc))
+            return _tao_ke_hoach_loi(
+                issues=issues,
+                warnings=warnings,
+                info=info,
+                bu_truoc=bool(bu_truoc),
+                spacing_mm=float(spacing_mm),
+                dt_s=dt_use_s,
+                dt_us_thuc_te=dt_us_cfg,
+                che_do_lap_lich=che_do_lap_lich,
+                v_max_rps=v_rps_eff,
+                a_max_rps2=a_rps2_eff,
+                rates=rates,
+                accels=accels,
+            )
+        vv = do_toc_do_video_nguon(qd_use)
+        v_vid_p95 = float(vv.get("v_video_p95_mm_s", 0.0) or 0.0)
+        v_cap = v_vid_p95 if (np.isfinite(v_vid_p95) and v_vid_p95 > 1e-6) else None
+        kh_topp = lap_ke_hoach_khong_deu(
+            qd_use,
+            bat_co=True,
+            spacing_mm=float(spacing_mm),
+            dt_s=dt_use_s,
+            max_rate=rates,
+            max_accel=accels,
+            bu_truoc=bool(bu_truoc),
+            auto_nang_dt=True,
+            max_segments_file=MAX_SEGMENTS_TIMER4,
+            v_giay_max_mm_s=v_cap,
+        )
+        kh_topp.warnings.insert(0, "Đang dùng TOPP+vid95 (thử nghiệm, rung cao hơn fit_timing).")
+        kh_topp.info["v_video_p95_mm_s"] = v_cap
+        if isinstance(cb_giay, dict) and cb_giay.get("vua_giay") is False:
+            kh_topp.info["canh_bao_kho_giay"] = cb_giay
+        if issues:
+            kh_topp.issues = list(issues) + list(kh_topp.issues)
+            kh_topp.ok = False
+        return kh_topp
 
     try:
         traj._check_firmware_caps(rates, accels)
@@ -458,10 +523,6 @@ def kiem_tra_quy_dao(
             rates=rates,
             accels=accels,
         )
-
-    ik_meta = qd_use.meta.get("ik") if isinstance(qd_use.meta, dict) else None
-    if isinstance(ik_meta, dict) and int(ik_meta.get("n_failed", 0) or 0) > 0:
-        issues.append(f"Quỹ đạo có {ik_meta['n_failed']} điểm lỗi IK ngoài tầm với.")
 
     but_xuong_planned: Optional[np.ndarray] = None
     try:
@@ -527,7 +588,15 @@ def kiem_tra_quy_dao(
             phase_durations_s = tuple(float(x) for x in phase_dur_raw[:3])  # type: ignore[assignment]
             phase_points = tuple(int(x) for x in phase_pts_raw[:3])  # type: ignore[assignment]
     except Exception as exc:
-        issues.append(f"Lỗi lập lịch ({che_do_lap_lich}): {exc}")
+        msg_exc = str(exc)
+        if any(tok in msg_exc.lower() for tok in ("100000", "timer4", "quá nhiều", "max_points", "segment")):
+            info["vuot_timer4"] = True
+            info["goi_y_topp"] = True
+            issues.append(
+                f"Lỗi lập lịch ({che_do_lap_lich}): {msg_exc} — Gợi ý: chọn bộ lập lịch 'TOPP (thử nghiệm, rung cao hơn)'."
+            )
+        else:
+            issues.append(f"Lỗi lập lịch ({che_do_lap_lich}): {msg_exc}")
         return _tao_ke_hoach_loi(
             issues=issues,
             warnings=warnings,
@@ -612,6 +681,16 @@ def kiem_tra_quy_dao(
     )
     issues.extend(adv_issues)
     warnings.extend(adv_warnings)
+
+    info["max_segments_timer4"] = int(MAX_SEGMENTS_TIMER4)
+    if len(segments) > MAX_SEGMENTS_TIMER4:
+        info["vuot_timer4"] = True
+        info["goi_y_topp"] = True
+        msg_t4 = (
+            f"Vượt giới hạn Timer4 STM32 ({len(segments)} > {MAX_SEGMENTS_TIMER4} đoạn MOVE). "
+            f"Gợi ý: chọn bộ lập lịch 'TOPP (thử nghiệm, rung cao hơn)'."
+        )
+        warnings.append(msg_t4)
 
     if but_xuong_planned is None:
         but_xuong_planned = _uoc_luong_but_xuong_planned(mods, points_goc, qd_use, phase_points)
@@ -1381,7 +1460,8 @@ def tao_quy_dao_kem_hien_thi(
 
     from . import ghep_chu as gc_mod
 
-    mods = gc_mod._load_xu_ly_anh_modules()
+    phien_ban = gc_mod._chuan_hoa_phien_ban((cfg or {}).get("phien_ban_xu_ly_anh"))
+    mods = gc_mod._load_xu_ly_anh_modules(phien_ban)
     rc = mods["robot_compose"]
     rde = mods["robot_d1_export"]
     d1p = mods["d1_preview"]
@@ -1463,19 +1543,28 @@ def tao_quy_dao_kem_hien_thi(
 
     cfg_used = dict((qd.meta or {}).get("cfg") or {})
     tl_meta = (qd.meta or {}).get("ti_le_chu_viet") or {}
-    t_rp = captured.get("T_robot_paper") or tl_meta.get("T_robot_paper")
-    ptd = captured.get("processed_true_dense")
-    if ptd is None or len(ptd) < 2:
+    dung_ti_le = bool(tl_meta.get("bat"))
+    if dung_ti_le:
+        # Khi bật tỉ lệ chữ tiếng Việt QĐ 31/2002, bỏ qua toàn bộ captured đơn ký tự chưa co giãn
+        t_rp = tl_meta.get("T_robot_paper")
         ptd = np.column_stack([qd.xyz_mm, qd.rpy_deg, qd.t_s])
+    else:
+        t_rp = captured.get("T_robot_paper") or tl_meta.get("T_robot_paper")
+        ptd = captured.get("processed_true_dense")
+        if ptd is None or len(ptd) < 2:
+            ptd = np.column_stack([qd.xyz_mm, qd.rpy_deg, qd.t_s])
 
     z_surf_ref = rde.paper_plane_z_at(ptd[:, 0], ptd[:, 1], cfg_used) + rde.effective_z_offset_mm(cfg_used)
     press_ref = np.maximum(z_surf_ref - ptd[:, 2], 0.0)
     but_xuong_ref = ptd[:, 2] < (z_surf_ref - 0.01)
     width_mm_ref = np.where(but_xuong_ref, np.asarray(ep.width_from_press(press_ref), dtype=np.float64), 0.0)
 
-    adj_mask_ref = captured.get("adj_comb_ref")
-    if adj_mask_ref is None or len(adj_mask_ref) != len(ptd):
+    if dung_ti_le:
         adj_mask_ref = np.zeros(len(ptd), dtype=bool)
+    else:
+        adj_mask_ref = captured.get("adj_comb_ref")
+        if adj_mask_ref is None or len(adj_mask_ref) != len(ptd):
+            adj_mask_ref = np.zeros(len(ptd), dtype=bool)
 
     s_ref_mm = np.concatenate(
         [[0.0], np.cumsum(np.linalg.norm(np.diff(ptd[:, :3], axis=0), axis=1))]
@@ -1484,28 +1573,40 @@ def tao_quy_dao_kem_hien_thi(
     # Ánh xạ s_nodes_mm và mặt nạ nút chỉnh 2a/2c lên các nút d1 xuất (qd.xyz_mm)
     idx_on_ref = np.flatnonzero(but_xuong_ref)
     adj_mask_nodes = np.zeros(len(qd), dtype=bool)
-    if len(idx_on_ref):
+    if (not dung_ti_le) and len(idx_on_ref):
         tree_on = cKDTree(ptd[idx_on_ref, :3])
         d_on, near_sub = tree_on.query(qd.xyz_mm, k=1)
         idx_near = idx_on_ref[near_sub]
         adj_mask_nodes = np.asarray(qd.but_xuong, dtype=bool) & (d_on <= 1.8) & adj_mask_ref[idx_near]
 
-    tree_all = cKDTree(ptd[:, :3])
-    _, near_all = tree_all.query(qd.xyz_mm, k=1)
-    s_nodes_mm = s_ref_mm[near_all]
-
-    actual_curve = captured.get("actual_curve") or {}
-    robot_xyz = actual_curve.get("xyz")
-    robot_curve_data = real_curve_data(actual_curve) if actual_curve else None
-    if robot_curve_data is not None and len(robot_curve_data) >= 2:
-        robot_curve_xyz = np.asarray(robot_curve_data[:, :3], dtype=np.float64)
-        robot_curve_rpy_deg = np.asarray(robot_curve_data[:, 3:6], dtype=np.float64)
-    elif robot_xyz is not None and len(robot_xyz) >= 2:
-        robot_curve_xyz = np.asarray(robot_xyz, dtype=np.float64)
-        robot_curve_rpy_deg = None
-    else:
+    if dung_ti_le:
+        s_nodes_mm = s_ref_mm.copy()
         robot_curve_xyz = qd.xyz_mm.copy()
         robot_curve_rpy_deg = qd.rpy_deg.copy()
+        b1_z_max = (qd.meta.get("compose_summary") or {}).get("b1_z_max_mm")
+        b1_out = {"status": "OK", "z_mm": {"p95": float(b1_z_max), "max": float(b1_z_max)}} if b1_z_max is not None else {}
+        b3x_out: Dict[str, Any] = {}
+        d1_rep_out: Dict[str, Any] = {}
+    else:
+        tree_all = cKDTree(ptd[:, :3])
+        _, near_all = tree_all.query(qd.xyz_mm, k=1)
+        s_nodes_mm = s_ref_mm[near_all]
+
+        actual_curve = captured.get("actual_curve") or {}
+        robot_xyz = actual_curve.get("xyz")
+        robot_curve_data = real_curve_data(actual_curve) if actual_curve else None
+        if robot_curve_data is not None and len(robot_curve_data) >= 2:
+            robot_curve_xyz = np.asarray(robot_curve_data[:, :3], dtype=np.float64)
+            robot_curve_rpy_deg = np.asarray(robot_curve_data[:, 3:6], dtype=np.float64)
+        elif robot_xyz is not None and len(robot_xyz) >= 2:
+            robot_curve_xyz = np.asarray(robot_xyz, dtype=np.float64)
+            robot_curve_rpy_deg = None
+        else:
+            robot_curve_xyz = qd.xyz_mm.copy()
+            robot_curve_rpy_deg = qd.rpy_deg.copy()
+        b1_out = captured.get("b1") or {}
+        b3x_out = captured.get("b3x") or {}
+        d1_rep_out = captured.get("d1_curve_report") or {}
 
     hien_thi = {
         "T_robot_paper": t_rp,
@@ -1518,8 +1619,8 @@ def tao_quy_dao_kem_hien_thi(
         "s_nodes_mm": s_nodes_mm,
         "robot_curve_xyz": robot_curve_xyz,
         "robot_curve_rpy_deg": robot_curve_rpy_deg,
-        "b1": captured.get("b1") or {},
-        "b3x": captured.get("b3x") or {},
-        "d1_curve_report": captured.get("d1_curve_report") or {},
+        "b1": b1_out,
+        "b3x": b3x_out,
+        "d1_curve_report": d1_rep_out,
     }
     return qd, hien_thi

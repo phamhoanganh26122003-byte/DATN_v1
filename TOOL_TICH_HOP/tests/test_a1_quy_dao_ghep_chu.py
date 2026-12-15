@@ -152,8 +152,14 @@ class TestGhepChu(unittest.TestCase):
             letter_disk_cache=False,
         )
 
-        # 1) Tao bang tao_quy_dao (trong bo nho, phien ban mac dinh hien hanh)
-        qd = tao_quy_dao("HOA QUẢ", co_chu_mm=40.0, khoang_chu=8.0, khoang_dong=15.0)
+        # 1) Tao bang tao_quy_dao (tat ti_le_chu_viet de doi chieu truc tiep moc Excel V42.4 cu <= 1e-6)
+        qd = tao_quy_dao(
+            "HOA QUẢ",
+            co_chu_mm=40.0,
+            khoang_chu=8.0,
+            khoang_dong=15.0,
+            cfg={"ti_le_chu_viet": False},
+        )
         qd.validate(check_consecutive_xyz=True, check_joint_limits=True)
         self.assertIsNotNone(qd.q_deg)
         self.assertTrue(qd.meta["ik"]["ok"])

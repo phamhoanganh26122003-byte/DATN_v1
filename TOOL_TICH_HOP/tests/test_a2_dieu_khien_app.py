@@ -108,7 +108,9 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
             self.assertEqual(len(kh.prepacked_payloads), kh.n_segments)
             self.assertTrue(all(len(p) == 28 for p in kh.prepacked_payloads))
 
-            kh_c4 = kiem_tra_quy_dao(qd, v_max_rps=50.0, a_max_rps2=50.0, bu_truoc=False)
+            # Mốc C4 (111.12 s) được đo trên quỹ đạo chữ "A" gốc trước khi bật mặc định tỉ lệ chữ Việt
+            qd_c4 = tao_quy_dao("A", co_chu_mm=40.0, cfg={"ti_le_chu_viet": False})
+            kh_c4 = kiem_tra_quy_dao(qd_c4, v_max_rps=50.0, a_max_rps2=50.0, bu_truoc=False)
             self.assertTrue(kh_c4.ok)
             self.assertAlmostEqual(kh_c4.phase_durations_s[1], 111.12, delta=0.05)
 
@@ -256,6 +258,9 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
             self.assertEqual(ui.var_baud.get(), "460800")
             self.assertEqual(ui.var_vmax_rps.get(), "50")
             self.assertEqual(ui.var_amax_rps2.get(), "10")
+            self.assertEqual(ui.var_plan_mode.get(), ui.PLAN_FIT_LABEL)
+            self.assertIn(ui.PLAN_TOPP_LABEL, list(ui.cmb_plan_mode["values"]))
+            self.assertTrue(hasattr(ui, "var_he_so_rong"))
             self.assertEqual(ui.var_gains_profile.get(), ui.GAINS_V2_LABEL)
             self.assertEqual(ui.var_view_frame.get(), "reading")
             self.assertIn("lqg_gains_v2.h", ui.var_gains_info.get())
@@ -282,11 +287,14 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
                 self._kiem_hien_thi_theo_phien_ban(version, _cam_excel, openpyxl)
 
     def _kiem_hien_thi_theo_phien_ban(self, version, _cam_excel, openpyxl):
+        # Kiểm mặt nạ nút chỉnh 2a & b3x của luồng compose_text gốc V42.4/V42.5 (trước bước co giãn tỉ lệ)
         with (
             patch.object(openpyxl, "Workbook", side_effect=_cam_excel),
             patch.object(openpyxl, "load_workbook", side_effect=_cam_excel),
         ):
-            qd, ht = tao_quy_dao_kem_hien_thi("A", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": version})
+            qd, ht = tao_quy_dao_kem_hien_thi(
+                "A", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": version, "ti_le_chu_viet": False}
+            )
 
         ptd = ht["processed_true_dense"]
         self.assertGreater(len(ptd), len(qd))
@@ -340,7 +348,8 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
             getattr(vp, "_IK_CACHE", {}).clear()
         gc.collect()
 
-        qd = tao_quy_dao("A", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": version})
+        # Đối chiếu với C4_so_sanh*.csv & C4_meta_V425.json khóa SHA256 theo chữ "A" trước khi bật mặc định tỉ lệ chữ
+        qd = tao_quy_dao("A", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": version, "ti_le_chu_viet": False})
         self.assertEqual(qd.meta["phien_ban_xu_ly_anh"], version)
         c4_csv = TOOL_ROOT / "results" / ("C4_so_sanh.csv" if version == "V42.4" else "C4_so_sanh_V425.csv")
         baseline_meta = None

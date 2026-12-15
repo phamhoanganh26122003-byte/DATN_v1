@@ -24,10 +24,26 @@ E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\app.py --captur
 ```
 
 ### Tóm tắt 4 tab trên giao diện
-1. **Tab 1 — Ghép chữ & Xem trước**: nhập chuỗi chữ tiếng Việt (không giới hạn A4/A3, phụ thuộc tầm với & IK), cỡ chữ `mm`, kiểm tra số nét, số điểm, trạng thái IK. Mọi dữ liệu nằm hoàn toàn trong RAM (`QuyDao`), không ghi Excel trung gian.
-2. **Tab 2 — Điều khiển & Khả thi**: chạy bộ lập lịch `giao_dien_dieu_khien_stm32/modules/trajectory.py` (`fit_timing` mặc định hoặc `excel_cycle`), giới hạn từ `giao_dien`/firmware (baud mặc định **460800**, trần firmware `50000` STEP/s và `20000` STEP/s²), đóng gói khung ARM/MOVE/SET_CTRL_MODE (`=22`). Mặc định mở ở **chế độ GIẢ LẬP (không mở cổng COM)**, `mode = 0 (KHONG)`, `ap_dung = 0`, `bu_truoc = TẮT`.
+1. **Tab 1 — Ghép chữ & Xem trước**: mặc định cố định **bật tỉ lệ chữ tiếng Việt (QĐ 31/2002)** với khổ giấy **FREE** (không giới hạn A4/A3, kiểm tra tầm với & IK robot; vượt tầm với sẽ cảnh báo đỏ + gợi ý `u_max` và số dòng, **không tự thu nhỏ**). Người dùng đặt **Chiều cao chữ (`a/o = 1u`, mm)**, **Chiều rộng chữ (hệ số ngang, trống = `1,0`)**, **Khoảng cách chữ (`0,3u`)**, **Khoảng cách từ (`1u`)**, **Khoảng cách dòng (`5u`)**, tâm/mặt giấy. Mọi dữ liệu nằm hoàn toàn trong RAM (`QuyDao`), không ghi Excel trung gian.
+2. **Tab 2 — Điều khiển & Khả thi**: chạy bộ lập lịch `giao_dien_dieu_khien_stm32/modules/trajectory.py` (`fit_timing` mặc định hoặc `excel_cycle`) và tùy chọn **`TOPP (thử nghiệm, rung cao hơn)`** (khi `fit_timing` vượt giới hạn 29.000 đoạn của Timer4, giao diện cảnh báo đỏ và gợi ý chuyển TOPP). Giới hạn từ `giao_dien`/firmware (baud mặc định **460800**, trần firmware `50000` STEP/s và `20000` STEP/s²), đóng gói khung ARM/MOVE/SET_CTRL_MODE (`=22`). Mặc định mở ở **chế độ GIẢ LẬP (không mở cổng COM)**, `mode = 0 (KHONG)`, `ap_dung = 0`, `bu_truoc = TẮT`.
 3. **Tab 3 — LQR / LQG & Bù trước**: chạy mô phỏng 3 chế độ `KHONG`, `LQR (v2)`, `LQG_v2_fw(tau=0)` (có/không `bu_truoc`) trên chính quỹ đạo đã lập lịch, hiển thị `TCP_load` và `TCP_enc`.
 4. **Tab 4 — Thực nghiệm & So sánh**: nạp nhiều file `run_*.jsonl` (type 21 schema 1/2 hoặc type 20 cũ, không IMU) để đối chứng các lần chạy bằng cùng bộ chỉ số với mô phỏng.
+
+---
+
+## Tỉ lệ chữ tiếng Việt (QĐ 31/2002/QĐ-BGDĐT)
+
+- **Mặc định cố định trên giao diện**: chiều cao chữ nhập trên tool là `1 u` (= chiều cao nhóm `a, ă, â, c, e, ê, i, m, n, o, ô, ơ, u, ư, v, x`). Các chữ còn lại tự nhân theo bảng `TOOL_TICH_HOP/configs/ti_le_chu_viet.json`:
+  - `r, s`: `1,25 u` | `t`: `1,5 u` | `d, đ`: `2 u` | `p, q`: `2 u` (trên `1 u`, xuống `1 u`).
+  - `b, h, k, l`: cao theo tham số `he_so_chu_cao_u` trong JSON (mặc định **`2,5 u`**; có thể chỉnh thành `2,17 u` trong JSON nếu cần).
+  - `g, y`: tổng cao `he_so_chu_cao_u` (trên `1 u`, xuống `he_so_chu_cao_u - 1 u`, mặc định xuống `1,5 u`).
+  - Dấu thanh: đặt trong ô `0,5 u × 0,5 u` (dấu nặng `≤ 0,22 u`).
+- **Lưới ô li & đồ thị**: 1 ô li = `0,5 u`, vẽ đường kẻ chân `0 (chân)`, dòng `1u`, đường `he_so_chu_cao_u` (mặc định `2,5u`) trên đồ thị Tab 1.
+- **Chiều rộng chữ & khoảng cách**:
+  - `Chiều rộng chữ` để trống = `1,0` (co giãn **đồng dạng** XY, giữ nguyên độ sâu Z, RPY và thứ tự/chiều nét). Đặt giá trị khác `1,0` sẽ co giãn riêng trục **X trong mặt giấy** (không đồng dạng) và vẫn giữ nguyên Z, RPY, thứ tự/chiều nét, qua kiểm tra IK.
+  - `Khoảng cách chữ`, `Khoảng cách từ`, `Khoảng cách dòng` để trống sẽ tự tính lần lượt là **`0,3 u`**, **`1 u`**, **`5 u`**.
+- **Khổ giấy mặc định `FREE`**: không ép thu nhỏ theo A4/A3; kiểm tra tầm với robot + IK `dh_nghich.py`, nếu vượt sẽ tô đỏ cảnh báo và gợi ý `u_max` cùng số dòng.
+- *(Ghi chú kỹ thuật CLI/test)*: khi cần đối chiếu các mốc số liệu V42.4 cũ trước khi bật tỉ lệ chữ, có thể truyền `cfg={"ti_le_chu_viet": False}` hoặc biến môi trường `TOOL_TICH_HOP_TI_LE_CHU_VIET=0`.
 
 ---
 

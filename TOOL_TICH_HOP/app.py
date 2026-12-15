@@ -36,6 +36,7 @@ matplotlib.use("TkAgg")
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.collections import LineCollection
 from matplotlib.figure import Figure
+from matplotlib.patches import Rectangle
 import numpy as np
 
 TOOL_ROOT = Path(__file__).resolve().parent
@@ -76,7 +77,6 @@ from tich_hop.lqg.gains import (
 )
 from tich_hop.quy_dao import QuyDao
 from tich_hop.stm32_link import CHE_DO
-from tich_hop.ti_le_chu_viet import lay_che_do_ti_le_chu_viet_mac_dinh
 
 
 def _parse_float(text: str, label: str, default: Optional[float] = None) -> Optional[float]:
@@ -96,6 +96,7 @@ class AppTichHop:
     GAINS_V1_LABEL = "v1 gốc (lqg_gains.h — đối chiếu)"
     PLAN_FIT_LABEL = "fit_timing (d1+d2+d3, dt=20ms — khớp C4)"
     PLAN_EXCEL_LABEL = "excel_cycle (spline C2, dt tự hạ 10ms)"
+    PLAN_TOPP_LABEL = "TOPP (thử nghiệm, rung cao hơn)"
 
     def __init__(self, root: Optional[tk.Tk] = None, *, raise_errors: bool = False) -> None:
         self.root = root or tk.Tk()
@@ -132,16 +133,16 @@ class AppTichHop:
         messagebox.showerror(title, str(exc))
 
     def _init_vars(self) -> None:
-        # Tab Ghép chữ
+        # Tab Ghép chữ (mặc định cố định bật tỉ lệ chữ Việt QĐ 31/2002, khổ giấy FREE)
         self.var_chuoi = tk.StringVar(value="HOA")
         self.var_co_chu = tk.StringVar(value="40")
-        self.var_kc_chu = tk.StringVar(value="8")
-        self.var_kc_dong = tk.StringVar(value="15")
+        self.var_he_so_rong = tk.StringVar(value="")
+        self.var_kc_chu = tk.StringVar(value="")
+        self.var_kc_tu = tk.StringVar(value="")
+        self.var_kc_dong = tk.StringVar(value="")
         self.var_giay_x = tk.StringVar(value="")
         self.var_giay_y = tk.StringVar(value="")
         self.var_giay_z = tk.StringVar(value="")
-        self.var_kho_giay = tk.StringVar(value="FREE")
-        self.var_ti_le_chu_viet = tk.BooleanVar(value=lay_che_do_ti_le_chu_viet_mac_dinh())
 
         self.var_spacing = tk.StringVar(value=f"{DEFAULT_SPACING_MM:.1f}")
         self.var_vmax_rps = tk.StringVar(value=f"{DEFAULT_VMAX_RPS:g}")
@@ -182,6 +183,7 @@ class AppTichHop:
 
         banner = ttk.Frame(self.root, padding=(10, 5))
         banner.pack(fill=tk.X)
+        self.lbl_banner_kh: Optional[ttk.Label] = None
         for var in (
             self.var_banner_conn,
             self.var_banner_qd,
@@ -190,6 +192,8 @@ class AppTichHop:
         ):
             lbl = ttk.Label(banner, textvariable=var, relief=tk.GROOVE, padding=(8, 3))
             lbl.pack(side=tk.LEFT, padx=4, fill=tk.X, expand=True)
+            if var is self.var_banner_kh:
+                self.lbl_banner_kh = lbl
 
         self.notebook = ttk.Notebook(self.root)
         self.notebook.pack(fill=tk.BOTH, expand=True, padx=8, pady=(0, 8))
@@ -221,22 +225,18 @@ class AppTichHop:
 
         fields = [
             ("Chuỗi ký tự:", self.var_chuoi),
-            ("Cỡ chữ (mm):", self.var_co_chu),
-            ("Khoảng chữ (mm):", self.var_kc_chu),
-            ("Khoảng dòng (mm):", self.var_kc_dong),
+            ("Chiều cao chữ (a/o, mm):", self.var_co_chu),
+            ("Chiều rộng chữ (hệ số, trống=1,0):", self.var_he_so_rong),
+            ("Khoảng cách chữ (mm, trống=0,3u):", self.var_kc_chu),
+            ("Khoảng cách từ (mm, trống=1u):", self.var_kc_tu),
+            ("Khoảng cách dòng (mm, trống=5u):", self.var_kc_dong),
             ("Tâm giấy X (trống=mặc định):", self.var_giay_x),
             ("Tâm giấy Y (trống=mặc định):", self.var_giay_y),
             ("Mặt giấy Z (trống=mặc định):", self.var_giay_z),
-            ("Khổ giấy (FREE/A4/A3):", self.var_kho_giay),
         ]
         for r, (text, var) in enumerate(fields):
             ttk.Label(grp_in, text=text).grid(row=r, column=0, sticky=tk.W, pady=1)
-            ttk.Entry(grp_in, textvariable=var, width=16).grid(row=r, column=1, sticky=tk.EW, padx=(6, 0), pady=1)
-        ttk.Checkbutton(
-            grp_in,
-            text="Tỉ lệ chữ tiếng Việt (QĐ 31/2002, cỡ = 1u)",
-            variable=self.var_ti_le_chu_viet,
-        ).grid(row=len(fields), column=0, columnspan=2, sticky=tk.W, pady=(3, 1))
+            ttk.Entry(grp_in, textvariable=var, width=15).grid(row=r, column=1, sticky=tk.EW, padx=(6, 0), pady=1)
         grp_in.columnconfigure(1, weight=1)
 
         grp_plan = ttk.LabelFrame(left, text="Tham số lập lịch & giới hạn (giao_dien / FW v31)", padding=6)
@@ -275,13 +275,14 @@ class AppTichHop:
         )
 
         ttk.Label(grp_plan, text="Bộ lập lịch:").grid(row=6, column=0, sticky=tk.W, pady=2)
-        ttk.Combobox(
+        self.cmb_plan_mode = ttk.Combobox(
             grp_plan,
             textvariable=self.var_plan_mode,
-            values=(self.PLAN_FIT_LABEL, self.PLAN_EXCEL_LABEL),
+            values=(self.PLAN_FIT_LABEL, self.PLAN_EXCEL_LABEL, self.PLAN_TOPP_LABEL),
             state="readonly",
             width=26,
-        ).grid(row=6, column=1, sticky=tk.EW, padx=(6, 0), pady=2)
+        )
+        self.cmb_plan_mode.grid(row=6, column=1, sticky=tk.EW, padx=(6, 0), pady=2)
 
         ttk.Checkbutton(
             grp_plan,
@@ -300,6 +301,7 @@ class AppTichHop:
         grp_info = ttk.LabelFrame(left, text="Thông tin quỹ đạo & tách thời gian", padding=5)
         grp_info.pack(fill=tk.BOTH, expand=True)
         self.txt_ghep_info = scrolledtext.ScrolledText(grp_info, height=11, width=42, wrap=tk.WORD, font=("Consolas", 8))
+        self.txt_ghep_info.tag_configure("warn_red", foreground="#B91C1C", font=("Consolas", 8, "bold"))
         self.txt_ghep_info.pack(fill=tk.BOTH, expand=True)
 
         # Cột phải: đường chữ + RPY theo cung + bảng B1/B3x
@@ -488,35 +490,87 @@ class AppTichHop:
         if is_reading and tl_meta.get("bat"):
             u_mm = float(tl_meta.get("u_mm", 40.0))
             o_li = float(tl_meta.get("o_li_mm", 0.5 * u_mm))
-            blk = tl_meta.get("block_box_read_mm") or [float(n_xy[:, 0].min()), float(n_xy[:, 1].min()), float(n_xy[:, 0].max()), float(n_xy[:, 1].max())]
+            blk = tl_meta.get("block_box_read_mm") or [
+                float(n_xy[:, 0].min()),
+                float(n_xy[:, 1].min()),
+                float(n_xy[:, 0].max()),
+                float(n_xy[:, 1].max()),
+            ]
             x_min_g = float(blk[0]) - 0.5 * u_mm
             x_max_g = float(blk[2]) + 0.75 * u_mm
             # Lưới đứng cách đều 1 ô li (0,5u)
             if o_li > 1e-6:
                 gx = np.arange(math.floor(x_min_g / o_li) * o_li, x_max_g + 0.5 * o_li, o_li)
                 for xv in gx:
-                    ax.axvline(float(xv), color="#B4C6E7", linewidth=0.55, alpha=0.6, zorder=0)
-            duong_u = tl_meta.get("cac_duong_luoi_u") or [-1.5, -1.0, 0.0, 1.0, 1.25, 1.5, 2.0, 2.5]
+                    ax.axvline(float(xv), color="#CBD5E1", linewidth=0.6, alpha=0.72, zorder=0)
+
+            h_cao_u = float(tl_meta.get("he_so_chu_cao_u", 2.5))
+            duong_u_raw = list(tl_meta.get("cac_duong_luoi_u") or [-1.5, -1.0, 0.0, 1.0, 1.25, 1.5, 2.0, 2.5])
+            duong_u = sorted(set(duong_u_raw + [-0.5, 0.5]))
+            lbl_moc = {round(1.0 - h_cao_u, 4), -1.0, 0.0, 1.0, 1.25, 1.5, 2.0, round(h_cao_u, 4)}
             for b_idx, y_base in enumerate(tl_meta.get("baselines_read_y_mm") or []):
                 for lv in duong_u:
-                    y_lv = float(y_base) - float(lv) * u_mm
-                    is_base = abs(float(lv)) < 1e-9
-                    is_half_grid = abs((float(lv) / 0.5) - round(float(lv) / 0.5)) < 1e-6
-                    col_l = "#2F5597" if is_base else ("#8FAADC" if is_half_grid else "#D9A74A")
-                    lw_l = 1.25 if is_base else 0.75
-                    ls_l = "-" if is_half_grid else "--"
-                    ax.axhline(y_lv, color=col_l, linewidth=lw_l, linestyle=ls_l, alpha=0.8, zorder=0)
-                    if b_idx == 0:
-                        lbl_lv = "0 (chân)" if is_base else f"{float(lv):g}u"
-                        ax.text(x_max_g, y_lv, f" {lbl_lv}", fontsize=6.5, color=col_l, va="center", ha="left")
+                    lv_f = float(lv)
+                    y_lv = float(y_base) - lv_f * u_mm
+                    is_base = abs(lv_f) < 1e-9
+                    is_1u = abs(lv_f - 1.0) < 1e-9
+                    is_25u = abs(lv_f - h_cao_u) < 1e-6
+                    is_half_grid = abs((lv_f / 0.5) - round(lv_f / 0.5)) < 1e-6
+                    if is_base:
+                        col_l, lw_l, ls_l, alp = "#1D4ED8", 1.65, "-", 0.92
+                    elif is_1u:
+                        col_l, lw_l, ls_l, alp = "#2563EB", 1.20, "-", 0.88
+                    elif is_25u:
+                        col_l, lw_l, ls_l, alp = "#059669", 1.20, "-", 0.88
+                    elif is_half_grid:
+                        col_l, lw_l, ls_l, alp = "#93C5FD", 0.72, "-", 0.78
+                    else:
+                        col_l, lw_l, ls_l, alp = "#D97706", 0.80, "--", 0.85
+                    ax.axhline(y_lv, color=col_l, linewidth=lw_l, linestyle=ls_l, alpha=alp, zorder=0)
+                    if b_idx == 0 and any(abs(lv_f - m) < 1e-6 for m in lbl_moc):
+                        lbl_lv = "0 (chân)" if is_base else f"{lv_f:g}u"
+                        fw_l = "bold" if (is_base or is_1u or is_25u) else "normal"
+                        ax.text(x_max_g, y_lv, f" {lbl_lv}", fontsize=6.8, fontweight=fw_l, color=col_l, va="center", ha="left")
+
+            # Khung vùng viết khi chọn khổ giấy A4/A3
+            kg_cur = str(tl_meta.get("kho_giay") or "FREE").upper()
+            vung_viet = tl_meta.get("vung_viet_mm")
+            if kg_cur in ("A4", "A3") and isinstance(vung_viet, (list, tuple)) and len(vung_viet) == 2:
+                vw, vh = float(vung_viet[0]), float(vung_viet[1])
+                vua_g = bool(tl_meta.get("vua_giay", True))
+                box_col = "#16A34A" if vua_g else "#DC2626"
+                rect = Rectangle(
+                    (-0.5 * vw, -0.5 * vh),
+                    vw,
+                    vh,
+                    fill=False,
+                    edgecolor=box_col,
+                    linewidth=1.25,
+                    linestyle="--",
+                    zorder=1,
+                    label=f"Vùng viết {kg_cur} ({vw:.0f}×{vh:.0f}mm)",
+                )
+                ax.add_patch(rect)
 
         ax.autoscale_view()
+        if is_reading and tl_meta.get("bat"):
+            u_mm = float(tl_meta.get("u_mm", 40.0))
+            blk = tl_meta.get("block_box_read_mm") or [float(n_xy[:, 0].min()), float(n_xy[:, 1].min()), float(n_xy[:, 0].max()), float(n_xy[:, 1].max())]
+            cur_x0, cur_x1 = ax.get_xlim()
+            ax.set_xlim(min(cur_x0, float(blk[0]) - 0.65 * u_mm), max(cur_x1, float(blk[2]) + 1.45 * u_mm))
         ax.set_aspect("equal", adjustable="datalim")
         if is_reading:
             ax.invert_yaxis()
             ax.set_xlabel("X đọc trên giấy (mm)", fontsize=8)
             ax.set_ylabel("Y trên giấy (mm)", fontsize=8)
-            ax.set_title(f"Chữ '{self.quy_dao.meta.get('chuoi', '')}' — Hướng đọc trên giấy (đã xử lý dày vs robot vs nút d1)", fontsize=9.5)
+            chuoi_tit = self.quy_dao.meta.get("chuoi", "")
+            if tl_meta.get("bat"):
+                ax.set_title(
+                    f"Chữ '{chuoi_tit}' — Tỉ lệ QĐ 31/2002 (1u={float(tl_meta.get('u_mm', 40.0)):g}mm, ô li={float(tl_meta.get('o_li_mm', 20.0)):g}mm)",
+                    fontsize=9.5,
+                )
+            else:
+                ax.set_title(f"Chữ '{chuoi_tit}' — Hướng đọc trên giấy (đã xử lý dày vs robot vs nút d1)", fontsize=9.5)
         else:
             ax.set_xlabel("X robot (mm)", fontsize=8)
             ax.set_ylabel("Y robot (mm)", fontsize=8)
@@ -923,13 +977,54 @@ class AppTichHop:
                 f"Quỹ đạo '{self.quy_dao.meta.get('chuoi', '')}': {len(self.quy_dao)} nút d1 | IK lỗi: {ik_err}"
             )
 
+        tl_meta = ((self.quy_dao.meta or {}).get("ti_le_chu_viet") or {}) if self.quy_dao is not None else {}
+        cb_giay = tl_meta.get("canh_bao_kho_giay") or {}
+        cb_tv = tl_meta.get("canh_bao_tam_voi") or {}
+
+        kh_color = "#111827"
         if self.ke_hoach is None:
-            self.var_banner_kh.set("Khả thi: Chưa kiểm")
+            if cb_giay.get("vua_giay") is False:
+                kg = cb_giay.get("kho_giay", "GIẤY")
+                u_mx = float(cb_giay.get("u_max_mm", 0.0) or 0.0)
+                nd = int(cb_giay.get("so_dong_de_xuat", 1) or 1)
+                self.var_banner_kh.set(
+                    f"Khả thi: KHÔNG VỪA {kg} (u_max={u_mx:.1f}mm, {nd} dòng — KHÔNG tự thu nhỏ)"
+                )
+                kh_color = "#B91C1C"
+            elif cb_tv.get("vuot_tam_voi"):
+                u_mx = float(cb_tv.get("u_max_vua_tam_voi_mm", 0.0) or 0.0)
+                self.var_banner_kh.set(
+                    f"Khả thi: VƯỢT TẦM VỚI (u_max={u_mx:.1f}mm — KHÔNG tự thu nhỏ)"
+                )
+                kh_color = "#B91C1C"
+            else:
+                self.var_banner_kh.set("Khả thi: Chưa kiểm")
         else:
-            st = "ĐẠT" if self.ke_hoach.ok else "KHÔNG ĐẠT"
-            self.var_banner_kh.set(
-                f"Khả thi: {st} ({self.ke_hoach.n_segments} MOVE | viết {self.ke_hoach.thoi_gian_viet_s:.1f}s / tổng {self.ke_hoach.duration_s:.1f}s)"
-            )
+            kh = self.ke_hoach
+            if cb_giay.get("vua_giay") is False:
+                kg = cb_giay.get("kho_giay", "GIẤY")
+                u_mx = float(cb_giay.get("u_max_mm", 0.0) or 0.0)
+                nd = int(cb_giay.get("so_dong_de_xuat", 1) or 1)
+                self.var_banner_kh.set(
+                    f"Khả thi: KHÔNG VỪA {kg} (u_max={u_mx:.1f}mm, {nd} dòng) — KHÔNG ĐẠT"
+                )
+                kh_color = "#B91C1C"
+            elif kh.info.get("vuot_timer4"):
+                t4_lim = int(kh.info.get("max_segments_timer4", 29000))
+                st = "ĐẠT" if kh.ok else "KHÔNG ĐẠT"
+                seg_txt = f"{kh.n_segments}>{t4_lim}" if kh.n_segments > 0 else f">{t4_lim}"
+                self.var_banner_kh.set(
+                    f"Khả thi: {st} — VƯỢT TIMER4 ({seg_txt}, gợi ý chọn TOPP)"
+                )
+                kh_color = "#B91C1C"
+            else:
+                st = "ĐẠT" if kh.ok else "KHÔNG ĐẠT"
+                self.var_banner_kh.set(
+                    f"Khả thi: {st} ({kh.n_segments} MOVE | viết {kh.thoi_gian_viet_s:.1f}s / tổng {kh.duration_s:.1f}s)"
+                )
+                kh_color = "#15803D" if kh.ok else "#B91C1C"
+        if getattr(self, "lbl_banner_kh", None) is not None:
+            self.lbl_banner_kh.configure(foreground=kh_color)
 
         mode_name = CHE_DO.get(self.ctl.ctrl_mode, str(self.ctl.ctrl_mode))
         ad_txt = "Áp dụng" if self.ctl.ctrl_ap_dung else "Quan sát"
@@ -962,58 +1057,87 @@ class AppTichHop:
             self.txt_ctrl_log.see(tk.END)
 
     def _update_ghep_info_box(self) -> None:
-        lines: List[str] = []
+        entries: List[Tuple[str, bool]] = []
         if self.quy_dao is not None:
             qd = self.quy_dao
             ik_meta = qd.meta.get("ik") or {}
             ht = self.hien_thi or {}
             ptd_len = len(ht["processed_true_dense"]) if ht.get("processed_true_dense") is not None else len(qd)
-            lines.append(f"Chuỗi: '{qd.meta.get('chuoi', '')}' | Cỡ chữ: {qd.meta.get('co_chu_mm')} mm")
-            lines.append(f"Nút d1: {len(qd)} | Đã xử lý dày: {ptd_len} | Số phần: {len(qd.tach_cac_phan())}")
-            lines.append(f"Thời lượng video QuyDao: {float(qd.t_s[-1]):.2f} s | IK lỗi: {int(ik_meta.get('failed_count', 0) or 0)}")
+            entries.append((f"Chuỗi: '{qd.meta.get('chuoi', '')}' | Cỡ chữ (1u): {qd.meta.get('co_chu_mm')} mm", False))
+            entries.append((f"Nút d1: {len(qd)} | Đã xử lý dày: {ptd_len} | Số phần: {len(qd.tach_cac_phan())}", False))
+            entries.append((f"Thời lượng video QuyDao: {float(qd.t_s[-1]):.2f} s | IK lỗi: {int(ik_meta.get('failed_count', 0) or 0)}", False))
             tl_m = (qd.meta or {}).get("ti_le_chu_viet") or {}
             if tl_m.get("bat"):
-                lines.append(
-                    f"Tỉ lệ QĐ 31/2002: 1u={tl_m.get('u_mm'):g} mm | ô li={tl_m.get('o_li_mm'):g} mm "
-                    f"| nét TB≈{tl_m.get('be_rong_net_tb_mm')} mm ({float(tl_m.get('ty_le_net_tren_u', 0))*100:.1f}% u)"
-                )
+                kg_str = str(tl_m.get("kho_giay") or "FREE")
+                h_cao_u = float(tl_m.get("he_so_chu_cao_u", 2.5))
+                w_hs = float(tl_m.get("he_so_rong", 1.0))
+                entries.append((
+                    f"Tỉ lệ QĐ 31/2002 (cố định): 1u={tl_m.get('u_mm'):g}mm | cao={h_cao_u:g}u | rộng={w_hs:g}x | giấy={kg_str}",
+                    False,
+                ))
+                entries.append((
+                    f"Ô li={tl_m.get('o_li_mm'):g}mm | chữ={tl_m.get('khoang_chu_mm', 0):g} | từ={tl_m.get('khoang_tu_mm', 0):g} | dòng={tl_m.get('khoang_dong_mm', 0):g} mm",
+                    False,
+                ))
+                recs = tl_m.get("char_records") or []
+                if recs:
+                    char_sz = ", ".join(
+                        f"{r['raw_char']}={float(r['thuc_te_cao_mm']):.1f}mm({float(r['muc_tieu_cao_u']):g}u)"
+                        for r in recs[:10]
+                    )
+                    entries.append((f"Chiều cao chữ: {char_sz}", False))
+                if tl_m.get("khe_ho_nho_nhat_mm") is not None:
+                    entries.append((
+                        f"Khe hở thân chữ min: {tl_m.get('khe_ho_nho_nhat_mm')} mm ({tl_m.get('khe_ho_nho_nhat_u')}u)",
+                        False,
+                    ))
+                cb_giay = tl_m.get("canh_bao_kho_giay") or {}
+                if cb_giay.get("vua_giay") is False:
+                    entries.append((f"[CẢNH BÁO KHỔ GIẤY] {cb_giay.get('thong_bao')}", True))
                 cb_tv = tl_m.get("canh_bao_tam_voi") or {}
                 if cb_tv.get("vuot_tam_voi"):
-                    lines.append(f"[CẢNH BÁO TẦM VỚI] {cb_tv.get('thong_bao')}")
+                    entries.append((f"[CẢNH BÁO TẦM VỚI] {cb_tv.get('thong_bao')}", True))
         if self.ke_hoach is not None:
             kh = self.ke_hoach
-            lines.append("-" * 38)
-            lines.append(f"Khả thi: {'ĐẠT' if kh.ok else 'KHÔNG ĐẠT'} ({kh.che_do_lap_lich}, dt={kh.dt_us_thuc_te / 1000.0:g} ms)")
-            lines.append(f"Lập lịch: {kh.n_points} điểm | {kh.n_segments} khung MOVE (28B)")
-            lines.append(f"Giới hạn: V={kh.v_max_rps:g} vòng/s ({max(kh.max_rate)} step/s), A={kh.a_max_rps2:g} vòng/s² ({max(kh.max_accel)} step/s²)")
-            lines.append(f"Tổng thời gian: {kh.duration_s:.2f} s")
-            lines.append(f"  - Thời gian viết (bút xuống): {kh.thoi_gian_viet_s:.2f} s")
-            lines.append(
+            entries.append(("-" * 38, False))
+            entries.append((f"Khả thi: {'ĐẠT' if kh.ok else 'KHÔNG ĐẠT'} ({kh.che_do_lap_lich}, dt={kh.dt_us_thuc_te / 1000.0:g} ms)", not kh.ok))
+            entries.append((f"Lập lịch: {kh.n_points} điểm | {kh.n_segments} khung MOVE (28B)", bool(kh.info.get("vuot_timer4"))))
+            entries.append((f"Giới hạn: V={kh.v_max_rps:g} vòng/s ({max(kh.max_rate)} step/s), A={kh.a_max_rps2:g} vòng/s² ({max(kh.max_accel)} step/s²)", False))
+            entries.append((f"Tổng thời gian: {kh.duration_s:.2f} s", False))
+            entries.append((f"  - Thời gian viết (bút xuống): {kh.thoi_gian_viet_s:.2f} s", False))
+            entries.append((
                 f"  - Thời gian di chuyển: {kh.thoi_gian_di_chuyen_s:.2f} s "
-                f"(nhấc bút d2: {kh.thoi_gian_nhac_but_s:.2f} s + nối Home d1/d3: {kh.thoi_gian_noi_home_s:.2f} s)"
-            )
-            lines.append(f"  - Pha d1 / d2 / d3: {kh.phase_durations_s[0]:.2f} / {kh.phase_durations_s[1]:.2f} / {kh.phase_durations_s[2]:.2f} s")
-            lines.append(f"Bù trước biến dạng: {'BẬT' if kh.bu_truoc else 'TẮT'}")
+                f"(nhấc bút d2: {kh.thoi_gian_nhac_but_s:.2f} s + nối Home d1/d3: {kh.thoi_gian_noi_home_s:.2f} s)",
+                False,
+            ))
+            entries.append((f"  - Pha d1 / d2 / d3: {kh.phase_durations_s[0]:.2f} / {kh.phase_durations_s[1]:.2f} / {kh.phase_durations_s[2]:.2f} s", False))
+            entries.append((f"Bù trước biến dạng: {'BẬT' if kh.bu_truoc else 'TẮT'}", False))
             for iss in kh.issues:
-                lines.append(f"[LỖI] {iss}")
+                entries.append((f"[LỖI] {iss}", True))
             for warn in kh.warnings:
-                lines.append(f"[CẢNH BÁO] {warn}")
+                is_t4 = "Timer4" in warn or "TOPP" in warn
+                entries.append((f"[CẢNH BÁO{' TIMER4' if is_t4 else ''}] {warn}", is_t4))
         self.txt_ghep_info.delete("1.0", tk.END)
-        self.txt_ghep_info.insert(tk.END, "\n".join(lines))
+        for text_line, is_red in entries:
+            if is_red:
+                self.txt_ghep_info.insert(tk.END, text_line + "\n", "warn_red")
+            else:
+                self.txt_ghep_info.insert(tk.END, text_line + "\n")
 
     def on_tao_va_xem(self) -> Optional[QuyDao]:
         try:
             chuoi = self.var_chuoi.get().strip()
             if not chuoi:
                 raise ValueError("Chưa nhập chuỗi ký tự")
-            co_chu = float(_parse_float(self.var_co_chu.get(), "Cỡ chữ", 40.0) or 40.0)
-            kc_chu = float(_parse_float(self.var_kc_chu.get(), "Khoảng chữ", 8.0) or 8.0)
-            kc_dong = float(_parse_float(self.var_kc_dong.get(), "Khoảng dòng", 15.0) or 15.0)
+            co_chu = float(_parse_float(self.var_co_chu.get(), "Chiều cao chữ (a/o)", 40.0) or 40.0)
+            he_so_rong = float(_parse_float(self.var_he_so_rong.get(), "Chiều rộng chữ", 1.0) or 1.0)
+            kc_chu = _parse_float(self.var_kc_chu.get(), "Khoảng cách chữ", None)
+            kc_tu = _parse_float(self.var_kc_tu.get(), "Khoảng cách từ", None)
+            kc_dong = _parse_float(self.var_kc_dong.get(), "Khoảng cách dòng", None)
             vx = _parse_float(self.var_giay_x.get(), "Tâm giấy X", None)
             vy = _parse_float(self.var_giay_y.get(), "Tâm giấy Y", None)
             vz = _parse_float(self.var_giay_z.get(), "Mặt giấy Z", None)
-            kho_giay = self.var_kho_giay.get().strip() or "FREE"
-            vi_tri: Dict[str, Any] = {"kho_giay": kho_giay}
+            vi_tri: Dict[str, Any] = {"kho_giay": "FREE"}
             if vx is not None:
                 vi_tri["x_mm"] = vx
             if vy is not None:
@@ -1021,13 +1145,21 @@ class AppTichHop:
             if vz is not None:
                 vi_tri["z_mm"] = vz
 
+            cfg_tl: Dict[str, Any] = {"ti_le_chu_viet": True, "he_so_rong": he_so_rong}
+            if kc_chu is not None:
+                cfg_tl["khoang_chu_mm"] = float(kc_chu)
+            if kc_tu is not None:
+                cfg_tl["khoang_tu_mm"] = float(kc_tu)
+            if kc_dong is not None:
+                cfg_tl["khoang_dong_mm"] = float(kc_dong)
+
             self.quy_dao, self.hien_thi = tao_quy_dao_kem_hien_thi(
                 chuoi,
                 co_chu_mm=co_chu,
-                khoang_chu=kc_chu,
-                khoang_dong=kc_dong,
+                khoang_chu=float(kc_chu) if kc_chu is not None else 0.3 * co_chu,
+                khoang_dong=float(kc_dong) if kc_dong is not None else 5.0 * co_chu,
                 vi_tri_giay=vi_tri,
-                cfg={"ti_le_chu_viet": bool(self.var_ti_le_chu_viet.get())},
+                cfg=cfg_tl,
             )
             self.ke_hoach = None
             self._populate_b1_b3x_table()
@@ -1048,7 +1180,13 @@ class AppTichHop:
             spacing = float(_parse_float(self.var_spacing.get(), "Bước d1", DEFAULT_SPACING_MM) or DEFAULT_SPACING_MM)
             v_rps = float(_parse_float(self.var_vmax_rps.get(), "V max (vòng/s)", DEFAULT_VMAX_RPS) or DEFAULT_VMAX_RPS)
             a_rps2 = float(_parse_float(self.var_amax_rps2.get(), "A max (vòng/s²)", DEFAULT_AMAX_RPS2) or DEFAULT_AMAX_RPS2)
-            che_do = "excel_cycle" if self.var_plan_mode.get() == self.PLAN_EXCEL_LABEL else "fit_timing"
+            plan_sel = self.var_plan_mode.get()
+            if plan_sel == self.PLAN_EXCEL_LABEL:
+                che_do = "excel_cycle"
+            elif plan_sel == self.PLAN_TOPP_LABEL:
+                che_do = "topp_thu_nghiem"
+            else:
+                che_do = "fit_timing"
 
             self.ke_hoach = kiem_tra_quy_dao(
                 self.quy_dao,
@@ -1510,6 +1648,38 @@ def _chup_anh_cac_tab(out_dir: Path) -> List[Path]:
     return saved_paths
 
 
+def _chup_anh_tab_ghep_chu_ti_le(dest_path: Path, chuoi: str = "HOA", co_chu: str = "40") -> Path:
+    """Mở tool ở trạng thái mặc định (tỉ lệ chữ Việt BẬT sẵn), vẽ chữ mẫu và chụp Tab 1."""
+    import ctypes
+    import time
+
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)
+    except Exception:
+        pass
+
+    dest_path.parent.mkdir(parents=True, exist_ok=True)
+    root = tk.Tk()
+    app = AppTichHop(root, raise_errors=True)
+    app.var_chuoi.set(chuoi)
+    app.var_co_chu.set(co_chu)
+    root.geometry("1420x880+30+20")
+    root.update()
+
+    app.on_tao_va_xem()
+    app.on_kiem_tra_kha_thi()
+    app.notebook.select(0)
+    root.update_idletasks()
+    root.update()
+    time.sleep(0.25)
+    root.update()
+
+    img = _grab_tk_window_win32(root)
+    img.save(dest_path)
+    root.destroy()
+    return dest_path
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="TOOL_TICH_HOP GUI")
     parser.add_argument(
@@ -1518,7 +1688,17 @@ def main(argv: Optional[List[str]] = None) -> int:
         default=None,
         help="Chụp ảnh 4 tab mẫu (chế độ giả lập, không COM) vào thư mục đích rồi thoát",
     )
+    parser.add_argument(
+        "--capture-ti-le-chu",
+        type=Path,
+        default=None,
+        help="Chụp ảnh Tab 1 ('HOA' 40 mm với tỉ lệ chữ tiếng Việt mặc định BẬT) vào file PNG đích rồi thoát",
+    )
     args = parser.parse_args(argv)
+    if args.capture_ti_le_chu is not None:
+        out = _chup_anh_tab_ghep_chu_ti_le(args.capture_ti_le_chu)
+        print(f"SAVED:{out}")
+        return 0
     if args.capture_screenshots is not None:
         paths = _chup_anh_cac_tab(args.capture_screenshots)
         for p in paths:

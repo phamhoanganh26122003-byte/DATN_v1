@@ -24,13 +24,20 @@ from tich_hop import dieu_khien as dk_mod  # noqa: E402
 from tich_hop import ghep_chu as gc_mod  # noqa: E402
 from tich_hop.ghep_chu import tao_quy_dao  # noqa: E402
 from tich_hop.kiem_move_firmware import ACCEL_LIMIT_HZ_S, STEP_LIMIT_HZ, kiem_tra_points_firmware  # noqa: E402
-from tich_hop.lap_lich_khong_deu import lap_ke_hoach_khong_deu  # noqa: E402
+from tich_hop.lap_lich_khong_deu import (  # noqa: E402
+    CHO_PHEP_LAP_LICH_KHONG_DEU,
+    MAX_SEGMENTS_TIMER4,
+    lap_ke_hoach_khong_deu,
+)
 from tich_hop.ti_le_chu_viet import (  # noqa: E402
     ENV_TI_LE_CHU_VIET,
     MAC_DINH_TI_LE_CHU_VIET,
     _robot_to_reading_canon,
+    _spec_ky_tu,
+    doc_cau_hinh_ti_le_chu_viet,
     lay_che_do_ti_le_chu_viet_mac_dinh,
     lay_dau_thanh_chuan,
+    lay_he_so_chu_cao_u,
     lay_ky_tu_chuan,
 )
 
@@ -58,10 +65,18 @@ class TestTiLeChuDongDang(unittest.TestCase):
     def test_mac_dinh_va_ti_le_chu_hoa_va_bo_cuc_nhieu_dong(self) -> None:
         clean_env = {k: v for k, v in os.environ.items() if k != ENV_TI_LE_CHU_VIET}
         with patch.dict(os.environ, clean_env, clear=True):
-            self.assertFalse(MAC_DINH_TI_LE_CHU_VIET)
-            self.assertFalse(lay_che_do_ti_le_chu_viet_mac_dinh())
+            self.assertTrue(MAC_DINH_TI_LE_CHU_VIET)
+            self.assertTrue(lay_che_do_ti_le_chu_viet_mac_dinh())
+            self.assertFalse(lay_che_do_ti_le_chu_viet_mac_dinh({"ti_le_chu_viet": False}))
 
-        qd = tao_quy_dao("hoa", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.4", "ti_le_chu_viet": True})
+        cfg_tbl = doc_cau_hinh_ti_le_chu_viet()
+        self.assertAlmostEqual(lay_he_so_chu_cao_u(cfg_tbl), 2.5)
+        # Kiểm hệ số chữ cao đọc động từ JSON (ví dụ 2.17u = 130/60)
+        cfg_217 = {**cfg_tbl, "don_vi_mac_dinh": {**cfg_tbl["don_vi_mac_dinh"], "he_so_chu_cao_u": 2.17}}
+        self.assertAlmostEqual(_spec_ky_tu("H", cfg_217)["tong_cao_u"], 2.17)
+        self.assertAlmostEqual(_spec_ky_tu("G", cfg_217)["y_bot_u"], -1.17)
+
+        qd = tao_quy_dao("hoa", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.4"})
         tl = qd.meta["ti_le_chu_viet"]
         self.assertTrue(tl["bat"])
         self.assertEqual(tl["u_mm"], 40.0)
@@ -192,6 +207,96 @@ class TestTiLeChuDongDang(unittest.TestCase):
         )
         self.assertTrue(kq_fw.ok, f"MOVE lỗi: {kq_fw.loi_dau_tien}")
         self.assertEqual(kq_fw.so_loi, 0)
+
+    def test_chieu_rong_chu_chi_co_gian_x_va_giu_z_rpy_ik(self) -> None:
+        qd1 = tao_quy_dao("HOA", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.4", "he_so_rong": 1.0})
+        qd08 = tao_quy_dao("HOA", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.4", "he_so_rong": 0.8})
+        self.assertTrue(qd1.meta["ti_le_chu_viet"]["dong_dang"])
+        self.assertFalse(qd08.meta["ti_le_chu_viet"]["dong_dang"])
+        self.assertTrue(qd08.meta["ik"]["ok"])
+        self.assertEqual(qd08.meta["ik"]["jump_count"], 0)
+        # Từng chữ cái: chỉ X trong mặt giấy co giãn 0.8x; Z, RPY, but_xuong và chiều cao Y giữ nguyên 100%
+        recs1 = qd1.meta["ti_le_chu_viet"]["char_records"]
+        recs08 = qd08.meta["ti_le_chu_viet"]["char_records"]
+        self.assertEqual(len(recs1), len(recs08))
+        for r1, r08 in zip(recs1, recs08):
+            a0, a1 = r1["base_idx_range"]
+            b0, b1 = r08["base_idx_range"]
+            self.assertEqual(a1 - a0, b1 - b0)
+            self.assertTrue(np.array_equal(qd08.but_xuong[b0:b1], qd1.but_xuong[a0:a1]))
+            self.assertLessEqual(float(np.max(np.abs(qd08.xyz_mm[b0:b1, 2] - qd1.xyz_mm[a0:a1, 2]))), 1e-6)
+            self.assertLessEqual(float(np.max(np.abs(qd08.rpy_deg[b0:b1] - qd1.rpy_deg[a0:a1]))), 1e-6)
+            self.assertAlmostEqual(r08["thuc_te_cao_mm"], r1["thuc_te_cao_mm"], delta=0.05)
+            # Trong hệ robot (yaw=0): Y robot = -X đọc nên bề rộng theo Y robot co giãn đúng 0.8x
+            self.assertAlmostEqual(
+                float(np.ptp(qd08.xyz_mm[b0:b1, 1])) / max(float(np.ptp(qd1.xyz_mm[a0:a1, 1])), 1e-6),
+                0.8,
+                delta=1e-4,
+            )
+
+    def test_gui_mac_dinh_hoa_40_he_so_rong_va_topp(self) -> None:
+        import tkinter as tk
+        from app import AppTichHop
+
+        try:
+            root = tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest(f"Môi trường không có display Tk: {exc}")
+            return
+        root.withdraw()
+        try:
+            ui = AppTichHop(root, raise_errors=True)
+            # Đã bỏ ô tick tỉ lệ chữ & ô khổ giấy; giữ các ô mới theo [CLAUDE 22:08]
+            self.assertFalse(hasattr(ui, "var_ti_le_chu_viet"))
+            self.assertFalse(hasattr(ui, "var_kho_giay"))
+            self.assertTrue(hasattr(ui, "var_he_so_rong"))
+            self.assertTrue(hasattr(ui, "var_kc_tu"))
+            self.assertEqual(ui.var_plan_mode.get(), ui.PLAN_FIT_LABEL)
+            self.assertIn(ui.PLAN_TOPP_LABEL, list(ui.cmb_plan_mode["values"]))
+
+            # Mặc định HOA cỡ 40 -> h ≈ 100 mm, o/a ≈ 40 mm, khoảng cách mặc định theo u
+            ui.var_chuoi.set("HOA")
+            ui.var_co_chu.set("40")
+            qd = ui.on_tao_va_xem()
+            assert qd is not None and ui.hien_thi is not None
+            tl = qd.meta["ti_le_chu_viet"]
+            self.assertTrue(tl["bat"])
+            self.assertEqual(tl["kho_giay"], "FREE")
+            self.assertAlmostEqual(tl["khoang_chu_mm"], 12.0, delta=0.01)
+            self.assertAlmostEqual(tl["khoang_tu_mm"], 40.0, delta=0.01)
+            self.assertAlmostEqual(tl["khoang_dong_mm"], 200.0, delta=0.01)
+            recs = tl["char_records"]
+            self.assertLessEqual(abs(recs[0]["thuc_te_cao_mm"] - 100.0), 2.0)
+            self.assertLessEqual(abs(recs[1]["thuc_te_cao_mm"] - 40.0), 2.0)
+            self.assertLessEqual(abs(recs[2]["thuc_te_cao_mm"] - 40.0), 2.0)
+            ptd = ui.hien_thi["processed_true_dense"]
+            self.assertGreater(float(np.ptp(ptd[ui.hien_thi["but_xuong_ref"], 0])), 90.0)
+
+            # Kiểm cảnh báo Timer4 > 29000 khi fit_timing ở 50/10 trên HOA và chạy được TOPP
+            kh_fit = ui.on_kiem_tra_kha_thi()
+            assert kh_fit is not None
+            if kh_fit.n_segments > MAX_SEGMENTS_TIMER4:
+                self.assertTrue(kh_fit.info.get("vuot_timer4"))
+                self.assertTrue(any("TOPP" in w for w in kh_fit.warnings))
+            ui.var_plan_mode.set(ui.PLAN_TOPP_LABEL)
+            kh_topp = ui.on_kiem_tra_kha_thi()
+            assert kh_topp is not None
+            self.assertTrue(kh_topp.ok)
+            self.assertLessEqual(kh_topp.n_segments, MAX_SEGMENTS_TIMER4)
+            self.assertFalse(CHO_PHEP_LAP_LICH_KHONG_DEU)
+
+            # Kiểm vượt tầm với khi khổ FREE: cảnh báo đỏ + không tự thu nhỏ
+            ui.var_plan_mode.set(ui.PLAN_FIT_LABEL)
+            ui.var_chuoi.set("ABCDE GYIKL MNOPR")
+            ui.var_co_chu.set("60")
+            qd_over = ui.on_tao_va_xem()
+            assert qd_over is not None
+            self.assertEqual(qd_over.meta["co_chu_mm"], 60.0)
+            self.assertTrue(qd_over.meta["ti_le_chu_viet"]["canh_bao_tam_voi"]["vuot_tam_voi"])
+            self.assertFalse(qd_over.meta["ti_le_chu_viet"]["canh_bao_tam_voi"]["tu_thu_nho"])
+            self.assertEqual(str(ui.lbl_banner_kh.cget("foreground")), "#B91C1C")
+        finally:
+            root.destroy()
 
 
 if __name__ == "__main__":

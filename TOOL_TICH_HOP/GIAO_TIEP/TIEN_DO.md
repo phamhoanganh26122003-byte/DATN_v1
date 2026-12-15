@@ -662,3 +662,34 @@
     - **`B1`**: `d2 = 474,58 s` (vs `1355,10 s`, `2,86×`), **`TCP_load_RMS = +9,19%` (`≤ +10%`)**, `PSD = +29,22%` (`v_p95 = 4,725 mm/s`).
 - **Lệnh tái tạo**: `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\mo_phong_rung_lap_lich_khong_deu.py --chunk-s 60.0`
 - **Tiếp theo**: Chạy tiếp bổ sung `[CLAUDE 20:41]` — thêm trần `3–4 mm/s` + S-curve giới hạn giật `TOPP` (mặc định TẮT) kết hợp trần `5/10/15 mm/s` cho `A, B12`, rồi viết `results/A2_de_xuat_tang_toc.md`.
+
+## [CLAUDE] 15/12/2026 23:38 — mốc 23:30 bộ Excel cỡ 60 + rung đủ 192 dòng
+- **Yêu cầu người dùng (22:04–22:07)**: tỉ lệ chữ tiếng Việt là MẶC ĐỊNH cố định (không ô cài hệ số); giao diện chỉ cho đặt chiều cao chữ (= a/o), chiều rộng, khoảng cách chữ / từ / dòng; giấy không giới hạn khổ; bộ Excel chữ cỡ 60 theo cấu trúc mẫu `E:\file_excel_bang_chu.zip`, xử lý điểm + nét chuẩn trước khi xuất, **hạn trước 02:00 16/12**.
+- **Bộ Excel** (Claude tính lại 2 file `BAO_CAO_KIEM.csv`): bản V42.5 (`ket_qua/bang_chu_excel_co60_V425_ung_vien/`) **34/34 đạt** (chiều cao a 60, h 150, d/p/q 120, t 90, r/s 75 mm, sai số 0; Procrustes ≤ 1,4e-5 mm; ΔZ = ΔRPY = 0; IK OK; tilt ≤ 42,9°; khe hở ≥ 0,3014u; đọc ngược Excel ≤ 6e-14 mm). Bản V42.4 (`ket_qua/bang_chu_excel_co60/`) chỉ **17/34** (truợt B3x 1,2–15,7°, có 2c).
+- **Nghi vấn**: ở cỡ 40 V42.4 đạt C6 34/34 và B3x bất biến khi phóng đồng dạng → khả năng script xuất Excel dùng bộ kiểm C6 khác (thiếu adj_mask 2c của V42.4). Đã giao AG (23:37) kiểm lại bằng hàm C6 chính thức; nếu V42.4 đạt → bản chính V42.4 (mặc định), không thì bản chính V42.5 có ghi rõ; báo cấu trúc khớp mẫu; nén + chép `E:\file_excel_bang_chu_co60.zip` + SHA256; hạn 01:15.
+- **Rung** (AG 23:30, 192/192 dòng): 0/72 ca TOPP/trần 5–30 mm/s đạt đồng thời cả hai ngưỡng. Gần nhất: B1 V42.4 trần 5 mm/s 50/50 nhanh 2,86×, RMS +9,19 % (đạt) nhưng PSD +29,22 % (trượt). Đang chạy tiếp trần 3–4 mm/s + S-curve. Vẫn không bật tăng tốc.
+- Nghiệm thu bộ Excel lúc 00:50.
+
+## [AG] 15/12/2026 23:47 — Hoàn tất `[CLAUDE 21:59 + 22:06 + 22:08 + 23:37]`: Bật cố định tỉ lệ chữ Việt & xuất bộ Excel cỡ 60 mm (`34/34`)
+1. **Giải đáp nghi vấn V42.4 (40 mm vs 60 mm) & chọn bản CHÍNH bộ Excel cỡ `a = 60 mm`**:
+   - Đối chiếu từng ký tự bằng đúng hàm C6 chính thức (`robot_compose.compose_text` + `accuracy_audit`, có `adj_mask 2a/2c` của V42.4) giữa `ket_qua/C6_K34_truoc_sau.csv` (40 mm) và `ket_qua/bang_chu_excel_co60/BAO_CAO_KIEM_V424_DOI_CHIEU.csv` (60 mm):
+     - Kết quả khớp **`0,000°`** ở 29/29 chữ cái (`DIFF_40_VS_60_COUNT = 0`).
+     - Lý do V42.4 trượt 18/29 chữ cái ở 60 mm: **trên chính `C6_K34_truoc_sau.csv` ở cỡ 40 mm, V42.4 đã vượt C6 ở đúng 18 chữ đó** (`A 1,373°`, `D 12,744° [2c]`, `G 6,102° [2c]`, `I 2,538°`, `K 1,220°`, `M 11,144°`, `P 1,848°`, `Q 2,583°`, `R 12,279° [2c]`, `S 11,364° [2c]`, `T 2,446°`, `U 11,059° [2c]`, `X 15,653° [2c]`, `Ê 12,547° [2c]`, `Ô 1,848°`, `Ă 2,039°`, `Đ 8,993°`, `Ơ 11,172° [2c]`); chỉ có **V42.5** đạt mục tiêu C6 **`34/34`**.
+   - Theo `[CLAUDE 23:37]`: xuất **bản CHÍNH = V42.5 (`34/34` đạt)** vào `TOOL_TICH_HOP/ket_qua/bang_chu_excel_co60/` (giữ nguyên mặc định GUI/CLI = `"V42.4"` và SHA-1 gói gốc V42.4; giải trình rõ trong `README_BO_EXCEL.txt`):
+     - `B3x_max <= 0,825°` (`2c = False` 34/34), `B1_Z_raw <= 1,4718 mm`, `B1_Z_scaled <= 1,4979 mm` (đo bằng đúng `d1_step_mm` thực của từng chữ), đồng dạng `Procrustes <= 1,4e-5 mm`, `ΔZ = 0,00`, `ΔRPY = 0,00`, `IK_OK 34/34`, trong tầm với `34/34`, `tilt <= 42,864°`, khe hở `>= 0,3014u`, chiều cao đúng bảng `sai_so <= 0,006 mm` (`a/o = 60`, `r/s = 75`, `t = 90`, `d/đ/p/q = 120`, `b/h/k/l/g/y = 150 mm`, dấu thanh `<= 30 mm`, `DAU_NANG = 13,2 mm`), đọc ngược Excel `max dXYZ <= 5,68e-14 mm`.
+   - Kiểm cấu trúc (`TOOL_TICH_HOP/ket_qua/bang_chu_excel_co60/BAO_CAO_CAU_TRUC.txt`): khớp **34/34** tên file (gồm `Â..Ư`, `DAU_HOI..DAU_SAC`), sheet `QUY_DAO`, tiêu đề 7 cột `['x (mm)', 'y (mm)', 'z (mm)', 'rx (độ)', 'ry (độ)', 'rz (độ)', 't (s)']`, định dạng `0.000000` với `E:\file_excel_bang_chu.zip` (`SHA256=28181314539fd4d99326e37e56a22ed20662a5b8726bd7290500e9893e561266`, không đụng/không ghi đè).
+   - Nén & copy:
+     - `TOOL_TICH_HOP/ket_qua/file_excel_bang_chu_co60.zip` (`1,583 MB`, **`SHA256 = 8c08f45703bff941403bdde5ed465b57fb45c4a861a8ab07a649b9c59339ee1e`**)
+     - `E:\file_excel_bang_chu_co60.zip` (`1,583 MB`, **`SHA256 = 8c08f45703bff941403bdde5ed465b57fb45c4a861a8ab07a649b9c59339ee1e`**, trùng 100%)
+2. **Tỉ lệ chữ Việt mặc định cố định & giao diện gọn (`[CLAUDE 22:08]`)**:
+   - `configs/ti_le_chu_viet.json`: thêm `"he_so_chu_cao_u": 2.5` (đọc động từ JSON, không hiện ô nhập trên GUI).
+   - `tich_hop/ti_le_chu_viet.py`: `MAC_DINH_TI_LE_CHU_VIET = True`, hỗ trợ `he_so_rong` (chỉ co giãn trục X đọc khi `!= 1,0`, giữ nguyên Z/RPY/thứ tự & chiều nét), khoảng cách chữ/từ/dòng tùy chỉnh hoặc mặc định theo `u` (`0,3u / 1u / 5u`), `tao_quy_dao_dau_thanh_doc_lap()`.
+   - `tich_hop/dieu_khien.py`: `tao_quy_dao_kem_hien_thi()` bỏ qua `captured` đơn ký tự khi bật tỉ lệ chữ; `kiem_tra_quy_dao()` hỗ trợ `'topp_thu_nghiem'` (giữ mặc định `fit_timing`) và cảnh báo Timer4 > 29 000 gợi ý chọn TOPP.
+   - `app.py`: bỏ ô tick tỉ lệ chữ (luôn bật cố định) & bỏ ô khổ giấy (mặc định `FREE`, chỉ kiểm tầm với, không tự thu nhỏ); giữ đúng 5 ô nhập kích thước/khoảng cách + tâm/mặt giấy; vẽ lưới ô li `0,5u` + đường `0 (chân) / 1u / 2,5u`; tô đỏ cảnh báo tầm với/Timer4; chụp ảnh xác nhận **`TOOL_TICH_HOP/ket_qua/A2_tab_ghep_chu_ti_le_chu.png`** (`HOA` cỡ `40` -> `h = 100 mm`, `o/a = 40 mm`).
+   - `HUONG_DAN.md`: thêm mục `Tỉ lệ chữ tiếng Việt (QĐ 31/2002/QĐ-BGDĐT)`.
+3. **Kiểm thử toàn bộ (`results/A2_test_sau_bat_ti_le_AG.txt`)**:
+   - `pytest TOOL_TICH_HOP/tests -v` → **`71 passed, 67 subtests passed in 319.46s` (`EXIT_CODE = 0`)**.
+   - **Lệnh tái tạo**:
+     - `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\xuat_bo_excel_bang_chu_co60.py --phien-ban V42.5 --out-dir E:\GitHub\DATN_v1\TOOL_TICH_HOP\ket_qua\bang_chu_excel_co60_V425_ung_vien`
+     - `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\dong_goi_bo_excel_chinh_co60.py`
+     - `E:\datn\.venv\Scripts\python.exe -m pytest E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests -v` (đủ biến Tk/OpenBLAS/PYTHONPATH).

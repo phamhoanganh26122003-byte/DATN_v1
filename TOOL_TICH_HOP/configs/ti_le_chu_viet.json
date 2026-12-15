@@ -2,6 +2,7 @@
   "chuan": "QD 31/2002/QD-BGDDT (chu thuong viet tay + dau thanh, co_chu_mm = 1 u)",
   "don_vi_mac_dinh": {
     "dinh_nghia_co_chu_mm": "chieu cao 1 don vi u = chieu cao nhom chu 1u (o, a, c...)",
+    "he_so_chu_cao_u": 2.5,
     "o_li_theo_u": 0.5,
     "buoc_luoi_ngang_theo_o_li": 0.25,
     "buoc_luoi_ngang_theo_u": 0.125,

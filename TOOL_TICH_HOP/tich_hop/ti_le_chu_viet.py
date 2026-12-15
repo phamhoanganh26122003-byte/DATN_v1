@@ -34,11 +34,17 @@ CONFIG_PATH = TOOL_ROOT / "configs" / "ti_le_chu_viet.json"
 CACHE_DIR = TOOL_ROOT / ".cache_chu"
 
 ENV_TI_LE_CHU_VIET = "TOOL_TICH_HOP_TI_LE_CHU_VIET"
-MAC_DINH_TI_LE_CHU_VIET = False  # Cờ mặc định TẮT cho tới khi qua đủ cổng & Claude duyệt
+MAC_DINH_TI_LE_CHU_VIET = True  # Đã qua đủ cổng & được Claude duyệt (204/204, 408/408, 85/85, oracle C 368/368)
+
+KHO_GIAY_VUNG_VIET_MM: Dict[str, Tuple[float, float]] = {
+    "A4": (267.0, 180.0),  # A4 ngang 297x210 mm trừ lề 15 mm mỗi cạnh
+    "A3": (400.0, 267.0),  # A3 ngang 420x297 mm trừ lề 15 mm mỗi cạnh
+}
 
 _GLYPH_CACHE_VERSION = "TL31_V2"
 _LOCK = threading.RLock()
 _CFG_CACHE: Optional[Dict[str, Any]] = None
+_CFG_MTIME_NS: Optional[int] = None
 _MEM_GLYPH_CACHE: Dict[Tuple[str, str], Dict[str, Any]] = {}
 _MEM_TONE_CACHE: Dict[Tuple[str, str], Dict[str, Any]] = {}
 
@@ -82,15 +88,27 @@ def lay_che_do_ti_le_chu_viet_mac_dinh(cfg: Optional[Dict[str, Any]] = None) -> 
 
 def doc_cau_hinh_ti_le_chu_viet() -> Dict[str, Any]:
     """Đọc bảng tỉ lệ và tham số bố cục từ `TOOL_TICH_HOP/configs/ti_le_chu_viet.json`."""
-    global _CFG_CACHE
+    global _CFG_CACHE, _CFG_MTIME_NS
     with _LOCK:
-        if _CFG_CACHE is not None:
-            return copy.deepcopy(_CFG_CACHE)
         if not CONFIG_PATH.is_file():
             raise FileNotFoundError(f"Không tìm thấy file cấu hình tỉ lệ chữ: {CONFIG_PATH}")
+        st_mtime = CONFIG_PATH.stat().st_mtime_ns
+        if _CFG_CACHE is not None and _CFG_MTIME_NS == st_mtime:
+            return copy.deepcopy(_CFG_CACHE)
         data = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
         _CFG_CACHE = data
+        _CFG_MTIME_NS = st_mtime
         return copy.deepcopy(data)
+
+
+def lay_he_so_chu_cao_u(cfg_tbl: Optional[Dict[str, Any]] = None) -> float:
+    """Đọc `he_so_chu_cao_u` (mặc định 2.5u cho nhóm `b, h, k, l, g, y`) từ JSON cấu hình."""
+    tbl = cfg_tbl or doc_cau_hinh_ti_le_chu_viet()
+    dv = tbl.get("don_vi_mac_dinh") or {}
+    val = float(dv.get("he_so_chu_cao_u", 2.5))
+    if val <= 1.0:
+        raise ValueError(f"he_so_chu_cao_u phải > 1.0, nhận {val}")
+    return val
 
 
 def phan_tich_ky_tu_viet(ch: str) -> Dict[str, Any]:
@@ -127,13 +145,23 @@ def _spec_ky_tu(base_tok: str, cfg_tbl: Optional[Dict[str, Any]] = None) -> Dict
     nhom = tbl.get("nhom_ky_tu") or {}
     key = unicodedata.normalize("NFC", str(base_tok).upper())
     if key in nhom:
-        return dict(nhom[key])
-    # Dự phòng tra bảng từ ký tự có dấu
-    info = phan_tich_ky_tu_viet(key)
-    b2 = info["base_tok"]
-    if b2 in nhom:
-        return dict(nhom[b2])
-    return {"y_bot_u": 0.0, "y_top_u": 1.0, "tong_cao_u": 1.0, "nhom": "1u"}
+        sp = dict(nhom[key])
+    else:
+        info = phan_tich_ky_tu_viet(key)
+        b2 = info["base_tok"]
+        sp = dict(nhom[b2]) if b2 in nhom else {"y_bot_u": 0.0, "y_top_u": 1.0, "tong_cao_u": 1.0, "nhom": "1u"}
+
+    he_so_cao = lay_he_so_chu_cao_u(tbl)
+    nhom_name = str(sp.get("nhom", ""))
+    if nhom_name == "2.5u_len":
+        sp["y_bot_u"] = 0.0
+        sp["y_top_u"] = float(he_so_cao)
+        sp["tong_cao_u"] = float(he_so_cao)
+    elif nhom_name == "2.5u_xuong":
+        sp["y_top_u"] = 1.0
+        sp["y_bot_u"] = float(1.0 - he_so_cao)
+        sp["tong_cao_u"] = float(he_so_cao)
+    return sp
 
 
 def _robot_to_reading_canon(xyz_mm: np.ndarray, center_xy: Sequence[float] = (400.0, 0.0), paper_z: float = 0.0) -> Tuple[np.ndarray, np.ndarray]:
@@ -652,6 +680,7 @@ def bo_cuc_va_ghep_ti_le(
     co_chu_mm: float,
     phien_ban: str,
     *,
+    he_so_rong: float = 1.0,
     khoang_chu_u: Optional[float] = None,
     khoang_tu_u: Optional[float] = None,
     khoang_dong_u: Optional[float] = None,
@@ -659,15 +688,19 @@ def bo_cuc_va_ghep_ti_le(
     tu_xuong_dong: bool = True,
     tao_quy_dao_fn: Optional[Callable[..., QuyDao]] = None,
 ) -> Dict[str, Any]:
-    """Đo, co giãn đồng dạng và đặt toàn bộ ký tự lên lưới ô li `0,5u` trong hệ đọc trên giấy."""
+    """Đo, co giãn đồng dạng (hoặc co giãn ngang X khi he_so_rong != 1.0) và đặt ký tự lên lưới ô li `0,5u`."""
     u = float(co_chu_mm)
     if u <= 0.0:
         raise ValueError(f"co_chu_mm (= 1u) phải > 0 khi bật tỉ lệ chữ Việt, nhận {u}")
+    w_scale = float(he_so_rong)
+    if w_scale <= 0.0:
+        raise ValueError(f"he_so_rong phải > 0, nhận {w_scale}")
 
     cfg_tbl = doc_cau_hinh_ti_le_chu_viet()
     dv = cfg_tbl["don_vi_mac_dinh"]
     bc = cfg_tbl["bo_cuc_theo_u"]
     dt_cfg = cfg_tbl["dau_thanh"]
+    he_so_cao_u = lay_he_so_chu_cao_u(cfg_tbl)
 
     gap_u = float(bc["khe_ho_ky_tu_u"]) if khoang_chu_u is None else float(khoang_chu_u)
     space_u = float(bc["khoang_cach_tu_u"]) if khoang_tu_u is None else float(khoang_tu_u)
@@ -690,21 +723,24 @@ def bo_cuc_va_ghep_ti_le(
         else:
             pt = phan_tich_ky_tu_viet(raw_ch)
             glyph = lay_ky_tu_chuan(pt["base_tok"], phien_ban, tao_quy_dao_fn=tao_quy_dao_fn)
-            spec = glyph["spec"]
+            spec = _spec_ky_tu(pt["base_tok"], cfg_tbl)
             y_bot_u = float(spec["y_bot_u"])
             y_top_u = float(spec["y_top_u"])
             span_u = max(y_top_u - y_bot_u, 1e-6)
             s_glyph = (span_u * u) / max(float(glyph["body_h"]), 1e-6)
 
-            anchor_x0 = float(glyph["anchor_raw"][0])
-            anchor_y_base = float(glyph["anchor_raw"][1])
+            bbox = glyph["body_box"]
+            anchor_x0 = float(bbox[0])
+            anchor_y_base = float(bbox[1]) + (y_top_u / span_u) * float(glyph["body_h"])
 
-            # Co giãn đồng dạng trong hệ đọc tại gốc ô tạm (0, 0) để lấy kích thước chính xác
+            # Co giãn đồng dạng theo s_glyph, sau đó nhân he_so_rong riêng cho trục X đọc (khi != 1.0)
             xy_rel = s_glyph * (glyph["xy_read"] - np.array([anchor_x0, anchor_y_base], dtype=np.float64))
+            if abs(w_scale - 1.0) > 1e-9:
+                xy_rel[:, 0] *= w_scale
             pd_rel = glyph["but_xuong"]
             body_rel = glyph["body_mask"]
-            ux0 = s_glyph * (float(glyph["upper_x_span"][0]) - anchor_x0)
-            ux1 = s_glyph * (float(glyph["upper_x_span"][1]) - anchor_x0)
+            ux0 = s_glyph * (float(glyph["upper_x_span"][0]) - anchor_x0) * w_scale
+            ux1 = s_glyph * (float(glyph["upper_x_span"][1]) - anchor_x0) * w_scale
 
             all_pts_rel = xy_rel[pd_rel]
             full_x0 = float(np.min(all_pts_rel[:, 0]))
@@ -728,6 +764,8 @@ def bo_cuc_va_ghep_ti_le(
                     s_tone = (tone_box_u * u) / max(float(tg["tone_w"]), float(tg["tone_h"]), 1e-6)
                 t_center_raw = np.asarray(tg["center_raw"], dtype=np.float64)
                 txy_rel = s_tone * (tg["xy_read"] - t_center_raw[None, :])
+                if abs(w_scale - 1.0) > 1e-9:
+                    txy_rel[:, 0] *= w_scale
                 t_pd_pts = txy_rel[tg["but_xuong"]]
                 tw_s = float(np.max(t_pd_pts[:, 0]) - np.min(t_pd_pts[:, 0]))
                 th_s = float(np.max(t_pd_pts[:, 1]) - np.min(t_pd_pts[:, 1]))
@@ -808,7 +846,7 @@ def bo_cuc_va_ghep_ti_le(
     gap_mm = gap_u * u
     req_body_gap_mm = max(gap_mm, 0.30 * u) if khoang_chu_u is None else gap_mm
     space_mm = space_u * u
-    line_mm = max(line_u, 5.0) * u
+    line_mm = line_u * u if khoang_dong_u is not None else max(line_u, 5.0) * u
     collide_mm = tone_collide_gap_u * u
     max_line_eff = float(chieu_rong_dong_mm) if (tu_xuong_dong and float(chieu_rong_dong_mm) > 0.0) else math.inf
 
@@ -1037,11 +1075,19 @@ def bo_cuc_va_ghep_ti_le(
     baselines_centered = [float(b + center_shift[1]) for b in baselines_raw]
 
     avg_stroke_w = float(np.mean([r["be_rong_net_chuan_mm"] for r in per_char_records]))
+    if abs(he_so_cao_u - 2.5) <= 1e-6:
+        cac_duong_u = list(dv.get("cac_duong_luoi_u", [-1.5, -1.0, 0.0, 1.0, 1.25, 1.5, 2.0, 2.5]))
+    else:
+        base_u = [x for x in dv.get("cac_duong_luoi_u", [-1.5, -1.0, 0.0, 1.0, 1.25, 1.5, 2.0, 2.5]) if abs(x - 2.5) > 1e-6 and abs(x + 1.5) > 1e-6]
+        cac_duong_u = sorted(set(base_u + [round(1.0 - he_so_cao_u, 4), round(he_so_cao_u, 4)]))
     bo_cuc_out = {
         "u_mm": u,
+        "he_so_chu_cao_u": float(he_so_cao_u),
+        "he_so_rong": float(w_scale),
+        "dong_dang": bool(abs(w_scale - 1.0) <= 1e-9),
         "o_li_mm": float(dv.get("o_li_theo_u", 0.5)) * u,
         "buoc_luoi_ngang_mm": snap_step_mm,
-        "cac_duong_luoi_u": list(dv.get("cac_duong_luoi_u", [-1.5, -1.0, 0.0, 1.0, 1.25, 1.5, 2.0, 2.5])),
+        "cac_duong_luoi_u": cac_duong_u,
         "xy_read": xy_all,
         "z_abs": z_all,
         "rpy_deg": rpy_all,
@@ -1382,6 +1428,137 @@ def tinh_de_xuat_khi_vuot_tam_voi(
     }
 
 
+def kiem_tra_kho_giay_va_de_xuat(
+    chuoi: str,
+    co_chu_mm: float,
+    phien_ban: str,
+    kho_giay: Optional[str],
+    block_box_read_mm: Sequence[float],
+    *,
+    vua_tam_voi_va_ik: bool = True,
+    letter_center_robot_mm: Sequence[float] = (400.0, 0.0),
+    paper_z_robot_mm: float = 0.0,
+    paper_yaw_deg: float = 0.0,
+    z_offset_mm: float = 0.0,
+    ik_mod: Any = None,
+    ts_mod: Any = None,
+    cfg_plane: Optional[Dict[str, Any]] = None,
+    rde_mod: Optional[Any] = None,
+    tao_quy_dao_fn: Optional[Callable[..., QuyDao]] = None,
+) -> Dict[str, Any]:
+    """Kiểm tra khối chữ theo vùng viết khổ giấy A4/A3 (giao với tầm với robot), KHÔNG tự thu nhỏ."""
+    kg = str(kho_giay or "FREE").strip().upper()
+    if kg not in KHO_GIAY_VUNG_VIET_MM:
+        return {
+            "kho_giay": "FREE",
+            "vua_giay": True,
+            "vua_tam_voi_va_ik": bool(vua_tam_voi_va_ik),
+            "tu_thu_nho": False,
+            "thong_bao": None,
+        }
+
+    w_lim, h_lim = KHO_GIAY_VUNG_VIET_MM[kg]
+    blk = [float(x) for x in block_box_read_mm]
+    w_blk = max(0.0, blk[2] - blk[0])
+    h_blk = max(0.0, blk[3] - blk[1])
+    vua_giay = bool(w_blk <= w_lim + 1e-6 and h_blk <= h_lim + 1e-6)
+    vua_tat_ca = bool(vua_giay and vua_tam_voi_va_ik)
+    if vua_tat_ca:
+        return {
+            "kho_giay": kg,
+            "vung_viet_mm": [w_lim, h_lim],
+            "khoi_chu_mm": [round(w_blk, 1), round(h_blk, 1)],
+            "vua_giay": True,
+            "vua_tam_voi_va_ik": True,
+            "tu_thu_nho": False,
+            "u_yeu_cau_mm": round(float(co_chu_mm), 2),
+            "u_max_mm": round(float(co_chu_mm), 1),
+            "so_dong_de_xuat": 1,
+            "thong_bao": None,
+        }
+
+    def _eval_u(u_test: float) -> Tuple[bool, int]:
+        bc_t = bo_cuc_va_ghep_ti_le(
+            chuoi,
+            u_test,
+            phien_ban,
+            chieu_rong_dong_mm=w_lim,
+            tu_xuong_dong=True,
+            tao_quy_dao_fn=tao_quy_dao_fn,
+        )
+        bb = bc_t["block_box_read_mm"]
+        wt = float(bb[2] - bb[0])
+        ht = float(bb[3] - bb[1])
+        n_lines = max(1, len(bc_t.get("baselines_read_y_mm") or []))
+        if wt > w_lim + 1e-6 or ht > h_lim + 1e-6:
+            return False, n_lines
+        if ik_mod is not None and ts_mod is not None:
+            xyz_t, rpy_t = chuyen_sang_he_robot_cung(
+                bc_t,
+                letter_center_robot_mm=letter_center_robot_mm,
+                paper_z_robot_mm=paper_z_robot_mm,
+                paper_yaw_deg=paper_yaw_deg,
+                z_offset_mm=z_offset_mm,
+                cfg_plane=cfg_plane,
+                rde_mod=rde_mod,
+            )
+            chk_t = kiem_tra_tam_voi_va_ik_ti_le(xyz_t, rpy_t, ik_mod, ts_mod)
+            return bool(chk_t["vua_tam_voi_va_ik"]), n_lines
+        return True, n_lines
+
+    # Kiểm thử chia dòng ở chính cỡ u hiện tại trước (thử w_lim hoặc số dòng thực tế)
+    vua_chia_dong_u_goc, n_dong_u_goc = _eval_u(float(co_chu_mm))
+    best_u = 0.0
+    best_lines = max(1, n_dong_u_goc)
+    lo, hi = 4.0, float(co_chu_mm)
+    ok_lo, lines_lo = _eval_u(lo)
+    if ok_lo:
+        best_u = lo
+        best_lines = lines_lo
+        for _ in range(12):
+            mid = 0.5 * (lo + hi)
+            ok_mid, lines_mid = _eval_u(mid)
+            if ok_mid:
+                best_u = mid
+                best_lines = lines_mid
+                lo = mid
+            else:
+                hi = mid
+
+    # Ước lượng thêm số dòng tối thiểu cần thiết nếu vẫn muốn giữ gần cỡ chữ hiện tại
+    words = [w for w in str(chuoi).replace("\n", " ").split(" ") if w]
+    n_dong_de_xuat = max(best_lines, 1)
+    if len(words) > 1 and not vua_chia_dong_u_goc:
+        n_dong_uoc = max(n_dong_u_goc, math.ceil(w_blk / max(w_lim, 1e-6)))
+        n_dong_de_xuat = max(n_dong_de_xuat, min(len(words), max(2, int(n_dong_uoc))))
+
+    ly_do = []
+    if not vua_giay:
+        ly_do.append(f"khối chữ {w_blk:.1f}×{h_blk:.1f} mm > vùng viết {kg} ({w_lim:.0f}×{h_lim:.0f} mm)")
+    if not vua_tam_voi_va_ik:
+        ly_do.append("vượt tầm với / IK robot")
+    ly_do_str = " và ".join(ly_do) if ly_do else f"không vừa {kg}"
+    de_xuat_str = f"Đề xuất: chia {n_dong_de_xuat} dòng và đặt u ≤ {best_u:.1f} mm (hoặc chọn A3/FREE)"
+    msg = (
+        f"KHÔNG VỪA {kg}: {ly_do_str} tại u={co_chu_mm:g} mm (KHÔNG tự thu nhỏ). "
+        f"u_max vừa {kg} & tầm với: {best_u:.1f} mm | số dòng đề xuất: {n_dong_de_xuat}."
+    )
+    return {
+        "kho_giay": kg,
+        "vung_viet_mm": [w_lim, h_lim],
+        "khoi_chu_mm": [round(w_blk, 1), round(h_blk, 1)],
+        "vua_giay": bool(vua_giay),
+        "vua_tam_voi_va_ik": bool(vua_tam_voi_va_ik),
+        "vua_chia_dong_u_goc": bool(vua_chia_dong_u_goc),
+        "tu_thu_nho": False,
+        "u_yeu_cau_mm": round(float(co_chu_mm), 2),
+        "u_max_mm": round(float(best_u), 1),
+        "so_dong_de_xuat": int(n_dong_de_xuat),
+        "de_xuat_chia_dong": de_xuat_str,
+        "thong_bao": msg,
+    }
+
+
 def tao_quy_dao_ti_le_chu_viet(
     chuoi: str,
     co_chu_mm: float = 40.0,
@@ -1410,6 +1587,20 @@ def tao_quy_dao_ti_le_chu_viet(
     for k in ("sheet", "sheet_orientation", "margin_mm"):
         if k in cfg_eff:
             lay_eff[k] = cfg_eff[k]
+
+    # Chỉ coi là A4/A3 khi người dùng chọn rõ khổ giấy A4/A3 (mặc định & FREE không ép ngắt dòng theo A4)
+    raw_kg = None
+    explicit_wrap = None
+    if isinstance(vi_tri_giay, dict):
+        raw_kg = vi_tri_giay.get("kho_giay", vi_tri_giay.get("sheet", None))
+        if "tu_xuong_dong" in vi_tri_giay and vi_tri_giay["tu_xuong_dong"] is not None:
+            explicit_wrap = bool(vi_tri_giay["tu_xuong_dong"])
+        elif "wrap" in vi_tri_giay and vi_tri_giay["wrap"] is not None:
+            explicit_wrap = bool(vi_tri_giay["wrap"])
+
+    raw_kg_up = str(raw_kg).strip().upper() if raw_kg is not None else ""
+    kho_giay_chon = raw_kg_up if raw_kg_up in KHO_GIAY_VUNG_VIET_MM else "FREE"
+
     cfg_eff, lay_eff = gc_mod._chuan_hoa_vi_tri_giay(vi_tri_giay, cfg_eff, lay_eff)
 
     center_robot = list(cfg_eff.get("letter_center_robot_mm", [400.0, 0.0]))
@@ -1417,25 +1608,42 @@ def tao_quy_dao_ti_le_chu_viet(
     paper_yaw = float(cfg_eff.get("paper_yaw_deg", 0.0))
     z_offset = float(cfg_eff.get("z_offset_mm", 0.0))
 
-    sheet_wh = rc.SHEETS_MM.get(str(lay_eff.get("sheet", "A4")).upper(), rc.SHEETS_MM["A4"])
-    if str(lay_eff.get("sheet_orientation", "landscape")) == "landscape":
-        sheet_wh = (sheet_wh[1], sheet_wh[0])
-    margin_mm = float(lay_eff.get("margin_mm", 15.0))
     max_line_cfg = float(lay_eff.get("max_line_mm", 0.0))
-    chieu_rong_dong_mm = max_line_cfg if max_line_cfg > 0.0 else (float(sheet_wh[0]) - 2.0 * margin_mm)
-    tu_xuong_dong = bool(lay_eff.get("wrap", True))
+    if kho_giay_chon in KHO_GIAY_VUNG_VIET_MM:
+        w_giay, _ = KHO_GIAY_VUNG_VIET_MM[kho_giay_chon]
+        chieu_rong_dong_mm = max_line_cfg if max_line_cfg > 0.0 else float(w_giay)
+        tu_xuong_dong = bool(lay_eff.get("wrap", True)) if explicit_wrap is None else explicit_wrap
+    else:
+        sheet_wh = rc.SHEETS_MM.get(str(lay_eff.get("sheet", "A4")).upper(), rc.SHEETS_MM["A4"])
+        if str(lay_eff.get("sheet_orientation", "landscape")) == "landscape":
+            sheet_wh = (sheet_wh[1], sheet_wh[0])
+        margin_mm = float(lay_eff.get("margin_mm", 15.0))
+        chieu_rong_dong_mm = max_line_cfg if max_line_cfg > 0.0 else (float(sheet_wh[0]) - 2.0 * margin_mm)
+        tu_xuong_dong = bool(explicit_wrap) if explicit_wrap is not None else False
 
-    # khoang_chu / khoang_dong: truyền theo u nếu lấy từ cấu hình chữ Việt, hoặc mặc định của bảng (0.3u, 5u)
+    cfg_tbl = doc_cau_hinh_ti_le_chu_viet()
+    bc_def = cfg_tbl["bo_cuc_theo_u"]
+    he_so_rong = float((cfg or {}).get("he_so_rong") or 1.0)
+
     k_chu_u = (cfg or {}).get("khe_ho_ky_tu_u")
+    if k_chu_u is None and (cfg or {}).get("khoang_chu_mm") is not None:
+        k_chu_u = float((cfg or {})["khoang_chu_mm"]) / max(float(co_chu_mm), 1e-6)
+
     k_tu_u = (cfg or {}).get("khoang_cach_tu_u")
+    if k_tu_u is None and (cfg or {}).get("khoang_tu_mm") is not None:
+        k_tu_u = float((cfg or {})["khoang_tu_mm"]) / max(float(co_chu_mm), 1e-6)
+
     k_dong_u = (cfg or {}).get("khoang_cach_dong_u")
-    if k_dong_u is None and khoang_dong is not None and float(khoang_dong) >= 5.0 * float(co_chu_mm):
+    if k_dong_u is None and (cfg or {}).get("khoang_dong_mm") is not None:
+        k_dong_u = float((cfg or {})["khoang_dong_mm"]) / max(float(co_chu_mm), 1e-6)
+    elif k_dong_u is None and khoang_dong is not None and float(khoang_dong) >= 5.0 * float(co_chu_mm):
         k_dong_u = float(khoang_dong) / max(float(co_chu_mm), 1e-6)
 
     bc = bo_cuc_va_ghep_ti_le(
         chuoi,
         co_chu_mm=float(co_chu_mm),
         phien_ban=phien_ban,
+        he_so_rong=he_so_rong,
         khoang_chu_u=k_chu_u,
         khoang_tu_u=k_tu_u,
         khoang_dong_u=k_dong_u,
@@ -1473,6 +1681,24 @@ def tao_quy_dao_ti_le_chu_viet(
             tao_quy_dao_fn=tao_quy_dao_fn,
         )
 
+    canh_bao_giay = kiem_tra_kho_giay_va_de_xuat(
+        chuoi,
+        float(co_chu_mm),
+        phien_ban,
+        kho_giay_chon,
+        bc["block_box_read_mm"],
+        vua_tam_voi_va_ik=bool(chk["vua_tam_voi_va_ik"]),
+        letter_center_robot_mm=center_robot,
+        paper_z_robot_mm=paper_z,
+        paper_yaw_deg=paper_yaw,
+        z_offset_mm=z_offset,
+        ik_mod=ik_mod,
+        ts_mod=ts_mod,
+        cfg_plane=cfg_eff,
+        rde_mod=rde,
+        tao_quy_dao_fn=tao_quy_dao_fn,
+    )
+
     th_p = math.radians(paper_yaw)
     c_p, s_p = math.cos(th_p), math.sin(th_p)
     Rz_p = np.array([[c_p, -s_p, 0.0], [s_p, c_p, 0.0], [0.0, 0.0, 1.0]], dtype=np.float64)
@@ -1480,17 +1706,22 @@ def tao_quy_dao_ti_le_chu_viet(
     R_rob_paper = (Rz_p @ Rw_p).round(9).tolist()
     t_rob_paper = [round(float(center_robot[0]), 6), round(float(center_robot[1]), 6), round(float(paper_z), 6)]
     b1_z_vals = [float(t["glyph"]["b1_z_max_mm"]) for t in bc["tokens"] if t.get("kind") == "CHAR" and t["glyph"].get("b1_z_max_mm") is not None]
+    kc_u_eff = float(bc_def["khe_ho_ky_tu_u"]) if k_chu_u is None else float(k_chu_u)
+    kt_u_eff = float(bc_def["khoang_cach_tu_u"]) if k_tu_u is None else float(k_tu_u)
+    kd_u_eff = float(bc_def["khoang_cach_dong_u"]) if k_dong_u is None else float(k_dong_u)
     meta = {
         "chuoi": chuoi,
         "co_chu_mm": float(co_chu_mm),
-        "khoang_chu_mm": float(doc_cau_hinh_ti_le_chu_viet()["bo_cuc_theo_u"]["khe_ho_ky_tu_u"]) * float(co_chu_mm),
-        "khoang_dong_mm": float(doc_cau_hinh_ti_le_chu_viet()["bo_cuc_theo_u"]["khoang_cach_dong_u"]) * float(co_chu_mm),
+        "khoang_chu_mm": round(kc_u_eff * float(co_chu_mm), 4),
+        "khoang_tu_mm": round(kt_u_eff * float(co_chu_mm), 4),
+        "khoang_dong_mm": round(kd_u_eff * float(co_chu_mm), 4),
         "vi_tri_giay": {
             "letter_center_robot_mm": center_robot,
             "paper_z_robot_mm": paper_z,
             "paper_yaw_deg": paper_yaw,
             "z_offset_mm": z_offset,
-            "sheet": lay_eff.get("sheet"),
+            "kho_giay": kho_giay_chon,
+            "sheet": kho_giay_chon if kho_giay_chon != "FREE" else lay_eff.get("sheet"),
             "sheet_orientation": lay_eff.get("sheet_orientation"),
             "wrap": tu_xuong_dong,
             "fit_to_sheet": False,
@@ -1517,7 +1748,13 @@ def tao_quy_dao_ti_le_chu_viet(
             "bat": True,
             "chuan": "QD 31/2002/QD-BGDDT",
             "u_mm": float(bc["u_mm"]),
+            "he_so_chu_cao_u": float(bc["he_so_chu_cao_u"]),
+            "he_so_rong": float(bc["he_so_rong"]),
+            "dong_dang": bool(bc["dong_dang"]),
             "o_li_mm": float(bc["o_li_mm"]),
+            "khoang_chu_mm": round(kc_u_eff * float(co_chu_mm), 4),
+            "khoang_tu_mm": round(kt_u_eff * float(co_chu_mm), 4),
+            "khoang_dong_mm": round(kd_u_eff * float(co_chu_mm), 4),
             "buoc_luoi_ngang_mm": float(bc["buoc_luoi_ngang_mm"]),
             "cac_duong_luoi_u": bc["cac_duong_luoi_u"],
             "baselines_read_y_mm": bc["baselines_read_y_mm"],
@@ -1527,6 +1764,10 @@ def tao_quy_dao_ti_le_chu_viet(
             "ty_le_net_tren_u": bc["ty_le_net_tren_u"],
             "canh_bao_net_manh": bc["canh_bao_net_manh"],
             "canh_bao_tam_voi": canh_bao_tv,
+            "kho_giay": kho_giay_chon,
+            "vung_viet_mm": list(KHO_GIAY_VUNG_VIET_MM[kho_giay_chon]) if kho_giay_chon in KHO_GIAY_VUNG_VIET_MM else None,
+            "vua_giay": bool(canh_bao_giay["vua_giay"]),
+            "canh_bao_kho_giay": canh_bao_giay if kho_giay_chon in KHO_GIAY_VUNG_VIET_MM else None,
             "tu_thu_nho": False,
             "T_robot_paper": {"R": R_rob_paper, "t_mm": t_rob_paper},
             "khe_ho_nho_nhat_mm": bc["khe_ho_than_chu"]["khe_ho_nho_nhat_mm"],
@@ -1569,11 +1810,168 @@ def tao_quy_dao_ti_le_chu_viet(
     return qd
 
 
+def tao_quy_dao_dau_thanh_doc_lap(
+    tone_key: str,
+    co_chu_mm: float = 60.0,
+    phien_ban: str = "V42.4",
+    *,
+    he_so_rong: float = 1.0,
+    letter_center_robot_mm: Sequence[float] = (400.0, 0.0),
+    paper_z_robot_mm: float = 0.0,
+    paper_yaw_deg: float = 0.0,
+    z_offset_mm: float = 0.0,
+) -> Tuple[QuyDao, Dict[str, Any]]:
+    """Tạo `QuyDao` cho dấu thanh độc lập (`DAU_HOI/HUYEN/NANG/NGA/SAC`) giữ trọn điểm mượt + B1/IK."""
+    from . import ghep_chu as gc_mod
+
+    t_key = str(tone_key).strip().upper()
+    ver = gc_mod._chuan_hoa_phien_ban(phien_ban)
+    cfg_tbl = doc_cau_hinh_ti_le_chu_viet()
+    dt_cfg = cfg_tbl["dau_thanh"]
+    u = float(co_chu_mm)
+    w_scale = float(he_so_rong)
+    o_vuong_u = float(dt_cfg["o_vuong_u"])
+    dau_nang_max_u = float(dt_cfg.get("dau_nang_max_u", 0.22))
+
+    mods = gc_mod._load_xu_ly_anh_modules(ver)
+    rc = mods["robot_compose"]
+    rde = mods["robot_d1_export"]
+    ik_mod, ts_mod = gc_mod._load_giao_dien_ik()
+    xla_root = gc_mod._root_cho_phien_ban(ver)
+
+    rd, _ = rc.resolve_letter_run(xla_root, t_key, data_root=gc_mod.XU_LY_ANH_V424_ROOT)
+    if rd is None:
+        raise FileNotFoundError(f"Không tìm thấy dữ liệu gốc dấu thanh {t_key}")
+
+    cfg = dict(rde.DEFAULTS)
+    cfg.update(gc_mod._doc_tool_config_v424(ver))
+    cfg.update(
+        letter_data_root=str(gc_mod.XU_LY_ANH_V424_ROOT),
+        paper_yaw_deg=0.0,
+        paper_z_robot_mm=0.0,
+        letter_center_robot_mm=[400.0, 0.0],
+        z_offset_mm=0.0,
+        lock_true_video_angle=True,
+        small_tilt_keep=1.0,
+        medium_tilt_keep=1.0,
+        small_tilt_vertical_bias=0.0,
+        small_axis_smooth_mm=0.0,
+    )
+    Rr = rde.paper_to_reading(cfg)
+    sig = hashlib.sha256(f"{ver}|{t_key}|excel60".encode("utf-8")).hexdigest()[:16]
+    raw_en = rc._load_single_run_entry(xla_root, rd, cfg, sig, Rr, use_disk_cache=False)
+    sc_tr = rde.scale_trajectory(dict(P=raw_en["P"], A=raw_en["A"]), np.zeros(2), 1.0, False, cfg)
+    dat, _ = rde.to_robot_rows(dict(P=sc_tr["P"], A=sc_tr["A"], t=raw_en["t"]), cfg, np.zeros(2), frame="reading")
+
+    xy_raw, z_raw = _robot_to_reading_canon(dat[:, :3], (400.0, 0.0), 0.0)
+    rpy_raw = np.asarray(dat[:, 3:6], dtype=np.float64)
+    t_raw = np.asarray(dat[:, 6] - dat[0, 6], dtype=np.float64)
+    pd_raw = z_raw < -0.01
+    if not np.any(pd_raw):
+        raise RuntimeError(f"Dấu thanh {t_key} không có điểm bút xuống")
+
+    pts_pd = xy_raw[pd_raw]
+    tx0, ty0 = float(np.min(pts_pd[:, 0])), float(np.min(pts_pd[:, 1]))
+    tx1, ty1 = float(np.max(pts_pd[:, 0])), float(np.max(pts_pd[:, 1]))
+    w0 = max(tx1 - tx0, 1e-6)
+    h0 = max(ty1 - ty0, 1e-6)
+    cx0, cy0 = 0.5 * (tx0 + tx1), 0.5 * (ty0 + ty1)
+    max_side = max(w0, h0)
+    s_tone = (
+        min((dau_nang_max_u * u) / max_side, (o_vuong_u * u) / max_side)
+        if t_key == "DAU_NANG"
+        else (o_vuong_u * u) / max_side
+    )
+
+    xy_scaled_dense = s_tone * (xy_raw - np.array([cx0, cy0], dtype=np.float64)[None, :])
+    if abs(w_scale - 1.0) > 1e-9:
+        xy_scaled_dense[:, 0] *= w_scale
+    t_scaled_dense = t_raw * max(float(s_tone), 0.35)
+
+    # Lọc nút khoảng cách >= 0.5 mm nhưng giữ trọn mọi điểm đầu/cuối bút xuống
+    keep: List[int] = [0]
+    for i in range(1, len(xy_scaled_dense)):
+        d_prev = float(np.hypot(xy_scaled_dense[i, 0] - xy_scaled_dense[keep[-1], 0], xy_scaled_dense[i, 1] - xy_scaled_dense[keep[-1], 1]))
+        dz_prev = abs(float(z_raw[i] - z_raw[keep[-1]]))
+        if d_prev >= 0.5 or dz_prev >= 0.3 or i == len(xy_scaled_dense) - 1:
+            keep.append(i)
+    if len(keep) >= 2 and np.linalg.norm(xy_scaled_dense[keep[-1]] - xy_scaled_dense[keep[-2]]) < 1e-6 and abs(z_raw[keep[-1]] - z_raw[keep[-2]]) < 1e-6:
+        keep.pop(-2)
+
+    xy_k = xy_scaled_dense[keep]
+    z_k = z_raw[keep]
+    rpy_k = rpy_raw[keep]
+    t_k = t_scaled_dense[keep] - t_scaled_dense[keep[0]]
+    for j in range(1, len(t_k)):
+        if t_k[j] <= t_k[j - 1] + 1e-4:
+            t_k[j] = t_k[j - 1] + 0.01
+    pd_k = z_k < -0.01
+
+    xyz_rob, rpy_rob = chuyen_sang_he_robot_cung(
+        {"xy_read": xy_k, "z_abs": z_k, "rpy_deg": rpy_k},
+        letter_center_robot_mm=letter_center_robot_mm,
+        paper_z_robot_mm=paper_z_robot_mm,
+        paper_yaw_deg=paper_yaw_deg,
+        z_offset_mm=z_offset_mm,
+    )
+    chk = kiem_tra_tam_voi_va_ik_ti_le(xyz_rob, rpy_rob, ik_mod, ts_mod)
+    pd_pts_out = xy_k[pd_k]
+    w_out = float(np.max(pd_pts_out[:, 0]) - np.min(pd_pts_out[:, 0]))
+    h_out = float(np.max(pd_pts_out[:, 1]) - np.min(pd_pts_out[:, 1]))
+    meta = {
+        "chuoi": t_key,
+        "co_chu_mm": u,
+        "phien_ban_xu_ly_anh": ver,
+        "sha1_xu_ly_anh": gc_mod._tinh_sha1_xu_ly_anh(ver),
+        "ik": chk["ik_info"],
+        "tam_voi_robot": chk["tam_voi_robot"],
+        "ti_le_chu_viet": {
+            "bat": True,
+            "u_mm": u,
+            "o_li_mm": 0.5 * u,
+            "he_so_rong": w_scale,
+            "dong_dang": bool(abs(w_scale - 1.0) <= 1e-9),
+            "tone_key": t_key,
+            "s_tone": float(s_tone),
+            "w_mm": w_out,
+            "h_mm": h_out,
+        },
+    }
+    qd = QuyDao(t_s=t_k, xyz_mm=xyz_rob, rpy_deg=rpy_rob, but_xuong=pd_k, q_deg=chk["q_deg"], meta=meta)
+    qd.validate(check_consecutive_xyz=True, check_joint_limits=(chk["q_deg"] is not None))
+    raw_info = {
+        "xy_canon": xy_raw[keep],
+        "xy_read": xy_k,
+        "z_canon": z_k,
+        "rpy_canon": rpy_k,
+        "s_tone": float(s_tone),
+        "dense_xyz": chuyen_sang_he_robot_cung(
+            {"xy_read": xy_scaled_dense, "z_abs": z_raw, "rpy_deg": rpy_raw},
+            letter_center_robot_mm=letter_center_robot_mm,
+            paper_z_robot_mm=paper_z_robot_mm,
+            paper_yaw_deg=paper_yaw_deg,
+            z_offset_mm=z_offset_mm,
+        )[0],
+        "dense_rpy": chuyen_sang_he_robot_cung(
+            {"xy_read": xy_scaled_dense, "z_abs": z_raw, "rpy_deg": rpy_raw},
+            letter_center_robot_mm=letter_center_robot_mm,
+            paper_z_robot_mm=paper_z_robot_mm,
+            paper_yaw_deg=paper_yaw_deg,
+            z_offset_mm=z_offset_mm,
+        )[1],
+        "dense_t": t_scaled_dense,
+        "cfg_plane": cfg,
+    }
+    return qd, raw_info
+
+
 __all__ = [
     "ENV_TI_LE_CHU_VIET",
     "MAC_DINH_TI_LE_CHU_VIET",
+    "KHO_GIAY_VUNG_VIET_MM",
     "lay_che_do_ti_le_chu_viet_mac_dinh",
     "doc_cau_hinh_ti_le_chu_viet",
+    "lay_he_so_chu_cao_u",
     "phan_tich_ky_tu_viet",
     "tach_cac_doan_but_xuong",
     "tach_than_va_dau_phu",
@@ -1583,5 +1981,7 @@ __all__ = [
     "tinh_khe_ho_than_chu_theo_tieng",
     "chuyen_sang_he_robot_cung",
     "kiem_tra_tam_voi_va_ik_ti_le",
+    "kiem_tra_kho_giay_va_de_xuat",
     "tao_quy_dao_ti_le_chu_viet",
+    "tao_quy_dao_dau_thanh_doc_lap",
 ]

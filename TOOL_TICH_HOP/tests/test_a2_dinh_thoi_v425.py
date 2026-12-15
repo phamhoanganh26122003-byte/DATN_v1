@@ -61,7 +61,8 @@ class TestA2DinhThoiV425(unittest.TestCase):
             self.assertEqual(gc_mod.lay_phien_ban_xla_mac_dinh(), "V42.4")
             self.assertEqual(MAC_DINH_DINH_THOI_V425, "tat")
             self.assertEqual(lay_che_do_dinh_thoi_mac_dinh(), "tat")
-            qd_v425_default = tao_quy_dao("I", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.5"})
+            # Mốc 1b (thời gian tuyệt đối & mapped_V424_time_by_arc) đo trên chữ gốc trước khi bật mặc định tỉ lệ chữ
+            qd_v425_default = tao_quy_dao("I", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.5", "ti_le_chu_viet": False})
             self.assertNotIn("dinh_thoi_v425", qd_v425_default.meta)
 
     def test_bao_loi_che_do_sai_va_giu_sha_goi_goc(self) -> None:
@@ -88,7 +89,7 @@ class TestA2DinhThoiV425(unittest.TestCase):
         qd_goc = tao_quy_dao(
             "A",
             co_chu_mm=40.0,
-            cfg={"phien_ban_xu_ly_anh": "V42.5", "che_do_dinh_thoi_v425": "tat"},
+            cfg={"phien_ban_xu_ly_anh": "V42.5", "che_do_dinh_thoi_v425": "tat", "ti_le_chu_viet": False},
         )
         sha_goc = sha256_hinh_hoc(qd_goc.xyz_mm, qd_goc.rpy_deg, qd_goc.q_deg, qd_goc.but_xuong)
 
@@ -101,7 +102,7 @@ class TestA2DinhThoiV425(unittest.TestCase):
                 qd_new = tao_quy_dao(
                     "A",
                     co_chu_mm=40.0,
-                    cfg={"phien_ban_xu_ly_anh": "V42.5", "che_do_dinh_thoi_v425": mode},
+                    cfg={"phien_ban_xu_ly_anh": "V42.5", "che_do_dinh_thoi_v425": mode, "ti_le_chu_viet": False},
                 )
                 self.assertTrue(np.array_equal(qd_new.xyz_mm, qd_goc.xyz_mm))
                 self.assertTrue(np.array_equal(qd_new.rpy_deg, qd_goc.rpy_deg))
@@ -128,14 +129,14 @@ class TestA2DinhThoiV425(unittest.TestCase):
             co_chu_mm=40.0,
             khoang_chu=8.0,
             khoang_dong=15.0,
-            cfg={"phien_ban_xu_ly_anh": "V42.5", "che_do_dinh_thoi_v425": "tat"},
+            cfg={"phien_ban_xu_ly_anh": "V42.5", "che_do_dinh_thoi_v425": "tat", "ti_le_chu_viet": False},
         )
         qd_new = tao_quy_dao(
             "HOA QUẢ",
             co_chu_mm=40.0,
             khoang_chu=8.0,
             khoang_dong=15.0,
-            cfg={"phien_ban_xu_ly_anh": "V42.5", "che_do_dinh_thoi_v425": "mapped_V424_time_by_arc"},
+            cfg={"phien_ban_xu_ly_anh": "V42.5", "che_do_dinh_thoi_v425": "mapped_V424_time_by_arc", "ti_le_chu_viet": False},
         )
         self.assertEqual(
             sha256_hinh_hoc(qd_goc.xyz_mm, qd_goc.rpy_deg, qd_goc.q_deg, qd_goc.but_xuong),
@@ -149,18 +150,18 @@ class TestA2DinhThoiV425(unittest.TestCase):
         qd_goc = tao_quy_dao(
             "A",
             co_chu_mm=40.0,
-            cfg={"phien_ban_xu_ly_anh": "V42.5", "che_do_dinh_thoi_v425": "tat"},
+            cfg={"phien_ban_xu_ly_anh": "V42.5", "che_do_dinh_thoi_v425": "tat", "ti_le_chu_viet": False},
         )
         sha_goc = sha256_hinh_hoc(qd_goc.xyz_mm, qd_goc.rpy_deg, qd_goc.q_deg, qd_goc.but_xuong)
         qd_h = tao_quy_dao(
             "A",
             co_chu_mm=40.0,
-            cfg={"phien_ban_xu_ly_anh": "V42.5", "che_do_dinh_thoi_v425": "hybrid"},
+            cfg={"phien_ban_xu_ly_anh": "V42.5", "che_do_dinh_thoi_v425": "hybrid", "ti_le_chu_viet": False},
         )
         qd_h300 = tao_quy_dao(
             "A",
             co_chu_mm=40.0,
-            cfg={"phien_ban_xu_ly_anh": "V42.5", "che_do_dinh_thoi_v425": "hybrid:300"},
+            cfg={"phien_ban_xu_ly_anh": "V42.5", "che_do_dinh_thoi_v425": "hybrid:300", "ti_le_chu_viet": False},
         )
         self.assertTrue(np.allclose(qd_h.t_s, qd_h300.t_s, atol=1e-12))
         self.assertEqual(
