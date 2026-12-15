@@ -87,7 +87,7 @@ def _load_dh_thuan() -> Any:
             sys.dont_write_bytecode = old_dwb
 
 
-def _fk_enc_mm(q_rad: np.ndarray, chunk: int = 16384) -> np.ndarray:
+def _fk_enc_mm(q_rad: np.ndarray, chunk: int = 4096) -> np.ndarray:
     """Tính tọa độ TCP (mm) từ góc khớp bằng đúng động học thuận giao_dien theo khối tiết kiệm RAM."""
     arr = np.asarray(q_rad, dtype=np.float64)
     if arr.ndim != 2 or arr.shape[1] != 6:
@@ -101,7 +101,7 @@ def _fk_enc_mm(q_rad: np.ndarray, chunk: int = 16384) -> np.ndarray:
     return out
 
 
-def _fk_load_mm(q_rad: np.ndarray, chunk: int = 16384) -> np.ndarray:
+def _fk_load_mm(q_rad: np.ndarray, chunk: int = 4096) -> np.ndarray:
     """Tính tọa độ TCP (mm) theo mô hình CAD physics_M2026 (dùng cho q_load mô phỏng)."""
     arr = np.asarray(q_rad, dtype=np.float64)
     if arr.ndim != 2 or arr.shape[1] != 6:
@@ -114,7 +114,7 @@ def _fk_load_mm(q_rad: np.ndarray, chunk: int = 16384) -> np.ndarray:
     return out
 
 
-def _norm_tcp_err_mm(fk_fn: Any, q_actual: np.ndarray, q_ref: np.ndarray, mask: np.ndarray, chunk: int = 16384) -> np.ndarray:
+def _norm_tcp_err_mm(fk_fn: Any, q_actual: np.ndarray, q_ref: np.ndarray, mask: np.ndarray, chunk: int = 4096) -> np.ndarray:
     """Tính chuẩn sai số TCP ||FK(q_actual) - FK(q_ref)||_2 (mm) trên các chỉ số mask theo từng khối."""
     idx = np.flatnonzero(mask)
     if len(idx) == 0:

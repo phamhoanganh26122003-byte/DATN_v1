@@ -22,7 +22,7 @@ RESULTS_DIR = TOOL_ROOT / "results"
 if str(TOOL_ROOT) not in sys.path:
     sys.path.insert(0, str(TOOL_ROOT))
 
-from scripts.chay_so_sanh_12_bai import _mo_phong_theo_khoi  # noqa: E402
+from scripts.chay_so_sanh_12_bai import _mo_phong_theo_khoi, main as chay_12_bai_main  # noqa: E402
 from tich_hop.lqg.gains import DEFAULT_LQG_V2_HEADER, DEFAULT_LQR_HEADER, doc_he_so, doc_he_so_lqr  # noqa: E402
 from tich_hop.lqg.mo_phong import mo_phong_3_che_do  # noqa: E402
 from tich_hop.so_sanh import (  # noqa: E402
@@ -276,6 +276,52 @@ class TestA3SoSanh(unittest.TestCase):
         hd_txt = hd_p.read_text(encoding="utf-8")
         for kw in ("APP_VERSION", "462", "460800", "ap_dung = 0", "ap_dung = 1", "bu_truoc", "KHÔNG dùng IMU"):
             self.assertIn(kw, hd_txt)
+
+    def test_hau_to_v425_va_bang_v424_vs_v425(self) -> None:
+        with self.assertRaises(ValueError):
+            chay_12_bai_main(["--phien-ban", "V42.5"])
+
+        csv_v25 = RESULTS_DIR / "A3_so_sanh_12_bai_V425.csv"
+        csv_det_v25 = RESULTS_DIR / "A3_so_sanh_12_bai_chi_tiet_V425.csv"
+        meta_v25 = RESULTS_DIR / "A3_meta_V425.json"
+        png_12_v25 = RESULTS_DIR / "A3_so_sanh_12_bai_V425.png"
+        png_b12_v25 = RESULTS_DIR / "A3_vao_ra_B12_V425.png"
+        log_v25 = RESULTS_DIR / "A3_V425_log.txt"
+        cmp_csv = RESULTS_DIR / "A3_V424_vs_V425.csv"
+
+        for p in (csv_v25, csv_det_v25, meta_v25, png_12_v25, png_b12_v25, log_v25, cmp_csv):
+            self.assertTrue(p.is_file(), f"Thiếu file A3 V42.5: {p}")
+
+        for png_p in (png_12_v25, png_b12_v25):
+            raw = png_p.read_bytes()
+            self.assertGreater(len(raw), 10_000)
+            self.assertTrue(raw.startswith(b"\x89PNG"))
+
+        meta = json.loads(meta_v25.read_text(encoding="utf-8"))
+        self.assertEqual(meta["phien_ban_xu_ly_anh_thuc_te"], "V42.5")
+        self.assertEqual(meta["so_bai_da_chay"], 12)
+        self.assertTrue(meta.get("dong_nhat_chunk_s"))
+        self.assertEqual(len(meta.get("chunk_s_theo_bai", {})), 12)
+        self.assertTrue(all(abs(float(v) - 60.0) < 1e-6 for v in meta["chunk_s_theo_bai"].values()))
+
+        with csv_v25.open("r", encoding="utf-8-sig", newline="") as fh:
+            rows_v25 = list(csv.DictReader(fh))
+        self.assertEqual(len(rows_v25), 12)
+        for r in rows_v25:
+            self.assertEqual(r["preflight_ok"], "True")
+            self.assertIn("chunk_s=60.0s", r["ghi_chu"])
+            self.assertLess(float(r["KHONG_BT_TCP_RMS_mm"]), float(r["KHONG_TCP_RMS_mm"]))
+
+        with csv_det_v25.open("r", encoding="utf-8-sig", newline="") as fh:
+            det_v25 = list(csv.DictReader(fh))
+        self.assertEqual(len(det_v25), 72)
+
+        with cmp_csv.open("r", encoding="utf-8-sig", newline="") as fh:
+            cmp_rows = list(csv.DictReader(fh))
+        self.assertEqual(len(cmp_rows), 13)
+        self.assertEqual(cmp_rows[-1]["id"], "TRUNG_BINH")
+        for col in ("so_phan_V424", "so_phan_V425", "dt_us_V424", "dt_us_V425", "chunk_s_V424", "chunk_s_V425", "t_lap_lich_V424_s", "t_lap_lich_V425_s", "ghi_chu_so_sanh"):
+            self.assertIn(col, cmp_rows[0])
 
 
 if __name__ == "__main__":

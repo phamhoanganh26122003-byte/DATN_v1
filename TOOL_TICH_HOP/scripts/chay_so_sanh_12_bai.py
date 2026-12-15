@@ -212,22 +212,33 @@ class _BoTichLuyChiSo:
 
         n_c = len(t_c)
         dur_c = max(1e-6, float(t_c[-1] - t_c[0]))
+
+        cs: Optional[Dict[str, Any]] = None
+        for lan in range(7):
+            try:
+                cs = tinh_chi_so(
+                    t_c,
+                    q_ref_c,
+                    q_enc_c,
+                    v_enc_c,
+                    u_c,
+                    xb_c,
+                    v_ref=v_ref_c,
+                    but_xuong=pd_c,
+                    q_load_sim=q_load_c,
+                    q_plan=q_plan_c,
+                    v_plan=v_plan_c,
+                )
+                break
+            except MemoryError:
+                gc.collect()
+                if lan >= 6:
+                    raise
+                time.sleep(5.0)
+        assert cs is not None
+
         self.n_total += n_c
         self.dur_s += dur_c
-
-        cs = tinh_chi_so(
-            t_c,
-            q_ref_c,
-            q_enc_c,
-            v_enc_c,
-            u_c,
-            xb_c,
-            v_ref=v_ref_c,
-            but_xuong=pd_c,
-            q_load_sim=q_load_c,
-            q_plan=q_plan_c,
-            v_plan=v_plan_c,
-        )
         self.fs_hz = float(cs["fs_hz"])
         self.u_sq_sum += n_c * (np.asarray(cs["u_RMS_rad"], dtype=np.float64) ** 2)
         self.u_max = np.maximum(self.u_max, np.asarray(cs["u_max_rad"], dtype=np.float64))
@@ -302,6 +313,28 @@ class _BoTichLuyChiSo:
         }
 
 
+def _mo_phong_co_thu_lai(*args: Any, max_retry: int = 6, **kwargs: Any) -> Dict[str, Any]:
+    """Gọi `mo_phong_3_che_do` có chờ thu hồi bộ nhớ ảo Windows khi gặp `MemoryError` tạm thời."""
+    for lan in range(max_retry + 1):
+        try:
+            return mo_phong_3_che_do(*args, **kwargs)
+        except MemoryError:
+            gc.collect()
+            if lan >= max_retry:
+                raise
+            time.sleep(5.0)
+    raise RuntimeError("Không thể hoàn tất mô phỏng sau khi thử lại MemoryError")
+
+
+def _don_mang_khong_dung(res_dict: Dict[str, Any]) -> None:
+    """Giải phóng các mảng lịch sử lớn không dùng (~70 MB/khối) trước khi tính `tinh_chi_so`."""
+    for entry in res_dict.values():
+        if isinstance(entry, dict):
+            for k in ("x_hat", "sai_lech", "tcp_mm", "tcp_ref_mm", "tcp_error_mm"):
+                entry.pop(k, None)
+    gc.collect()
+
+
 def _mo_phong_theo_khoi(
     bai_id: str,
     q_sched_rad: np.ndarray,
@@ -338,7 +371,8 @@ def _mo_phong_theo_khoi(
             pd_local[: (i0 - i_pad)] = False
         t_core_rel = t_start_core - float(t_sched[i_pad])
 
-        r_no_bt = mo_phong_3_che_do(
+        need_b12_here = bool(luu_doan_b12 and not b12_saved and np.any(pd_local))
+        r_no_bt = _mo_phong_co_thu_lai(
             q_local,
             t_local,
             gains=g_v2,
@@ -350,15 +384,18 @@ def _mo_phong_theo_khoi(
             luu_lich_su=True,
             use_c_fast=True,
         )
+        _don_mang_khong_dung(r_no_bt)
+        if need_b12_here:
+            b12_runs.append(tu_mo_phong(r_no_bt["KHONG"], nhan="KHONG", bai=bai_id, bu_truoc=False))
         for key_p, sim_k, bt_f, _ in CAU_HINH_6:
             if not bt_f:
-                acc[key_p].cong_them(r_no_bt[sim_k], t_core_rel=t_core_rel, skip_first_sample=(c_idx > 0))
-        if luu_doan_b12 and not b12_saved and np.any(pd_local):
-            b12_runs.append(tu_mo_phong(r_no_bt["KHONG"], nhan="KHONG", bai=bai_id, bu_truoc=False))
+                entry = r_no_bt.pop(sim_k)
+                acc[key_p].cong_them(entry, t_core_rel=t_core_rel, skip_first_sample=(c_idx > 0))
+                del entry
         del r_no_bt
         gc.collect()
 
-        r_bt = mo_phong_3_che_do(
+        r_bt = _mo_phong_co_thu_lai(
             q_local,
             t_local,
             gains=g_v2,
@@ -370,18 +407,19 @@ def _mo_phong_theo_khoi(
             luu_lich_su=True,
             use_c_fast=True,
         )
-        for key_p, sim_k, bt_f, _ in CAU_HINH_6:
-            if bt_f:
-                acc[key_p].cong_them(r_bt[sim_k], t_core_rel=t_core_rel, skip_first_sample=(c_idx > 0))
-
-        # Lưu 1 đoạn có bút xuống của B12 để vẽ hình vào/ra theo khớp A3_vao_ra_B12.png
-        if luu_doan_b12 and not b12_saved and np.any(pd_local):
+        _don_mang_khong_dung(r_bt)
+        if need_b12_here:
             b12_runs.extend([
                 tu_mo_phong(r_bt["KHONG"], nhan="KHONG + Bù trước", bai=bai_id, bu_truoc=True),
                 tu_mo_phong(r_bt["LQR"], nhan="LQR v2 + Bù trước", bai=bai_id, bu_truoc=True),
                 tu_mo_phong(r_bt["LQG"], nhan="LQG_v2_fw(tau=0) + Bù trước", bai=bai_id, bu_truoc=True),
             ])
             b12_saved = True
+        for key_p, sim_k, bt_f, _ in CAU_HINH_6:
+            if bt_f:
+                entry = r_bt.pop(sim_k)
+                acc[key_p].cong_them(entry, t_core_rel=t_core_rel, skip_first_sample=(c_idx > 0))
+                del entry
 
         del r_bt
         gc.collect()
@@ -519,6 +557,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--log-file", type=str, default="", help="Đường dẫn file log ghi kèm đầu ra")
     parser.add_argument("--chuan-bi-bai", type=str, default="", help="Nội bộ: ghép chữ + lập lịch 1 bài trong subprocess")
     parser.add_argument("--ra-npz", type=str, default="", help="Nội bộ: đường dẫn file .npz đầu ra khi dùng --chuan-bi-bai")
+    parser.add_argument("--tu-npz", type=str, default="", help="Nội bộ: đọc sẵn file .npz/.json thay vì ghép chữ lại")
     args = parser.parse_args(argv)
 
     phien_ban_yc = _chuan_hoa_phien_ban_arg(args.phien_ban)
@@ -582,28 +621,36 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             continue
 
         t0 = time.perf_counter()
-        with tempfile.TemporaryDirectory() as tmp_prep:
-            npz_path = Path(tmp_prep) / f"{bid}.npz"
-            cmd = [
-                sys.executable,
-                str(SCRIPT_PATH),
-                "--chuan-bi-bai",
-                bid,
-                "--ra-npz",
-                str(npz_path),
-                "--v-rps",
-                str(args.v_rps),
-                "--a-rps2",
-                str(args.a_rps2),
-            ]
-            if phien_ban_yc:
-                cmd.extend(["--phien-ban", phien_ban_yc])
-            subprocess.run(cmd, check=True)
-            prep_meta = json.loads(npz_path.with_suffix(".json").read_text(encoding="utf-8"))
-            with np.load(npz_path) as data_npz:
+        if args.tu_npz.strip() and len(targets) == 1:
+            ext_npz = Path(args.tu_npz)
+            prep_meta = json.loads(ext_npz.with_suffix(".json").read_text(encoding="utf-8"))
+            with np.load(ext_npz) as data_npz:
                 t_sched = np.ascontiguousarray(data_npz["t_sched"], dtype=np.float64)
                 q_sched_rad = np.ascontiguousarray(data_npz["q_sched_rad"], dtype=np.float64)
                 pd_sched = np.ascontiguousarray(data_npz["pd_sched"], dtype=bool)
+        else:
+            with tempfile.TemporaryDirectory() as tmp_prep:
+                npz_path = Path(tmp_prep) / f"{bid}.npz"
+                cmd = [
+                    sys.executable,
+                    str(SCRIPT_PATH),
+                    "--chuan-bi-bai",
+                    bid,
+                    "--ra-npz",
+                    str(npz_path),
+                    "--v-rps",
+                    str(args.v_rps),
+                    "--a-rps2",
+                    str(args.a_rps2),
+                ]
+                if phien_ban_yc:
+                    cmd.extend(["--phien-ban", phien_ban_yc])
+                subprocess.run(cmd, check=True)
+                prep_meta = json.loads(npz_path.with_suffix(".json").read_text(encoding="utf-8"))
+                with np.load(npz_path) as data_npz:
+                    t_sched = np.ascontiguousarray(data_npz["t_sched"], dtype=np.float64)
+                    q_sched_rad = np.ascontiguousarray(data_npz["q_sched_rad"], dtype=np.float64)
+                    pd_sched = np.ascontiguousarray(data_npz["pd_sched"], dtype=bool)
 
         ver_that = str(prep_meta.get("ver_that", ""))
         sha1_xla = prep_meta.get("sha1_xu_ly_anh")
@@ -632,11 +679,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             b12_plot_runs = b12_runs
 
         wide_row = _build_wide_row(bid, chuoi, co, so_phan, so_diem_goc, kh_meta, dt_us_sched, runs_6)
+        wide_row["ghi_chu"] = f"mô hình tuyến tính, tham số k_nom/khối lượng giả định; chunk_s={float(args.chunk_s):.1f}s"
         ckpt[bid] = {
             "wide": wide_row,
             "runs_6": runs_6,
             "phien_ban_that": ver_that,
             "sha1_xu_ly_anh": sha1_xla,
+            "chunk_s": float(args.chunk_s),
         }
         ckpt_path.write_text(json.dumps(ckpt, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -651,11 +700,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         gc.collect()
 
     ordered_ids = [b[0] for b in BAI_CHUAN_12 if b[0] in ckpt]
-    wide_rows = [ckpt[bid]["wide"] for bid in ordered_ids]
+    wide_rows: List[Dict[str, Any]] = []
     all_runs_72: List[Dict[str, Any]] = []
     phien_ban_theo_bai: Dict[str, str] = {}
+    chunk_s_theo_bai: Dict[str, float] = {}
     sha1_mau: Any = None
     for bid in ordered_ids:
+        cs_bai = float(ckpt[bid].get("chunk_s", args.chunk_s))
+        chunk_s_theo_bai[bid] = cs_bai
+        w_copy = dict(ckpt[bid]["wide"])
+        if "chunk_s=" not in str(w_copy.get("ghi_chu", "")):
+            w_copy["ghi_chu"] = f"{w_copy.get('ghi_chu', 'mô hình tuyến tính, tham số k_nom/khối lượng giả định')}; chunk_s={cs_bai:.1f}s"
+        wide_rows.append(w_copy)
         all_runs_72.extend(ckpt[bid]["runs_6"])
         if ckpt[bid].get("phien_ban_that"):
             phien_ban_theo_bai[bid] = str(ckpt[bid]["phien_ban_that"])
@@ -664,6 +720,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     ver_unique = sorted(set(phien_ban_theo_bai.values()))
     ver_that_tong = ver_unique[0] if len(ver_unique) == 1 else (",".join(ver_unique) or phien_ban_yc or "V42.4")
+    dong_nhat_chunk_s = len(set(chunk_s_theo_bai.values())) <= 1
 
     csv_wide_path = RESULTS_DIR / f"A3_so_sanh_12_bai{suf}.csv"
     if wide_rows:
@@ -718,6 +775,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             "a_rps2": float(args.a_rps2),
             "chunk_s": float(args.chunk_s),
         },
+        "chunk_s_theo_bai": chunk_s_theo_bai,
+        "dong_nhat_chunk_s": dong_nhat_chunk_s,
         "gains_sha256": {
             "lqg_v2": g_v2.get("sha256"),
             "lqr_v2": lqr_v2.get("sha256"),
