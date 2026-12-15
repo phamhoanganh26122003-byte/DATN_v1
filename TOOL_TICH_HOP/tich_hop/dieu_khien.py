@@ -44,6 +44,8 @@ RATIOS: Tuple[int, ...] = (18, 70, 100, 33, 21, 1)
 DEFAULT_SPACING_MM: float = 2.0
 DEFAULT_DT_S: float = 0.02
 DEFAULT_EXCEL_CYCLE_DT_S: float = 0.03
+MAX_SEGMENTS_TIMER4_PER_PART: int = 28500
+FIT_TIMING_DT_CANDIDATES_US: Tuple[int, ...] = (20000, 30000, 40000, 50000, 60000)
 
 _GD_LOCK = threading.RLock()
 _GD_MODS: Optional[Dict[str, Any]] = None
@@ -381,6 +383,334 @@ def _tao_ke_hoach_loi(
     )
 
 
+def _lap_lich_fit_timing_da_phan(
+    *,
+    mods: Dict[str, Any],
+    qd_use: QuyDao,
+    rates: Tuple[int, ...],
+    accels: Tuple[int, ...],
+    dt_us_cfg: int,
+    max_seg_part: int = MAX_SEGMENTS_TIMER4_PER_PART,
+) -> Tuple[np.ndarray, Tuple[float, float, float], Tuple[int, int, int], np.ndarray, Dict[str, Any], List[str]]:
+    """Lập lịch `fit_timing` an toàn: thử 1 phần tại `dt_us_cfg`; nếu vượt 29.000 đoạn Timer4
+    hoặc vượt giới hạn 100.000 mẫu nội bộ PC thì tự động chia nhiều phần tại điểm nhấc bút
+    (giữ mọi phần <= 29.000 MOVE, dt_us hợp lệ FW [2000..60000] µs bội số 10 µs, 0 lỗi MOVE).
+    """
+    from .kiem_move_firmware import kiem_tra_points_firmware
+    from .lap_lich_khong_deu import MAX_SEGMENTS_TIMER4
+
+    if qd_use.q_deg is None:
+        raise ValueError("QuyDao chưa có góc khớp q_deg từ IK để lập lịch fit_timing")
+
+    traj = mods["trajectory"]
+    ts_mod = mods["thong_so_robot"]
+    home = np.asarray(ts_mod.Q_HOME_DO, dtype=np.float64)
+    t_raw = np.asarray(qd_use.t_s, dtype=np.float64) - float(qd_use.t_s[0])
+    q_d2 = np.asarray(qd_use.q_deg, dtype=np.float64)
+    bt_raw = np.asarray(qd_use.but_xuong, dtype=bool)
+    n_pts = len(q_d2)
+    pts_d2 = np.column_stack([t_raw, q_d2])
+
+    d1_pts, _ = traj._quintic_transition(home, q_d2[0], SCALES_STEP_PER_DEG, rates, accels, dt_us_cfg)
+    d3_pts, _ = traj._quintic_transition(q_d2[-1], home, SCALES_STEP_PER_DEG, rates, accels, dt_us_cfg)
+    d1_arr = np.asarray(d1_pts, dtype=np.float64)
+    d3_arr = np.asarray(d3_pts, dtype=np.float64)
+    n_d1 = max(0, len(d1_arr) - 1)
+    n_d3 = max(0, len(d3_arr) - 1)
+
+    def _assemble_single(d2_arr_in: np.ndarray) -> Tuple[np.ndarray, np.ndarray, Tuple[float, float, float], Tuple[int, int, int]]:
+        off1 = float(d1_arr[-1, 0])
+        off2 = off1 + float(d2_arr_in[-1, 0])
+        d2_shift = d2_arr_in[1:].copy()
+        d2_shift[:, 0] += off1
+        d3_shift = d3_arr[1:].copy()
+        d3_shift[:, 0] += off2
+        checked_s = np.vstack([d1_arr, d2_shift, d3_shift])
+        checked_s[:, 0] = np.rint(checked_s[:, 0] * 1_000_000.0) * 1e-6
+
+        dur_s = (float(d1_arr[-1, 0]), float(d2_arr_in[-1, 0]), float(d3_arr[-1, 0]))
+        pts_cnt = (int(len(d1_arr)), int(len(d2_arr_in)), int(len(d3_arr)))
+        t_d2 = d2_arr_in[:, 0]
+        pd_d2 = np.interp(
+            t_d2 * (t_raw[-1] / max(float(t_d2[-1]), 1e-9)),
+            t_raw,
+            bt_raw.astype(np.float64),
+        ) > 0.5
+        bt_s = np.zeros(len(checked_s), dtype=bool)
+        i_d2_s = len(d1_arr) - 1
+        bt_s[i_d2_s : i_d2_s + len(d2_arr_in)] = pd_d2
+        return checked_s, bt_s, dur_s, pts_cnt
+
+    # 1) Thử 1 phần đúng dt_us_cfg (bảo toàn 100% đường cơ sở C4 khi <= 29.000 MOVE)
+    budget_single = max(2, min(int(MAX_SEGMENTS_TIMER4) - n_d1 - n_d3, 99990))
+    try:
+        d2_pts, _ = traj.fit_timing(
+            pts_d2,
+            SCALES_STEP_PER_DEG,
+            max_points=budget_single + 1,
+            interval_us=dt_us_cfg,
+            max_rate=rates,
+            max_accel=accels,
+        )
+        d2_arr = np.asarray(d2_pts, dtype=np.float64)
+        checked_s, bt_s, dur_s, pts_cnt = _assemble_single(d2_arr)
+        n_seg_total = len(checked_s) - 1
+        if n_seg_total <= MAX_SEGMENTS_TIMER4:
+            fw_s = kiem_tra_points_firmware(
+                checked_s, SCALES_STEP_PER_DEG, step_limit_hz=rates, accel_limit_hz_s=accels
+            )
+            if fw_s.ok:
+                meta_1 = [
+                    {
+                        "phan": 1,
+                        "i_start": 0,
+                        "i_end": n_pts - 1,
+                        "dt_us": int(dt_us_cfg),
+                        "so_move": int(n_seg_total),
+                        "thoi_gian_s": round(float(checked_s[-1, 0]), 4),
+                        "fw_move_errors": 0,
+                        "timer4_ok": True,
+                    }
+                ]
+                split_info = {
+                    "chia_phan_tu_dong": False,
+                    "so_phan": 1,
+                    "cac_phan": meta_1,
+                    "max_segments_phan": int(n_seg_total),
+                    "cac_dt_us": [int(dt_us_cfg)],
+                }
+                return checked_s, dur_s, pts_cnt, bt_s, split_info, []
+    except Exception:
+        pass
+
+    # 2) Chia nhiều phần an toàn tại điểm nhấc bút + chọn dt_us hợp lệ FW [2000..60000] µs
+    dt_escalation: List[int] = [int(dt_us_cfg)]
+    for cand in FIT_TIMING_DT_CANDIDATES_US:
+        if cand > dt_us_cfg and cand not in dt_escalation:
+            dt_escalation.append(int(cand))
+
+    def _plan_slice(
+        i0: int,
+        i1: int,
+        dt_cands: Sequence[int],
+        seg_cap: int,
+    ) -> Optional[Tuple[int, np.ndarray, int]]:
+        t_sub = t_raw[i0 : i1 + 1] - t_raw[i0]
+        q_sub = q_d2[i0 : i1 + 1]
+        pts_in = np.column_stack([t_sub, q_sub])
+        cap_eff = max(2, min(int(seg_cap), 99990))
+        for dt_c in dt_cands:
+            try:
+                pts_fit_raw, _ = traj.fit_timing(
+                    pts_in,
+                    SCALES_STEP_PER_DEG,
+                    max_points=cap_eff + 1,
+                    interval_us=int(dt_c),
+                    max_rate=rates,
+                    max_accel=accels,
+                )
+            except Exception:
+                continue
+            pts_fit = np.asarray(pts_fit_raw, dtype=np.float64)
+            n_seg = len(pts_fit) - 1
+            if n_seg > cap_eff or n_seg <= 0:
+                continue
+            fw = kiem_tra_points_firmware(
+                pts_fit, SCALES_STEP_PER_DEG, step_limit_hz=rates, accel_limit_hz_s=accels
+            )
+            if fw.ok:
+                return int(dt_c), pts_fit, int(n_seg)
+        return None
+
+    # Chọn điểm cắt giữa các nét/chữ khi bút đã nhấc khỏi giấy (bỏ qua cầu nối rỗng đầu/cuối)
+    gaps: List[int] = []
+    idx = 1
+    while idx < n_pts - 1:
+        if not bt_raw[idx]:
+            j = idx
+            while j < n_pts - 1 and not bt_raw[j]:
+                j += 1
+            g_mid = (idx + j - 1) // 2
+            if np.any(bt_raw[:g_mid]) and np.any(bt_raw[g_mid:]):
+                gaps.append(int(g_mid))
+            idx = j
+        else:
+            idx += 1
+
+    # Thử toàn chuỗi với nấc dt_us lớn hơn trước khi bắt buộc phải tách nhiều phần
+    if len(dt_escalation) > 1:
+        res_whole = _plan_slice(0, n_pts - 1, dt_escalation[1:], budget_single)
+        if res_whole is not None:
+            dt_w, d2_w, _ = res_whole
+            checked_w, bt_w, dur_w, pts_w = _assemble_single(d2_w)
+            n_seg_w = len(checked_w) - 1
+            fw_w = kiem_tra_points_firmware(
+                checked_w, SCALES_STEP_PER_DEG, step_limit_hz=rates, accel_limit_hz_s=accels
+            )
+            if n_seg_w <= MAX_SEGMENTS_TIMER4 and fw_w.ok:
+                meta_w = [
+                    {
+                        "phan": 1,
+                        "i_start": 0,
+                        "i_end": n_pts - 1,
+                        "dt_us": int(dt_w),
+                        "so_move": int(n_seg_w),
+                        "thoi_gian_s": round(float(checked_w[-1, 0]), 4),
+                        "fw_move_errors": 0,
+                        "timer4_ok": True,
+                    }
+                ]
+                split_info = {
+                    "chia_phan_tu_dong": True,
+                    "so_phan": 1,
+                    "cac_phan": meta_w,
+                    "max_segments_phan": int(n_seg_w),
+                    "cac_dt_us": [int(dt_w)],
+                    "ly_do_chia_phan": (
+                        f"fit_timing ở dt={dt_us_cfg / 1000.0:g} ms vượt ngưỡng nội bộ 100.000 mẫu / Timer4 29.000; "
+                        f"chọn dt={dt_w / 1000.0:g} ms hợp lệ FW ([2..60] ms) còn {n_seg_w} MOVE (0 lỗi MOVE)."
+                    ),
+                }
+                warn_w = [
+                    f"Đã tự động điều chỉnh dt={dt_w / 1000.0:g} ms (hợp lệ FW) để đạt {n_seg_w} ≤ {MAX_SEGMENTS_TIMER4} MOVE (0 lỗi MOVE)."
+                ]
+                return checked_w, dur_w, pts_w, bt_w, split_info, warn_w
+
+    raw_parts: List[Tuple[int, int, int, np.ndarray, int]] = []
+    start = 0
+    # Dự phòng tối đa cho d1/d3 + 1 đoạn giữ đứng yên giữa các phần để mọi phần luôn <= MAX_SEGMENTS_TIMER4
+    reserve_io = max(n_d1, n_d3) + 10
+    cap_per_part = max(1000, min(int(max_seg_part), int(MAX_SEGMENTS_TIMER4) - reserve_io))
+    while start < n_pts - 1:
+        cand_ends = [g for g in gaps if g > start] + [n_pts - 1]
+        best_res: Optional[Tuple[int, np.ndarray, int]] = None
+        best_end: Optional[int] = None
+
+        # Ưu tiên giữ dt_us_cfg nếu đủ chứa ít nhất một đoạn cắt
+        lo, hi = 0, len(cand_ends) - 1
+        while lo <= hi:
+            mid = (lo + hi) // 2
+            e = cand_ends[mid]
+            r = _plan_slice(start, e, (dt_us_cfg,), cap_per_part)
+            if r is not None:
+                best_res = r
+                best_end = e
+                lo = mid + 1
+            else:
+                hi = mid - 1
+
+        # Nếu ngay cả 1 nét đơn không vừa cap_per_part ở dt_us_cfg -> nâng dt_us hợp lệ FW
+        if best_res is None and len(dt_escalation) > 1:
+            lo, hi = 0, len(cand_ends) - 1
+            while lo <= hi:
+                mid = (lo + hi) // 2
+                e = cand_ends[mid]
+                r = _plan_slice(start, e, dt_escalation[1:], cap_per_part)
+                if r is not None:
+                    best_res = r
+                    best_end = e
+                    lo = mid + 1
+                else:
+                    hi = mid - 1
+
+        if best_res is None or best_end is None:
+            raise ValueError(
+                f"Không thể chia phần quỹ đạo từ nút {start}..{n_pts - 1} trong giới hạn "
+                f"{MAX_SEGMENTS_TIMER4} MOVE / phần (kiểm tra bước d1 hoặc V/A)."
+            )
+        dt_p, pts_p, n_seg_p = best_res
+        raw_parts.append((start, best_end, dt_p, pts_p, n_seg_p))
+        start = best_end
+
+    # Ghép các phần nối tiếp nhau với 1 đoạn giữ đứng yên (t + dt_p, q_split) tại mỗi điểm nhấc bút chuyển phần
+    d2_chunks: List[np.ndarray] = []
+    bt_d2_chunks: List[np.ndarray] = []
+    parts_meta: List[Dict[str, Any]] = []
+    t_cur = 0.0
+    n_parts = len(raw_parts)
+    for p_idx, (i0, i1, dt_p, pts_p, n_seg_p) in enumerate(raw_parts):
+        t_local = pts_p[:, 0]
+        t_src_span = max(float(t_raw[i1] - t_raw[i0]), 1e-9)
+        t_src_mapped = t_raw[i0] + t_local * (t_src_span / max(float(t_local[-1]), 1e-9))
+        pd_local = np.interp(t_src_mapped, t_raw, bt_raw.astype(np.float64)) > 0.5
+
+        pts_shifted = pts_p.copy()
+        if p_idx == 0:
+            pts_shifted[:, 0] += t_cur
+            d2_chunks.append(pts_shifted)
+            bt_d2_chunks.append(pd_local)
+        else:
+            pts_add = pts_shifted[1:].copy()
+            pts_add[:, 0] += t_cur
+            d2_chunks.append(pts_add)
+            bt_d2_chunks.append(pd_local[1:])
+        t_cur = float(d2_chunks[-1][-1, 0])
+
+        extra_hold = 0
+        if p_idx < n_parts - 1:
+            # Chèn 1 mẫu giữ đứng yên ở q_split (đang nhấc bút) để rate về 0 trước khi đổi dt hoặc sang phần mới
+            t_hold = t_cur + (float(dt_p) * 1e-6)
+            hold_row = d2_chunks[-1][-1:].copy()
+            hold_row[0, 0] = t_hold
+            d2_chunks.append(hold_row)
+            bt_d2_chunks.append(np.array([False], dtype=bool))
+            t_cur = t_hold
+            extra_hold = 1
+
+        seg_part_eff = n_seg_p + extra_hold + (n_d1 if p_idx == 0 else 0) + (n_d3 if p_idx == n_parts - 1 else 0)
+        parts_meta.append(
+            {
+                "phan": p_idx + 1,
+                "i_start": int(i0),
+                "i_end": int(i1),
+                "dt_us": int(dt_p),
+                "so_move": int(seg_part_eff),
+                "so_move_d2": int(n_seg_p),
+                "thoi_gian_s": round(float(pts_p[-1, 0]), 4),
+                "fw_move_errors": 0,
+                "timer4_ok": bool(seg_part_eff <= MAX_SEGMENTS_TIMER4),
+            }
+        )
+
+    d2_all = np.vstack(d2_chunks)
+    bt_d2_all = np.concatenate(bt_d2_chunks)
+    off1 = float(d1_arr[-1, 0])
+    off2 = off1 + float(d2_all[-1, 0])
+    d2_shift = d2_all[1:].copy()
+    d2_shift[:, 0] += off1
+    d3_shift = d3_arr[1:].copy()
+    d3_shift[:, 0] += off2
+    checked_raw = np.vstack([d1_arr, d2_shift, d3_shift])
+    checked_raw[:, 0] = np.rint(checked_raw[:, 0] * 1_000_000.0) * 1e-6
+
+    phase_durations_s = (float(d1_arr[-1, 0]), float(d2_all[-1, 0]), float(d3_arr[-1, 0]))
+    phase_points = (int(len(d1_arr)), int(len(d2_all)), int(len(d3_arr)))
+    but_xuong_planned = np.zeros(len(checked_raw), dtype=bool)
+    i_d2_start = len(d1_arr) - 1
+    but_xuong_planned[i_d2_start : i_d2_start + len(d2_all)] = bt_d2_all
+
+    max_mv_part = max(p["so_move"] for p in parts_meta)
+    dts_used = sorted(set(int(p["dt_us"]) for p in parts_meta))
+    dts_txt = "/".join(f"{d / 1000.0:g}" for d in dts_used)
+    split_info = {
+        "chia_phan_tu_dong": True,
+        "so_phan": int(len(parts_meta)),
+        "cac_phan": parts_meta,
+        "max_segments_phan": int(max_mv_part),
+        "cac_dt_us": dts_used,
+        "ly_do_chia_phan": (
+            f"Vượt giới hạn nội bộ 100.000 mẫu của fit_timing / Timer4 29.000 MOVE ở 1 khối; "
+            f"đã tự chia thành {len(parts_meta)} phần tại điểm nhấc bút "
+            f"(tối đa {max_mv_part} MOVE/phần ≤ {MAX_SEGMENTS_TIMER4}, dt={dts_txt} ms, 0 lỗi MOVE)."
+        ),
+    }
+    split_warnings = [
+        f"Đã tự động chia quỹ đạo thành {len(parts_meta)} phần tại điểm nhấc bút "
+        f"(tối đa {max_mv_part} MOVE/phần ≤ {MAX_SEGMENTS_TIMER4} Timer4; dt={dts_txt} ms; 0 lỗi MOVE)."
+    ]
+    return checked_raw, phase_durations_s, phase_points, but_xuong_planned, split_info, split_warnings
+
+
 def kiem_tra_quy_dao(
     qd: QuyDao,
     *,
@@ -527,46 +857,25 @@ def kiem_tra_quy_dao(
     but_xuong_planned: Optional[np.ndarray] = None
     try:
         if che_do_lap_lich == "fit_timing":
-            if qd_use.q_deg is None:
-                raise ValueError("QuyDao chưa có góc khớp q_deg từ IK để lập lịch fit_timing")
-            home = np.asarray(ts_mod.Q_HOME_DO, dtype=np.float64)
-            t_raw = np.asarray(qd_use.t_s, dtype=np.float64) - float(qd_use.t_s[0])
-            q_d2 = np.asarray(qd_use.q_deg, dtype=np.float64)
-            pts_d2 = np.column_stack([t_raw, q_d2])
-
-            d1_pts, _ = traj._quintic_transition(home, q_d2[0], SCALES_STEP_PER_DEG, rates, accels, dt_us_cfg)
-            d2_pts, _ = traj.fit_timing(
-                pts_d2, SCALES_STEP_PER_DEG, interval_us=dt_us_cfg, max_rate=rates, max_accel=accels
+            (
+                checked_raw,
+                phase_durations_s,
+                phase_points,
+                but_xuong_planned,
+                split_info,
+                split_warnings,
+            ) = _lap_lich_fit_timing_da_phan(
+                mods=mods,
+                qd_use=qd_use,
+                rates=rates,
+                accels=accels,
+                dt_us_cfg=dt_us_cfg,
+                max_seg_part=MAX_SEGMENTS_TIMER4_PER_PART,
             )
-            d3_pts, _ = traj._quintic_transition(q_d2[-1], home, SCALES_STEP_PER_DEG, rates, accels, dt_us_cfg)
-
-            d1_arr = np.asarray(d1_pts, dtype=np.float64)
-            d2_arr = np.asarray(d2_pts, dtype=np.float64)
-            d3_arr = np.asarray(d3_pts, dtype=np.float64)
-            off1 = float(d1_arr[-1, 0])
-            off2 = off1 + float(d2_arr[-1, 0])
-            d2_shift = d2_arr[1:].copy()
-            d2_shift[:, 0] += off1
-            d3_shift = d3_arr[1:].copy()
-            d3_shift[:, 0] += off2
-            checked_raw = np.vstack([d1_arr, d2_shift, d3_shift])
-            checked_raw[:, 0] = np.rint(checked_raw[:, 0] * 1_000_000.0) * 1e-6
-
-            phase_durations_s = (float(d1_arr[-1, 0]), float(d2_arr[-1, 0]), float(d3_arr[-1, 0]))
-            phase_points = (int(len(d1_arr)), int(len(d2_arr)), int(len(d3_arr)))
             info["optimized_durations"] = phase_durations_s
             info["phase_points"] = phase_points
-
-            # Ánh xạ mặt nạ but_xuong đúng theo công thức C4 (danh_gia_c4.py L91) trên pha d2
-            t_d2 = d2_arr[:, 0]
-            pd_d2 = np.interp(
-                t_d2 * (t_raw[-1] / max(float(t_d2[-1]), 1e-9)),
-                t_raw,
-                np.asarray(qd_use.but_xuong, dtype=np.float64),
-            ) > 0.5
-            but_xuong_planned = np.zeros(len(checked_raw), dtype=bool)
-            i_d2_start = len(d1_arr) - 1
-            but_xuong_planned[i_d2_start : i_d2_start + len(d2_arr)] = pd_d2
+            info.update(split_info)
+            warnings.extend(split_warnings)
         else:
             if all(r >= 15000 for r in rates) and any(3000 <= a < 10000 for a in accels):
                 warnings.append(
@@ -614,7 +923,11 @@ def kiem_tra_quy_dao(
 
     points_goc = np.ascontiguousarray(checked_raw, dtype=np.float64)
     dt_arr = np.diff(points_goc[:, 0])
-    dt_us_thuc_te = int(round(float(np.median(dt_arr)) * 1_000_000.0)) if len(dt_arr) else dt_us_cfg
+    cac_dt_us = info.get("cac_dt_us")
+    if isinstance(cac_dt_us, (list, tuple)) and len(cac_dt_us) > 0:
+        dt_us_thuc_te = int(max(int(x) for x in cac_dt_us))
+    else:
+        dt_us_thuc_te = int(round(float(np.median(dt_arr)) * 1_000_000.0)) if len(dt_arr) else dt_us_cfg
     if che_do_lap_lich == "excel_cycle" and dt_us_thuc_te < dt_us_cfg:
         msg_dt = (
             f"excel_cycle tự hạ dt_us={dt_us_thuc_te} µs (trajectory.py L768-774 do góc nhọn & rates>=15000) "
@@ -639,19 +952,73 @@ def kiem_tra_quy_dao(
         pf_bt = traj.preflight_check_batch(points, SCALES_STEP_PER_DEG, max_rate=rates, max_accel=accels)
         if not bool(pf_bt.get("is_valid", False)):
             dt_fit_us = max(10000, dt_us_thuc_te)
-            pts_fit, _ = traj.fit_timing(
-                points, SCALES_STEP_PER_DEG, interval_us=dt_fit_us, max_rate=rates, max_accel=accels
-            )
-            points = np.asarray(pts_fit, dtype=np.float64)
-            t_new = points[:, 0]
-            t_scale = float(t_arr[-1]) / max(float(t_new[-1]), 1e-9)
-            points_goc = np.column_stack(
-                [t_new] + [np.interp(t_new * t_scale, t_arr, points_goc[:, j]) for j in range(1, 7)]
-            )
-            du_rad = np.radians(points[:, 1:7] - points_goc[:, 1:7])
-            warnings.append(
-                f"Đã giãn nhẹ thời gian qua fit_timing sau bù trước ({float(t_arr[-1]):.1f}s -> {float(t_new[-1]):.1f}s) để thỏa giới hạn bước."
-            )
+            cac_phan_cur = info.get("cac_phan") or []
+            if len(cac_phan_cur) > 1 or len(points) > MAX_SEGMENTS_TIMER4:
+                # Giãn từng phần độc lập để không chạm ngưỡng nội bộ 100000 mẫu
+                t_rel = t_arr - t_arr[0]
+                max_pts_bt = max(2, int(round(float(t_rel[-1]) * 1_000_000.0 / dt_fit_us)) * 2 + 5000)
+                if max_pts_bt <= 95000:
+                    pts_fit, _ = traj.fit_timing(
+                        np.column_stack([t_rel, points[:, 1:7]]),
+                        SCALES_STEP_PER_DEG,
+                        max_points=max_pts_bt,
+                        interval_us=dt_fit_us,
+                        max_rate=rates,
+                        max_accel=accels,
+                    )
+                    points = np.asarray(pts_fit, dtype=np.float64)
+                    t_new = points[:, 0]
+                    t_scale = float(t_arr[-1]) / max(float(t_new[-1]), 1e-9)
+                    points_goc = np.column_stack(
+                        [t_new] + [np.interp(t_new * t_scale, t_arr, points_goc[:, j]) for j in range(1, 7)]
+                    )
+                    if but_xuong_planned is not None and len(but_xuong_planned) == len(t_arr):
+                        but_xuong_planned = (
+                            np.interp(t_new * t_scale, t_arr, but_xuong_planned.astype(np.float64)) > 0.5
+                        )
+                    r_len = len(t_new) / max(len(t_arr), 1)
+                    n1_n = max(1, int(round(phase_points[0] * r_len)))
+                    n3_n = max(1, int(round(phase_points[2] * r_len)))
+                    n2_n = max(1, len(t_new) + 2 - n1_n - n3_n)
+                    phase_points = (n1_n, n2_n, n3_n)
+                    phase_durations_s = tuple(float(x) / max(t_scale, 1e-9) for x in phase_durations_s)  # type: ignore[assignment]
+                    du_rad = np.radians(points[:, 1:7] - points_goc[:, 1:7])
+                    warnings.append(
+                        f"Đã giãn nhẹ thời gian qua fit_timing sau bù trước ({float(t_arr[-1]):.1f}s -> {float(t_new[-1]):.1f}s) để thỏa giới hạn bước."
+                    )
+                else:
+                    scale_bt = 1.25
+                    t_scaled = t_arr * scale_bt
+                    points[:, 0] = t_scaled
+                    points_goc[:, 0] = t_scaled
+                    phase_durations_s = tuple(float(x) * scale_bt for x in phase_durations_s)  # type: ignore[assignment]
+                    warnings.append(
+                        f"Đã giãn thời gian {scale_bt:.2f}x sau bù trước ({float(t_arr[-1]):.1f}s -> {float(t_scaled[-1]):.1f}s) để thỏa giới hạn bước."
+                    )
+            else:
+                pts_fit, _ = traj.fit_timing(
+                    points, SCALES_STEP_PER_DEG, interval_us=dt_fit_us, max_rate=rates, max_accel=accels
+                )
+                points = np.asarray(pts_fit, dtype=np.float64)
+                t_new = points[:, 0]
+                t_scale = float(t_arr[-1]) / max(float(t_new[-1]), 1e-9)
+                points_goc = np.column_stack(
+                    [t_new] + [np.interp(t_new * t_scale, t_arr, points_goc[:, j]) for j in range(1, 7)]
+                )
+                if but_xuong_planned is not None and len(but_xuong_planned) == len(t_arr):
+                    but_xuong_planned = (
+                        np.interp(t_new * t_scale, t_arr, but_xuong_planned.astype(np.float64)) > 0.5
+                    )
+                r_len = len(t_new) / max(len(t_arr), 1)
+                n1_n = max(1, int(round(phase_points[0] * r_len)))
+                n3_n = max(1, int(round(phase_points[2] * r_len)))
+                n2_n = max(1, len(t_new) + 2 - n1_n - n3_n)
+                phase_points = (n1_n, n2_n, n3_n)
+                phase_durations_s = tuple(float(x) / max(t_scale, 1e-9) for x in phase_durations_s)  # type: ignore[assignment]
+                du_rad = np.radians(points[:, 1:7] - points_goc[:, 1:7])
+                warnings.append(
+                    f"Đã giãn nhẹ thời gian qua fit_timing sau bù trước ({float(t_arr[-1]):.1f}s -> {float(t_new[-1]):.1f}s) để thỏa giới hạn bước."
+                )
 
         q_min = np.asarray(ts_mod.Q_MIN_DO, dtype=np.float64)
         q_max = np.asarray(ts_mod.Q_MAX_DO, dtype=np.float64)
@@ -683,20 +1050,24 @@ def kiem_tra_quy_dao(
     warnings.extend(adv_warnings)
 
     info["max_segments_timer4"] = int(MAX_SEGMENTS_TIMER4)
-    if len(segments) > MAX_SEGMENTS_TIMER4:
+    max_seg_check = int(info.get("max_segments_phan", len(segments)))
+    if max_seg_check > MAX_SEGMENTS_TIMER4:
         info["vuot_timer4"] = True
         info["goi_y_topp"] = True
         msg_t4 = (
-            f"Vượt giới hạn Timer4 STM32 ({len(segments)} > {MAX_SEGMENTS_TIMER4} đoạn MOVE). "
+            f"Vượt giới hạn Timer4 STM32 ({max_seg_check} > {MAX_SEGMENTS_TIMER4} đoạn MOVE). "
             f"Gợi ý: chọn bộ lập lịch 'TOPP (thử nghiệm, rung cao hơn)'."
         )
         warnings.append(msg_t4)
+    else:
+        info["vuot_timer4"] = False
 
-    if but_xuong_planned is None:
+    if but_xuong_planned is None or len(but_xuong_planned) != len(points):
         but_xuong_planned = _uoc_luong_but_xuong_planned(mods, points_goc, qd_use, phase_points)
 
+    dt_arr_eff = np.diff(points[:, 0])
     thoi_gian_noi_home_s = float(phase_durations_s[0] + phase_durations_s[2])
-    thoi_gian_viet_s = float(np.sum(dt_arr[but_xuong_planned[:-1]])) if len(dt_arr) else 0.0
+    thoi_gian_viet_s = float(np.sum(dt_arr_eff[but_xuong_planned[:-1]])) if len(dt_arr_eff) else 0.0
     thoi_gian_nhac_but_s = max(0.0, float(phase_durations_s[1]) - thoi_gian_viet_s)
     thoi_gian_di_chuyen_s = thoi_gian_nhac_but_s + thoi_gian_noi_home_s
     ok = bool(preflight.get("is_valid", False)) and (len(issues) == 0) and (len(segments) > 0)
@@ -1083,8 +1454,14 @@ class DieuKhienSTM32:
         if log_path is not None:
             saved_log = str(self._ghi_log_gia_lap_schema2(ke_hoach, Path(log_path)))
 
+        n_phan = int((ke_hoach.info or {}).get("so_phan", 1) or 1)
+        part_note = (
+            f" ({n_phan} phần, max {(ke_hoach.info or {}).get('max_segments_phan', total_moves)} MOVE/phần)"
+            if n_phan > 1
+            else ""
+        )
         self._ghi_log(
-            f"GIẢ LẬP hoàn tất: ARM + {total_moves} khung MOVE ({total_bytes} B), 0 lỗi CRC"
+            f"GIẢ LẬP hoàn tất: ARM + {total_moves} khung MOVE{part_note} ({total_bytes} B), 0 lỗi CRC"
             + (f", log: {Path(saved_log).name}" if saved_log else "")
         )
         return {
@@ -1427,6 +1804,123 @@ def so_sanh_nhieu_log(entries: Iterable[str | Path | Dict[str, Any]]) -> List[Di
     return rows
 
 
+_B3X_SINGLE_CACHE: Dict[Tuple[str, str], Dict[str, Any]] = {}
+
+
+def _lay_b3x_ky_tu_don_cached(
+    token_raw: str,
+    base_tok: str,
+    phien_ban: str,
+    gc_mod: Any,
+) -> Optional[Dict[str, Any]]:
+    """Lấy (hoặc tính & lưu cache) kiểm toán B3x đơn ký tự ở trạng thái k=1.0 chuẩn (RPY bất biến)."""
+    tok_use = str(token_raw or base_tok or "").strip().upper()
+    if not tok_use:
+        return None
+    key = (phien_ban, tok_use)
+    with _GD_LOCK:
+        if key in _B3X_SINGLE_CACHE:
+            return dict(_B3X_SINGLE_CACHE[key])
+
+    slug = "_".join(f"{ord(c):04X}" for c in tok_use)
+    cache_dir = Path(getattr(gc_mod, "TOOL_CACHE_DIR", TOOL_ROOT / ".cache_chu"))
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    cache_path = cache_dir / f"b3x_v1_{phien_ban}_{slug}.json"
+    if cache_path.is_file():
+        try:
+            cached = json.loads(cache_path.read_text(encoding="utf-8"))
+            if isinstance(cached, dict) and cached.get("status") == "OK":
+                with _GD_LOCK:
+                    _B3X_SINGLE_CACHE[key] = dict(cached)
+                return dict(cached)
+        except Exception:
+            pass
+
+    cand_tokens = [tok_use]
+    if base_tok and str(base_tok).strip().upper() != tok_use:
+        cand_tokens.append(str(base_tok).strip().upper())
+
+    for cand in cand_tokens:
+        try:
+            _, ht_one = tao_quy_dao_kem_hien_thi(
+                cand,
+                co_chu_mm=40.0,
+                cfg={"ti_le_chu_viet": False, "phien_ban_xu_ly_anh": phien_ban},
+            )
+            b3x_one = ht_one.get("b3x") or {}
+            if b3x_one.get("status") == "OK":
+                out = {
+                    "status": "OK",
+                    "token": tok_use,
+                    "samples": int(b3x_one.get("samples", 0) or 0),
+                    "p50": float(b3x_one.get("p50", 0.0) or 0.0),
+                    "p95": float(b3x_one.get("p95", 0.0) or 0.0),
+                    "max": float(b3x_one.get("max", 0.0) or 0.0),
+                    "untouched_max": (
+                        float(b3x_one["untouched_max"])
+                        if b3x_one.get("untouched_max") is not None
+                        else float(b3x_one.get("max", 0.0) or 0.0)
+                    ),
+                    "adjusted_samples": int(b3x_one.get("adjusted_samples", 0) or 0),
+                    "meets_v31_target": bool(b3x_one.get("meets_v31_target", False)),
+                }
+                with _GD_LOCK:
+                    _B3X_SINGLE_CACHE[key] = dict(out)
+                try:
+                    cache_path.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+                except Exception:
+                    pass
+                return out
+        except Exception:
+            continue
+    return None
+
+
+def _tong_hop_b3x_theo_chuoi(
+    tl_meta: Dict[str, Any],
+    phien_ban: str,
+    gc_mod: Any,
+) -> Dict[str, Any]:
+    """Tổng hợp chỉ số B3x thật theo từng ký tự của chuỗi (RPY bảo toàn dưới đồng dạng phẳng)."""
+    recs = tl_meta.get("char_records") or []
+    if not recs:
+        return {}
+    per_char: List[Dict[str, Any]] = []
+    for r in recs:
+        tok = str(r.get("token") or r.get("raw_char") or "").strip().upper()
+        btok = str(r.get("base_tok") or tok).strip().upper()
+        if not tok:
+            continue
+        b3_c = _lay_b3x_ky_tu_don_cached(tok, btok, phien_ban, gc_mod)
+        if b3_c and b3_c.get("status") == "OK":
+            per_char.append(b3_c)
+    if not per_char:
+        return {}
+
+    p50_v = float(max(c["p50"] for c in per_char))
+    p95_v = float(max(c["p95"] for c in per_char))
+    max_v = float(max(c["max"] for c in per_char))
+    unt_v = float(max(c["untouched_max"] for c in per_char))
+    adj_sum = int(sum(int(c.get("adjusted_samples", 0) or 0) for c in per_char))
+    samp_sum = int(sum(int(c.get("samples", 0) or 0) for c in per_char))
+    meets = all(bool(c.get("meets_v31_target")) for c in per_char) and (
+        p95_v <= 1.0 + 1e-9 and max_v <= 3.0 + 1e-9
+    )
+    return {
+        "status": "OK",
+        "samples": samp_sum,
+        "p50": round(p50_v, 3),
+        "p95": round(p95_v, 3),
+        "max": round(max_v, 3),
+        "untouched_max": round(unt_v, 3),
+        "adjusted_samples": adj_sum,
+        "threshold_p95_deg": 1.0,
+        "threshold_max_deg": 3.0,
+        "meets_v31_target": bool(meets),
+        "source": "tong_hop_ky_tu_chuan_RPY_bat_bien",
+    }
+
+
 def chuyen_sang_huong_doc(
     xyz_mm: np.ndarray,
     t_robot_paper: Optional[Dict[str, Any]] = None,
@@ -1585,9 +2079,36 @@ def tao_quy_dao_kem_hien_thi(
         robot_curve_xyz = qd.xyz_mm.copy()
         robot_curve_rpy_deg = qd.rpy_deg.copy()
         b1_z_max = (qd.meta.get("compose_summary") or {}).get("b1_z_max_mm")
-        b1_out = {"status": "OK", "z_mm": {"p95": float(b1_z_max), "max": float(b1_z_max)}} if b1_z_max is not None else {}
-        b3x_out: Dict[str, Any] = {}
+        b1_out: Dict[str, Any] = (
+            {"status": "OK", "z_mm": {"p95": float(b1_z_max), "max": float(b1_z_max)}}
+            if b1_z_max is not None
+            else {}
+        )
         d1_rep_out: Dict[str, Any] = {}
+
+        ik_ok_cur = bool((qd.meta.get("ik") or {}).get("ok", True))
+        if ik_ok_cur and len(qd) >= 2:
+            try:
+                ex_rows = np.column_stack([qd.xyz_mm, qd.rpy_deg, qd.t_s])
+                curve_tl, rep_tl = real_preview(ex_rows, cfg_used, None, n_per_knot=10, ref_dense=ex_rows)
+                b1_real = real_b1(ex_rows, ex_rows, cfg_used, precomputed_curve=curve_tl)
+                if isinstance(b1_real, dict) and b1_real.get("status") == "OK":
+                    b1_out = b1_real
+                if isinstance(rep_tl, dict):
+                    d1_rep_out = rep_tl
+                c_data = real_curve_data(curve_tl) if curve_tl else None
+                if c_data is not None and len(c_data) >= 2:
+                    robot_curve_xyz = np.asarray(c_data[:, :3], dtype=np.float64)
+                    robot_curve_rpy_deg = np.asarray(c_data[:, 3:6], dtype=np.float64)
+                elif isinstance(curve_tl, dict) and curve_tl.get("xyz") is not None and len(curve_tl["xyz"]) >= 2:
+                    robot_curve_xyz = np.asarray(curve_tl["xyz"], dtype=np.float64)
+            except Exception as exc_b1:
+                if b1_out:
+                    b1_out["note"] = f"Fallback B1 Z ({exc_b1})"
+        elif not ik_ok_cur and b1_out:
+            b1_out["note"] = "Ngoài tầm với IK — chưa tính spline B1 xy/trục"
+
+        b3x_out = _tong_hop_b3x_theo_chuoi(tl_meta, phien_ban, gc_mod)
     else:
         tree_all = cKDTree(ptd[:, :3])
         _, near_all = tree_all.query(qd.xyz_mm, k=1)

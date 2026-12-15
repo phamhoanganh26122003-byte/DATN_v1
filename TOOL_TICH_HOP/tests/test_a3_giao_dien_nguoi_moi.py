@@ -300,6 +300,58 @@ class TestLenh09AppNguoiMoi(unittest.TestCase):
         finally:
             root.destroy()
 
+    def test_lenh09b_hoa_mac_dinh_5_buoc_b1_b3x_khung_nhin(self) -> None:
+        import tkinter as tk
+        from app import AppTichHop
+        from tich_hop.dieu_khien import SCALES_STEP_PER_DEG
+        from tich_hop.kiem_move_firmware import kiem_tra_points_firmware
+
+        try:
+            root = _new_tk_root()
+        except tk.TclError as exc:
+            self.skipTest(f"Không có display Tk: {exc}")
+            return
+        try:
+            ui = AppTichHop(root, raise_errors=False)
+            self.assertEqual(ui.var_chuoi.get(), "HOA")
+            self.assertEqual(ui.var_co_chu.get(), "40")
+
+            # 1) Thông số mặc định ('HOA' 40 mm + V42.5 + fit_timing + 50/10) phải ĐẠT cả 5 bước
+            kl = ui.on_chay_kiem_tra_day_du()
+            self.assertTrue(kl["ok"], f"'HOA' mặc định phải ĐẠT: {kl}")
+            for s in (1, 2, 3, 4):
+                self.assertEqual(ui.step_states[s], "ok")
+            assert ui.ke_hoach is not None
+            self.assertLessEqual(int((ui.ke_hoach.info or {}).get("max_segments_phan", ui.ke_hoach.n_segments)), 29000)
+            self.assertFalse(bool((ui.ke_hoach.info or {}).get("vuot_timer4")))
+            fw = kiem_tra_points_firmware(
+                ui.ke_hoach.points,
+                SCALES_STEP_PER_DEG,
+                step_limit_hz=ui.ke_hoach.max_rate,
+                accel_limit_hz_s=ui.ke_hoach.max_accel,
+            )
+            self.assertTrue(fw.ok, f"Lỗi MOVE firmware trên 'HOA': {fw.loi_dau_tien}")
+
+            with tempfile.TemporaryDirectory() as td:
+                res_ex = ui.xuat_excel_chuoi_hien_tai(Path(td) / "HOA_40.xlsx")
+                self.assertTrue(res_ex["ok"])
+                self.assertEqual(ui.step_states[5], "ok")
+
+            # 2) Bảng Kiểm toán độ chính xác V42.5 phải có số thật và 'ĐẠT' (không còn '-' / 'CẦN XEM')
+            rows = ui.tree_b1_b3x.get_children()
+            self.assertEqual(len(rows), 1)
+            vals = ui.tree_b1_b3x.item(rows[0], "values")
+            for idx_col in range(6):
+                self.assertNotEqual(str(vals[idx_col]).strip(), "-", f"Cột {idx_col} không được là '-'")
+            self.assertEqual(str(vals[7]).strip(), "ĐẠT")
+
+            # 3) Khung nhìn đồ thị Tab 1 tự khớp theo chữ 'HOA' (giữ tỉ lệ 1:1, không giãn -200..200)
+            self.assertEqual(float(ui.ax_ghep_path.get_aspect()), 1.0)
+            x0, x1 = ui.ax_ghep_path.get_xlim()
+            self.assertLess(float(x1 - x0), 260.0)
+        finally:
+            root.destroy()
+
 
 if __name__ == "__main__":
     unittest.main()

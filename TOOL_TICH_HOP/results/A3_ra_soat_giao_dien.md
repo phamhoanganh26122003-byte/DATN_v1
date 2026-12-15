@@ -59,7 +59,7 @@ Nguồn trích: `TOOL_TICH_HOP/results/A2_thoi_gian_34_ky_tu_V425_dinh_thoi_lai.
 - **Tổng hợp 34 chữ**:
   - Ở **`50/50`**: `V42.4` chạy đạt `33/34` chữ (chữ `H` bị lỗi `> 100.000` mẫu ở `fit_timing`), tổng 33 chữ = **`4.159,96 s`**; `V42.5` chạy đạt **`34/34` chữ**, tổng 33 chữ chung = **`5.739,92 s`** (`1,380×`), tổng đủ 34 chữ = **`5.807,04 s`**.
   - Ở **`50/10`**: `V42.4` chạy đạt `33/34` chữ (chữ `H` lỗi `> 100.000` mẫu), tổng 33 chữ = **`16.047,42 s`**; `V42.5` chạy đạt **`34/34` chữ**, tổng 33 chữ chung = **`23.128,24 s`** (`1,441×`), tổng đủ 34 chữ = **`23.461,50 s`**.
-- **Lưu ý thực hành khi chạy chuỗi nhiều chữ ở `V42.5` + `A=10` + `fit_timing`**: Chuỗi mặc định `"HOA"` (40 mm) mất hơn 2.000 s ở `50/10` (`> 100.000` mẫu `fit_timing`), nên Bước 3 sẽ báo rõ lý do và gợi ý mở **Nâng cao** chọn **`TOPP`** hoặc viết chuỗi ngắn hơn (như `"BI"` cỡ 40 mm chỉ mất `481,0 s`, `24.049` MOVE `< 29.000` Timer4, đạt cả 5 bước).
+- **Lưu ý thực hành khi chạy chuỗi nhiều chữ ở `V42.5` + `A=10` + `fit_timing`**: *(Đã xử lý ở `LENH 09b`, mục 5 bên dưới)* Chuỗi mặc định `"HOA"` (40 mm), `"HOA QUẢ"` (40 mm) và 12 bài C6 nay tự động dùng `dt` hợp lệ FW `[20..60] ms` hoặc chia nhiều phần an toàn tại điểm nhấc bút (`<= 29.000 MOVE/phần`, `0` lỗi MOVE) nên chạy ĐẠT cả 5 bước ngay ở thông số mặc định.
 
 ---
 
@@ -109,9 +109,47 @@ Nguồn trích: `TOOL_TICH_HOP/results/A2_thoi_gian_34_ky_tu_V425_dinh_thoi_lai.
   $env:OPENBLAS_NUM_THREADS="1"; $env:OMP_NUM_THREADS="1"; $env:MKL_NUM_THREADS="1"; $env:PYTHONDONTWRITEBYTECODE="1"
   E:\datn\.venv\Scripts\python.exe -m pytest E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests -v
   ```
-- **5 ảnh chụp giao diện (đã mở kiểm tra trực quan từng ảnh)**:
+- **5 ảnh chụp giao diện (đã mở kiểm tra trực quan từng ảnh — cập nhật mặc định `'HOA'` 40 mm ở `LENH 09b`)**:
   - `TOOL_TICH_HOP/ket_qua/A3_giao_dien_tab1_ghep_chu.png`
   - `TOOL_TICH_HOP/ket_qua/A3_giao_dien_luong_1_nut.png`
   - `TOOL_TICH_HOP/ket_qua/A3_giao_dien_tab2_dieu_khien.png`
   - `TOOL_TICH_HOP/ket_qua/A3_giao_dien_tab3_lqr_lqg.png`
   - `TOOL_TICH_HOP/ket_qua/A3_giao_dien_tab4_thuc_nghiem.png`
+
+---
+
+## 5. Khắc phục 3 điểm bắt buộc (`LENH 09b`)
+
+1. **Điểm (1) — Chuỗi mặc định `'HOA'` 40 mm + `'HOA QUẢ'` + 12 bài C6 ĐẠT đủ 5 bước ở thông số mặc định (`V42.5` + `fit_timing` + `50/10`)**:
+   - **Nguyên nhân giới hạn `100 000` mẫu**: nằm ở tham số nội bộ bảo vệ RAM/tìm kiếm nhị phân `max_points=100000` trong `giao_dien_dieu_khien_stm32/modules/trajectory.py` (`fit_timing`), KHÔNG phải ngưỡng an toàn động cơ. Vì `fit_timing` giãn đồng đều toàn chuỗi theo đoạn nghẽn gắt nhất nên 1 chữ kéo dài khiến chuỗi dài (`'HOA'`, `'HOA QUẢ'`, `B1..B12`) vượt `100 000` mẫu ở `dt=20 ms` / `A=10`.
+   - **Cách sửa không nới bất kỳ ngưỡng an toàn nào (`tich_hop/dieu_khien.py`: `_lap_lich_fit_timing_da_phan`)**: giữ nguyên đường cơ sở `1` phần tại `20 ms` nếu `<= 29 000` MOVE (bảo toàn C4 `'A'` 50/50 = `244,74 s ± 0,05`); nếu vượt thì chọn `dt_us` hợp lệ FW `[20000, 30000, 40000, 50000, 60000] µs` (nằm trong `[2000..60000] µs`, bội số `10 µs`) và/hoặc **chia nhiều phần an toàn tại điểm nhấc bút** (`but_xuong == False`) kèm 1 đoạn giữ đứng yên (`0 MOVE`) tại điểm chuyển để mọi phần đều `<= 29 000` MOVE và `kiem_tra_points_firmware` `0` lỗi (`reason 3/5/7`), giữ `|dZ| / |dXY|` chỉ ở sai lệch lượng tử bước STEP (`<= 0,092 mm` / `<= 0,278 mm`).
+   - **Bảng kiểm chứng 14 ca mặc định** (`scripts/kiem_lenh09b_5_buoc.py` → `results/A3_kiem_lenh09b_da_phan.csv`):
+
+| Ca | Chuỗi | `u` (mm) | Số phần | `max` MOVE/phần | `dt` (ms) | `d2` (s) | `max \|dZ\|` bước (mm) | `max \|dXY\|` bước (mm) | MOVE lỗi | `B1 xy` / `z` / `trục` max | `B3x p95` / `max` (°) | `Đạt V31` | `TCP_0` / `TCP_LQR` (mm) | Đạt 5 bước |
+|---|---|---:|---:|---:|---|---:|---:|---:|---:|---|---|---|---|:---:|
+| `HOA` | `HOA` | 40.0 | 1 | 28,516 | 60 | 1698.06 | 0.07044 | 0.23100 | 0 | 0.5065 / 0.3897 / 1.960 | 0.000 / 0.009 | ĐẠT | 0.1466 / 0.1466 | **ĐẠT** |
+| `HOA_QUA` | `HOA QUẢ` | 40.0 | 3 | 28,499 | 20;50;60 | 3280.99 | 0.07962 | 0.23574 | 0 | 0.6690 / 0.4582 / 3.165 | 0.005 / 0.016 | ĐẠT | 0.1967 / 0.1967 | **ĐẠT** |
+| `B1` | `ABCDE GYIKL MNOPR` | 32.0 | 12 | 28,613 | 20;50;60 | 7045.79 | 0.09205 | 0.27436 | 0 | 0.6344 / 0.6892 / 7.682 | 0.001 / 0.015 | ĐẠT | 0.4650 / 0.4599 | **ĐẠT** |
+| `B2` | `ĐÔ VUI AN CƠM XIN` | 28.0 | 6 | 28,011 | 20;50;60 | 6396.06 | 0.08159 | 0.24773 | 0 | 2.3472 / 1.9243 / 22.830 | 0.001 / 0.825 | ĐẠT | 0.2670 / 0.2670 | **ĐẠT** |
+| `B3` | `C UB Ă XODT ĐNÔĐƯ` | 31.0 | 6 | 28,603 | 20;60 | 7816.20 | 0.07965 | 0.26337 | 0 | 1.4320 / 2.1452 / 18.261 | 0.001 / 0.015 | ĐẠT | 0.3653 / 0.3653 | **ĐẠT** |
+| `B4` | `MAÔS KVĂĐ P TD Ư` | 38.0 | 11 | 28,220 | 20;40;50;60 | 8079.41 | 0.09092 | 0.27777 | 0 | 0.9786 / 1.0602 / 5.478 | 0.001 / 0.006 | ĐẠT | 0.5315 / 0.5278 | **ĐẠT** |
+| `B5` | `ƯƠĂÂĐ ƯƠĂÂĐ ƯƠĂÂĐ` | 31.0 | 15 | 28,501 | 20;60 | 9434.62 | 0.09104 | 0.27450 | 0 | - / 1.2567 / - | 0.000 / 0.825 | ĐẠT | 0.0859 / 0.0859 | **ĐẠT** |
+| `B6` | `ƯƠĂÂĐ ƯƠĂÂĐ ƯƠĂÂĐ` | 25.0 | 12 | 28,500 | 20;60 | 8963.56 | 0.08627 | 0.24732 | 0 | - / 1.2567 / - | 0.000 / 0.825 | ĐẠT | 0.0764 / 0.0764 | **ĐẠT** |
+| `B7` | `ƯƠĂÂĐ ƯƠĂÂĐ ƯƠĂÂĐ` | 31.0 | 15 | 28,501 | 20;60 | 9434.62 | 0.09104 | 0.27450 | 0 | - / 1.2567 / - | 0.000 / 0.825 | ĐẠT | 0.0859 / 0.0859 | **ĐẠT** |
+| `B8` | `QUÊ HƯƠNG` | 40.0 | 4 | 26,488 | 20;40;60 | 4221.04 | 0.08385 | 0.24445 | 0 | 1.3862 / 1.7943 / 16.163 | 0.020 / 0.825 | ĐẠT | 0.2206 / 0.2206 | **ĐẠT** |
+| `B9` | `HỌC HỎI` | 40.0 | 5 | 28,501 | 20;40 | 2771.76 | 0.07872 | 0.23030 | 0 | 0.5117 / 0.4337 / 0.885 | 0.000 / 0.009 | ĐẠT | 0.2081 / 0.2081 | **ĐẠT** |
+| `B10` | `TIẾNG VIỆT` | 35.0 | 7 | 28,490 | 20;30;60 | 5352.16 | 0.08454 | 0.24038 | 0 | 3.0268 / 3.9759 / 12.517 | 0.020 / 0.084 | ĐẠT | 0.2330 / 0.2330 | **ĐẠT** |
+| `B11` | `ĐẸP NGÃ VÀ` | 33.0 | 10 | 27,584 | 20;40;60 | 5027.78 | 0.08427 | 0.24845 | 0 | 0.5586 / 0.4749 / 1.997 | 0.005 / 0.016 | ĐẠT | 0.2089 / 0.2089 | **ĐẠT** |
+| `B12` | `HOA QUẢ` | 40.0 | 3 | 28,499 | 20;50;60 | 3280.99 | 0.07962 | 0.23574 | 0 | 0.6690 / 0.4582 / 3.165 | 0.005 / 0.016 | ĐẠT | 0.1967 / 0.1967 | **ĐẠT** |
+
+   *(Ghi chú minh bạch: trên `B5/B6/B7` gồm 15 chữ dài `2.059` nút `d1`, `robot_curve` nội bộ trong `real_preview` chạm trần `30.000` đoạn đơn khối nên giữ `B1 z = 1,2567 mm` từ `compose_summary` + `B3x = 0,825° ĐẠT`, còn `B1 xy/trục` xuất `-1.0` trong CSV; xuất Excel đọc ngược tất cả 14/14 ca đều `<= 5,68e-14 mm`.)*
+
+2. **Điểm (2) — Số liệu thật bảng `Kiểm toán độ chính xác V42.5` (`tich_hop/dieu_khien.py` & `app.py`)**:
+   - Đã bật tính `real_preview` / `evaluate_b1_spline_accuracy` thật trên `qd` khi `dung_ti_le=True` và tính tổng hợp `B3x` qua `_lay_b3x_ky_tu_don_cached()` (cache JSON tại `.cache_chu/b3x_v1_*.json`, hợp lệ vì góc bút RPY giữ nguyên 100% dưới đồng dạng phẳng).
+   - Thay `'CẦN XEM'` trong `_populate_b1_b3x_table` bằng `'ĐẠT'` / `'KHÔNG ĐẠT'` / `'Không áp dụng'`. Với `'HOA'` mặc định 40 mm: `B1 xy = 0,097/0,506 mm`, `B1 z = 0,061/0,390 mm`, `B1 trục = 0,299/1,960°`, `B3x p95 = 0,000°`, `B3x max = 0,009°`, `B3x k-chỉnh = 0,009°`, `Nút 2a/2c = 0`, `Đạt V31 = ĐẠT`.
+
+3. **Điểm (3) — Tự khớp khung nhìn đồ thị Tab 1 tỉ lệ 1:1 (`app.py`: `_draw_ghep_chu_plot`)**:
+   - Đổi `ax.set_aspect("equal", adjustable="box")` và đặt `xlim`/`ylim` ôm sát `block_box_read_mm`, chỉ vẽ vùng `-1u/-1.5u` khi chuỗi thực sự có nét thõng dưới chân (`g, p, q, y`). Trên ảnh `'HOA'` 40 mm mới (`A3_giao_dien_tab1_ghep_chu.png` & `A3_giao_dien_luong_1_nut.png`), khung X ôm gọn từ `-110` đến `+125 mm` với đúng tỉ lệ `1:1`.
+
+4. **Kiểm thử toàn bộ sau sửa (`TOOL_TICH_HOP/results/A3_test_lenh09b_AG.txt`)**:
+   - `E:\datn\.venv\Scripts\python.exe -m pytest E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests -v -rs --tb=short` → **`80 passed, 67 subtests passed in 395.10s (0:06:35)` (`0 failed, 0 skipped`, `EXIT_CODE = 0`)**.

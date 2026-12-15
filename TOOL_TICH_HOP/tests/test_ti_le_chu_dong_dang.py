@@ -272,12 +272,12 @@ class TestTiLeChuDongDang(unittest.TestCase):
             ptd = ui.hien_thi["processed_true_dense"]
             self.assertGreater(float(np.ptp(ptd[ui.hien_thi["but_xuong_ref"], 0])), 90.0)
 
-            # Kiểm cảnh báo Timer4 > 29000 khi fit_timing ở 50/10 trên HOA và chạy được TOPP
+            # Kiểm định HOA cỡ 40 trên fit_timing ở 50/10 (tự điều chỉnh dt_us / chia phần <= 29000 MOVE) và chạy được TOPP
             kh_fit = ui.on_kiem_tra_kha_thi()
             assert kh_fit is not None
-            if kh_fit.n_segments > MAX_SEGMENTS_TIMER4:
-                self.assertTrue(kh_fit.info.get("vuot_timer4"))
-                self.assertTrue(any("TOPP" in w for w in kh_fit.warnings))
+            self.assertTrue(kh_fit.ok, f"HOA mặc định 50/10 phải ĐẠT: {kh_fit.issues}")
+            self.assertLessEqual(int((kh_fit.info or {}).get("max_segments_phan", kh_fit.n_segments)), MAX_SEGMENTS_TIMER4)
+            self.assertFalse(bool((kh_fit.info or {}).get("vuot_timer4")))
             ui.var_plan_mode.set(ui.PLAN_TOPP_LABEL)
             kh_topp = ui.on_kiem_tra_kha_thi()
             assert kh_topp is not None

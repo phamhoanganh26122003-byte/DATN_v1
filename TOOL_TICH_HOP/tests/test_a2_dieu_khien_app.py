@@ -99,7 +99,11 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
             kh = kiem_tra_quy_dao(qd, bu_truoc=False)
             self.assertTrue(kh.ok, f"Kế hoạch thất bại: {kh.issues}")
             self.assertEqual(kh.che_do_lap_lich, "fit_timing")
-            self.assertEqual(kh.dt_us_thuc_te, 20000)
+            self.assertGreaterEqual(kh.dt_us_thuc_te, 20000)
+            self.assertLessEqual(kh.dt_us_thuc_te, 60000)
+            self.assertEqual(kh.dt_us_thuc_te % 10, 0)
+            self.assertLessEqual(int((kh.info or {}).get("max_segments_phan", kh.n_segments)), 29000)
+            self.assertFalse(bool((kh.info or {}).get("vuot_timer4")))
             self.assertGreater(kh.thoi_gian_viet_s, 10.0)
             self.assertGreater(kh.thoi_gian_di_chuyen_s, 1.0)
             self.assertAlmostEqual(

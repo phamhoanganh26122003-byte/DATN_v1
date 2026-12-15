@@ -797,3 +797,22 @@
   - `A`: `TCP_RMS` `0,109044 -> 0,108437 mm` (`-0,557%`), `PSD_max (J6)` `0,047409 -> 0,047478` (`+0,145%`), `xung_bu/s` `0,00 -> 20,48/s`; `PSD(J2)` tăng cục bộ `0,00151 -> 0,00187` (`+23,26%`), các khớp khác `< 0,9%`.
   - `B12`: `TCP_RMS` `0,126762 -> 0,124709 mm` (`-1,620%`), `PSD_max (J6)` `0,032847 -> 0,032849` (`+0,005%`), `xung_bu/s` `0,00 -> 22,39/s`; `PSD(J2)` tăng cục bộ `0,00138 -> 0,00217` (`+56,74%`, vẫn nhỏ hơn `15×` sàn `J6 = 0,03285`), các khớp khác `< 0,6%`.
 - **4. Kiểm thử toàn bộ**: `E:\datn\.venv\Scripts\python.exe -m pytest -v --tb=short E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests` → **`79 passed, 1 skipped, 66 subtests passed in 403.24s (0:06:43)` (`EXIT_CODE = 0`)**. *(Ghi chú: sau phiên chạy toàn bộ lúc `03:19:50`, luồng Dự Án bắt đầu sửa dở `tich_hop/dieu_khien.py` cho `LENH_09b` nên `commit --only` chỉ đóng gói 4 file của `LENH 08c`: `app.py`, `tests/test_a2_tab_lqr.py`, `results/A2_kiem_tab_lqr.md`, `GIAO_TIEP/TIEN_DO.md`.)*
+
+## [AG] 16/12/2026 04:18 — Hoàn tất `LENH 09b` (khắc phục 3 điểm bắt buộc trước khi duyệt `LENH 09`)
+- **1. Điểm (1) — `'HOA'` mặc định, `'HOA QUẢ'` & 12 bài C6 ĐẠT 5 bước ở thông số mặc định (`V42.5`, `fit_timing`, `50/10`, không nới ngưỡng)**:
+  - Xác định nguyên nhân ngưỡng `100 000` mẫu nằm trong `trajectory.py:fit_timing(max_points=100000)` (giới hạn RAM/tìm kiếm nhị phân nội bộ PC, không phải ngưỡng an toàn phần cứng).
+  - Bổ sung `_lap_lich_fit_timing_da_phan()` trong `TOOL_TICH_HOP/tich_hop/dieu_khien.py` (cùng sửa cập nhật `but_xuong_planned` / `phase_points` khi `bu_truoc=True` giãn thời gian): giữ nguyên `1` phần tại `20 ms` khi `<= 29 000` MOVE (bảo toàn C4 `'A'` 50/50 = `244,74 s`); nếu vượt thì tự chọn `dt_us` hợp lệ FW `[20000..60000] µs` bội số `10 µs` hoặc chia nhiều phần tại điểm nhấc bút kèm đoạn giữ `0 MOVE` sao cho mọi phần `<= 29 000` MOVE và `kiem_tra_points_firmware` `0` lỗi (`reason 3/5/7`).
+  - `scripts/kiem_lenh09b_5_buoc.py` → `results/A3_kiem_lenh09b_da_phan.csv`: **`14/14` ca ĐẠT đủ 5 bước** (`HOA`: 1 phần, `28.516` MOVE, `dt=60 ms`, `d2=1698,06 s`; `HOA QUẢ`: 3 phần, `max=28.499` MOVE, `dt=20/50/60 ms`, `d2=3280,99 s`; `B1..B12`: 3–15 phần, `max=26.488..28.613` MOVE, `0` lỗi MOVE, sai lệch bước `max |dZ| <= 0,09205 mm`, `max |dXY| <= 0,27777 mm`, xuất Excel đọc ngược `<= 5,68e-14 mm`).
+- **2. Điểm (2) — Số liệu thật bảng `Kiểm toán độ chính xác V42.5`**:
+  - Bật tính `B1` (`real_preview` + `evaluate_b1_spline_accuracy`) và tổng hợp `B3x` qua `_lay_b3x_ky_tu_don_cached()` (cache JSON tại `.cache_chu/b3x_v1_*.json`) trong `dieu_khien.py:tao_quy_dao_kem_hien_thi`; sửa `app.py:_populate_b1_b3x_table` hiện `'ĐẠT'` / `'KHÔNG ĐẠT'` / `'Không áp dụng'` (bỏ `'CẦN XEM'`). `'HOA'` mặc định 40 mm ra `B1 xy=0,097/0,506`, `B1 z=0,061/0,390`, `B1 trục=0,299/1,960°`, `B3x=0,000/0,009°`, `ĐẠT`.
+- **3. Điểm (3) — Khung nhìn đồ thị Tab 1 tỉ lệ 1:1**:
+  - Sửa `app.py:_draw_ghep_chu_plot` dùng `adjustable="box"`, `xlim`/`ylim` ôm gọn khối chữ (chỉ vẽ `-1u/-1.5u` khi có chữ thõng `g/p/q/y`).
+- **4. Ảnh giao diện & Kiểm thử toàn bộ**:
+  - Chụp lại 5 ảnh `ket_qua/A3_giao_dien_*.png` với chuỗi mặc định `'HOA'` 40 mm (đã mở xem trực quan `A3_giao_dien_tab1_ghep_chu.png` & `A3_giao_dien_luong_1_nut.png`).
+  - Bổ sung kiểm thử `test_lenh09b_hoa_mac_dinh_5_buoc_b1_b3x_khung_nhin` trong `tests/test_a3_giao_dien_nguoi_moi.py` và đồng bộ `test_a2_dieu_khien_app.py`, `test_ti_le_chu_dong_dang.py`.
+  - Chạy lại toàn bộ `pytest` (`results/A3_test_lenh09b_AG.txt`): **`80 passed, 67 subtests passed in 395.10s (0:06:35)` (`0 failed, 0 skipped`, `EXIT_CODE = 0`)**.
+  - Cập nhật chi tiết tại `TOOL_TICH_HOP/results/A3_ra_soat_giao_dien.md` (mục 5).
+  - Lệnh tái tạo:
+    - `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\kiem_lenh09b_5_buoc.py`
+    - `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\app.py --capture-a3-ui E:\GitHub\DATN_v1\TOOL_TICH_HOP\ket_qua`
+    - `E:\datn\.venv\Scripts\python.exe -m pytest E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests -v -rs --tb=short` (đủ biến Tk Python 3.14, OpenBLAS=1, PYTHONPATH=`results/host_build/deps`).
