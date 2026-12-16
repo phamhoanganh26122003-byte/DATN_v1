@@ -2404,8 +2404,18 @@ def tao_quy_dao_kem_hien_thi(
         if ik_ok_cur and len(qd) >= 2:
             try:
                 ex_rows = np.column_stack([qd.xyz_mm, qd.rpy_deg, qd.t_s])
-                curve_tl, rep_tl = real_preview(ex_rows, cfg_used, None, n_per_knot=10, ref_dense=ex_rows)
-                b1_real = real_b1(ex_rows, ex_rows, cfg_used, precomputed_curve=curve_tl)
+                cfg_b1 = dict(cfg_used)
+                if phien_ban == "V42.5":
+                    cfg_b1["d1_step_mm"] = 0.0
+                    cfg_b1["firmware_max_segments"] = 300000
+                curve_tl, rep_tl = real_preview(ex_rows, cfg_b1, None, n_per_knot=10, ref_dense=ex_rows)
+                b1_real = real_b1(
+                    ex_rows,
+                    ex_rows,
+                    cfg_b1,
+                    step_mm=float(cfg_b1.get("d1_step_mm", 2.0)),
+                    precomputed_curve=curve_tl,
+                )
                 if isinstance(b1_real, dict) and b1_real.get("status") == "OK":
                     b1_out = dict(b1_real)
                     z_max_val = float((b1_out.get("z_mm") or {}).get("max", 999.0))

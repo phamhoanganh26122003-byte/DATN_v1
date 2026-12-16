@@ -41,7 +41,7 @@ KHO_GIAY_VUNG_VIET_MM: Dict[str, Tuple[float, float]] = {
     "A3": (400.0, 267.0),  # A3 ngang 420x297 mm trừ lề 15 mm mỗi cạnh
 }
 
-_GLYPH_CACHE_VERSION = "TL31_V2"
+_GLYPH_CACHE_VERSION = "TL31_V3"
 _LOCK = threading.RLock()
 _CFG_CACHE: Optional[Dict[str, Any]] = None
 _CFG_MTIME_NS: Optional[int] = None
@@ -317,6 +317,85 @@ def _estimate_canonical_stroke_width_mm(gc_mod: Any, phien_ban: str, base_tok: s
     return 1.2
 
 
+def _lam_min_nut_cung_an_toan(
+    xy_read: np.ndarray,
+    z_abs: np.ndarray,
+    rpy_deg: np.ndarray,
+    t_s: np.ndarray,
+    but_xuong: np.ndarray,
+    *,
+    max_ds_pd: float = 1.5,
+    max_drpy_pd: float = 4.0,
+    max_dz_pd: float = 0.6,
+    max_ds_air: float = 4.0,
+    max_drpy_air: float = 10.0,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Chia mịn tuyến tính trên đúng đa giác nút gốc để spline bậc 5 B1 không vọt lố Z/trục.
+
+    Bảo toàn nguyên vẹn mọi nút gốc, hình học XY/Z, góc RPY và thứ tự/chiều nét;
+    chỉ chèn thêm nút nội suy tuyến tính dọc các đoạn thẳng có bước `ds`, `|dZ|` hoặc `|dRPY|` lớn.
+    """
+    xy = np.asarray(xy_read, dtype=np.float64)
+    z = np.asarray(z_abs, dtype=np.float64)
+    rpy_unw = np.degrees(np.unwrap(np.radians(np.asarray(rpy_deg, dtype=np.float64)), axis=0))
+    t = np.asarray(t_s, dtype=np.float64)
+    pd = np.asarray(but_xuong, dtype=bool)
+    if len(xy) < 2:
+        return xy.copy(), z.copy(), rpy_unw.copy(), (t - t[0]).copy(), pd.copy()
+
+    out_xy: List[np.ndarray] = [xy[0].copy()]
+    out_z: List[float] = [float(z[0])]
+    out_rpy: List[np.ndarray] = [rpy_unw[0].copy()]
+    out_t: List[float] = [0.0]
+
+    for i in range(1, len(xy)):
+        p0 = out_xy[-1]
+        z0 = out_z[-1]
+        r0 = out_rpy[-1]
+        t0 = out_t[-1]
+        p1 = xy[i]
+        z1 = float(z[i])
+        r1 = rpy_unw[i]
+        ds = float(math.hypot(math.hypot(float(p1[0] - p0[0]), float(p1[1] - p0[1])), z1 - z0))
+        dz = abs(z1 - z0)
+        d_rpy = (r1 - r0 + 180.0) % 360.0 - 180.0
+        dr = float(np.max(np.abs(d_rpy)))
+        if ds <= 1e-9 and dr <= 1e-6:
+            continue
+        near_paper = bool(pd[i - 1]) or bool(pd[i]) or (z0 < 3.0) or (z1 < 3.0)
+        if near_paper:
+            n_sub = max(
+                1,
+                int(math.ceil(ds / max(max_ds_pd, 0.2))),
+                int(math.ceil(dr / max(max_drpy_pd, 0.5))),
+                int(math.ceil(dz / max(max_dz_pd, 0.1))),
+            )
+        else:
+            n_sub = max(
+                1,
+                int(math.ceil(ds / max(max_ds_air, 0.5))),
+                int(math.ceil(dr / max(max_drpy_air, 1.0))),
+            )
+        dt_orig = float(t[i] - t[i - 1]) if i < len(t) else 0.05
+        dt_tot = max(dt_orig, 0.005 * n_sub)
+        for s_idx in range(1, n_sub + 1):
+            alpha = float(s_idx) / float(n_sub)
+            out_xy.append(p0 + alpha * (p1 - p0))
+            out_z.append(z0 + alpha * (z1 - z0))
+            out_rpy.append(r0 + alpha * d_rpy)
+            out_t.append(t0 + alpha * dt_tot)
+
+    xy_arr = np.asarray(out_xy, dtype=np.float64)
+    z_arr = np.asarray(out_z, dtype=np.float64)
+    rpy_arr = np.asarray(out_rpy, dtype=np.float64)
+    t_arr = np.asarray(out_t, dtype=np.float64)
+    for k in range(1, len(t_arr)):
+        if t_arr[k] <= t_arr[k - 1] + 1e-4:
+            t_arr[k] = t_arr[k - 1] + 1e-4
+    pd_arr = z_arr < -0.01
+    return xy_arr, z_arr, rpy_arr, t_arr, pd_arr
+
+
 def lay_ky_tu_chuan(
     base_tok: str,
     phien_ban: str,
@@ -378,6 +457,26 @@ def lay_ky_tu_chuan(
     t_s = np.asarray(qd.t_s - qd.t_s[0], dtype=np.float64)
     but_xuong = np.asarray(qd.but_xuong, dtype=bool)
     spec = _spec_ky_tu(tok)
+    if ver == "V42.5":
+        nhom_s = str(spec.get("nhom", ""))
+        if nhom_s in ("2.5u_len", "2.5u_xuong"):
+            max_ds_tok = 0.7
+        elif float(spec.get("tong_cao_u", 1.0)) >= 1.5:
+            max_ds_tok = 1.0
+        else:
+            max_ds_tok = 1.2
+        xy_read, z_abs, rpy_deg, t_s, but_xuong = _lam_min_nut_cung_an_toan(
+            xy_read,
+            z_abs,
+            rpy_deg,
+            t_s,
+            but_xuong,
+            max_ds_pd=max_ds_tok,
+            max_drpy_pd=4.0,
+            max_dz_pd=0.6,
+            max_ds_air=4.0,
+            max_drpy_air=10.0,
+        )
     sep = tach_than_va_dau_phu(xy_read, but_xuong, tok, spec=spec)
     comp = qd.meta.get("compose_summary") or {}
     b3x_val = None
@@ -530,7 +629,7 @@ def lay_dau_thanh_chuan(tone_key: str, phien_ban: str) -> Dict[str, Any]:
     pd_sub = pd[i0:i1]
 
     # Lấy mẫu thưa có kiểm soát các điểm bút xuống + giữ nguyên 100% góc RPY & độ sâu Z tại từng nút chọn
-    n_pd_keep = 4 if t_key == "DAU_NANG" else 14
+    n_pd_keep = 24 if ver == "V42.5" else (4 if t_key == "DAU_NANG" else 14)
     pd_local = np.flatnonzero(pd_sub)
     keep_idx: List[int] = [0]
     if len(pd_local) <= n_pd_keep:
@@ -550,6 +649,19 @@ def lay_dau_thanh_chuan(tone_key: str, phien_ban: str) -> Dict[str, Any]:
         if t_k[j] <= t_k[j - 1] + 0.02:
             t_k[j] = t_k[j - 1] + 0.05
     pd_k = z_k < -0.01
+    if ver == "V42.5":
+        xy_k, z_k, rpy_k, t_k, pd_k = _lam_min_nut_cung_an_toan(
+            xy_k,
+            z_k,
+            rpy_k,
+            t_k,
+            pd_k,
+            max_ds_pd=1.0,
+            max_drpy_pd=4.0,
+            max_dz_pd=0.6,
+            max_ds_air=4.0,
+            max_drpy_air=10.0,
+        )
 
     pts_pd = xy_k[pd_k]
     tx0, ty0 = float(np.min(pts_pd[:, 0])), float(np.min(pts_pd[:, 1]))
@@ -624,9 +736,17 @@ def _cau_noi_nhac_but(
     rpy0 = np.asarray(rpy0, dtype=np.float64)
     rpy1 = np.asarray(rpy1, dtype=np.float64)
     xy_dist = float(np.hypot(p1[0] - p0[0], p1[1] - p0[1]))
+    d_rpy = (rpy1 - rpy0 + 180.0) % 360.0 - 180.0
+    max_drpy = float(np.max(np.abs(d_rpy)))
     z_apex = max(float(p0[2]), float(p1[2]), float(lift_abs_mm))
-    dur = max(1.35 * (xy_dist + abs(z_apex - p0[2]) + abs(z_apex - p1[2])) / max(speed_mm_s, 15.0), 0.30)
-    n = max(int(math.ceil(dur * hz)), 6)
+    path_3d_est = xy_dist + abs(z_apex - float(p0[2])) + abs(z_apex - float(p1[2]))
+    dur = max(1.35 * path_3d_est / max(speed_mm_s, 15.0), 0.30)
+    n = max(
+        int(math.ceil(dur * hz)),
+        int(math.ceil(path_3d_est / 3.5)),
+        int(math.ceil(max_drpy / 8.0)),
+        6,
+    )
     u = np.linspace(0.0, 1.0, n + 2)[1:-1]
     s = u**3 * (10.0 - 15.0 * u + 6.0 * u**2)
     xy_mid = p0[:2][None, :] + s[:, None] * (p1[:2] - p0[:2])[None, :]
@@ -634,7 +754,6 @@ def _cau_noi_nhac_but(
     z_arc = np.maximum(z_lin, z_lin + (z_apex - np.minimum(p0[2], p1[2])) * 0.45 * np.sin(np.pi * u) ** 0.7)
     z_arc = np.maximum(z_arc, np.where((u > 0.15) & (u < 0.85), max(lift_abs_mm * 0.65, 6.5), z_lin))
     p_mid = np.column_stack([xy_mid, z_arc])
-    d_rpy = (rpy1 - rpy0 + 180.0) % 360.0 - 180.0
     rpy_mid = rpy0[None, :] + s[:, None] * d_rpy[None, :]
     dt_arr = np.full(len(u), dur / max(len(u) + 1, 1), dtype=np.float64)
     return p_mid, rpy_mid, dt_arr

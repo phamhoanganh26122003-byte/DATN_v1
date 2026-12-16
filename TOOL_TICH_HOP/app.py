@@ -266,6 +266,7 @@ class AppTichHop:
         self.var_limits_hint = tk.StringVar(value="")
         self.var_plan_mode = tk.StringVar(value=self.PLAN_FAST_LABEL)
         self.var_bu_truoc = tk.BooleanVar(value=False)
+        self.var_excel_theo_lap_lich = tk.BooleanVar(value=True)
         self.var_view_frame = tk.StringVar(value="reading")
         self.var_ket_luan = tk.StringVar(
             value="Sẵn sàng: Bấm 'Chạy kiểm tra đầy đủ' để kiểm từ Bước 2 đến Bước 4 (không ghi Excel trung gian)."
@@ -656,6 +657,17 @@ class AppTichHop:
         )
         self.chk_bu_truoc.grid(row=11, column=0, columnspan=2, sticky=tk.W, pady=(2, 0))
         self._add_tooltip(self.chk_bu_truoc, "Bật/tắt bù trước biến dạng đàn hồi trên PC khi đóng gói MOVE (mặc định TẮT).")
+
+        self.chk_excel_lap_lich = ttk.Checkbutton(
+            self.frm_adv_body,
+            text="Xuất cột t Excel theo bộ lập lịch đang chọn",
+            variable=self.var_excel_theo_lap_lich,
+        )
+        self.chk_excel_lap_lich.grid(row=12, column=0, columnspan=2, sticky=tk.W, pady=(2, 0))
+        self._add_tooltip(
+            self.chk_excel_lap_lich,
+            "Khi bật, cột thời gian t (cột 7) trong file .xlsx sẽ lấy đúng thời gian chạy thực tế của bộ lập lịch đang chọn; tắt để giữ cột t gốc.",
+        )
         self.frm_adv_body.columnconfigure(1, weight=1)
 
         grp_info = ttk.LabelFrame(left, text="Thông tin quỹ đạo & tách thời gian", padding=5)
@@ -2008,6 +2020,20 @@ class AppTichHop:
             self._show_error("Lỗi Tạo & xem", exc)
             return None
 
+    def _selected_plan_mode_code(self) -> str:
+        plan_sel = self.var_plan_mode.get()
+        if plan_sel == self.PLAN_FAST_LABEL:
+            return "viet_nhanh_nhat"
+        if plan_sel == self.PLAN_SMOOTH_LABEL:
+            return "em_hon"
+        if plan_sel == self.PLAN_EXCEL_LABEL:
+            return "excel_cycle"
+        if plan_sel == self.PLAN_TOPP_LABEL:
+            return "topp_thu_nghiem"
+        if "Cân bằng" in str(plan_sel):
+            return "can_bang"
+        return "fit_timing"
+
     def on_kiem_tra_kha_thi(self) -> Optional[KeHoachChay]:
         try:
             ok_in, vals, _ = self.kiem_tra_dau_vao(cap_nhat_ket_luan=True)
@@ -2024,17 +2050,7 @@ class AppTichHop:
             spacing = float(vals["spacing"])
             v_rps = float(vals["vmax_rps"])
             a_rps2 = float(vals["amax_rps2"])
-            plan_sel = self.var_plan_mode.get()
-            if plan_sel == self.PLAN_FAST_LABEL:
-                che_do = "viet_nhanh_nhat"
-            elif plan_sel == self.PLAN_SMOOTH_LABEL:
-                che_do = "em_hon"
-            elif plan_sel == self.PLAN_EXCEL_LABEL:
-                che_do = "excel_cycle"
-            elif plan_sel == self.PLAN_TOPP_LABEL:
-                che_do = "topp_thu_nghiem"
-            else:
-                che_do = "fit_timing"
+            che_do = self._selected_plan_mode_code()
 
             self.ke_hoach = kiem_tra_quy_dao(
                 self.quy_dao,
@@ -2104,6 +2120,10 @@ class AppTichHop:
         if not bool(ik_meta.get("ok", True)):
             reasons_2.append(f"IK lỗi {int(ik_meta.get('failed_count', 0))} điểm.")
             remedies_2.append("Giảm chiều cao chữ hoặc đưa Tâm giấy X/Y về gần (400, 0) mm trong mục Nâng cao.")
+        if self.hien_thi and self.hien_thi.get("dat_c6_v31") is False:
+            ly_do_c6 = [str(x) for x in (self.hien_thi.get("ly_do_c6_v31") or []) if str(x).strip()]
+            reasons_2.append(f"Kiểm toán C6/V31 không đạt ({'; '.join(ly_do_c6) or 'vượt ngưỡng B1 Z / B3x'}).")
+            remedies_2.append("Tăng chiều cao chữ, giữ Chiều rộng chữ = 1,0 hoặc chọn XLA V42.5 trong mục Nâng cao.")
         if reasons_2:
             self._set_step_status(2, "fail")
             self._set_step_status(3, "idle")
@@ -2185,7 +2205,12 @@ class AppTichHop:
         }
         return dict(self.ket_luan_day_du)
 
-    def xuat_excel_chuoi_hien_tai(self, dest_path: Path) -> Dict[str, Any]:
+    def xuat_excel_chuoi_hien_tai(
+        self,
+        dest_path: Path,
+        *,
+        che_do_lap_lich_cot_t: Optional[str] = None,
+    ) -> Dict[str, Any]:
         """Xuất QuyDao của chuỗi đang nhập ra 1 file `.xlsx` cấu trúc QUY_DAO 7 cột."""
         from tich_hop.xuat_excel import xuat_quydao_ra_xlsx
 
@@ -2193,13 +2218,26 @@ class AppTichHop:
             if self.on_tao_va_xem() is None:
                 raise RuntimeError("Không tạo được quỹ đạo để xuất Excel.")
         assert self.quy_dao is not None
-        res = xuat_quydao_ra_xlsx(self.quy_dao, Path(dest_path))
+        ok_in, vals, _ = self.kiem_tra_dau_vao(cap_nhat_ket_luan=False)
+        v_rps = float(vals["vmax_rps"]) if ok_in else CAP_VMAX_RPS
+        a_rps2 = float(vals["amax_rps2"]) if ok_in else CAP_AMAX_RPS2
+        mode_t = che_do_lap_lich_cot_t
+        if mode_t is None and self.var_excel_theo_lap_lich.get():
+            mode_t = self._selected_plan_mode_code()
+        res = xuat_quydao_ra_xlsx(
+            self.quy_dao,
+            Path(dest_path),
+            che_do_lap_lich_cot_t=mode_t,
+            v_max_rps=v_rps,
+            a_max_rps2=a_rps2,
+        )
         self._last_excel_export = res
         self._set_step_status(5, "ok")
+        mode_msg = f", cột t theo '{mode_t}'" if res.get("che_do_lap_lich_cot_t") else ""
         self._set_ket_luan(
             "ok",
             f"ĐẠT Bước 5 — Đã xuất Excel chuỗi '{self.quy_dao.meta.get('chuoi', '')}': {dest_path} "
-            f"({res['rows']} dòng, sai lệch đọc ngược <= {res['max_xyz_mm']:.2e} mm).",
+            f"({res['rows']} dòng{mode_msg}, sai lệch đọc ngược <= {res['max_xyz_mm']:.2e} mm).",
         )
         return res
 
@@ -2210,6 +2248,7 @@ class AppTichHop:
         tokens: Optional[List[str]] = None,
         tao_zip: bool = True,
         kiem_c6_day_du: bool = True,
+        che_do_lap_lich_cot_t: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Xuất bộ Excel 34 ký tự (hoặc tập con) theo cỡ chữ đang nhập trên Tab 1."""
         from tich_hop.xuat_excel import xuat_bo_excel_theo_co_chu
@@ -2218,6 +2257,9 @@ class AppTichHop:
         if not ok_in:
             self._set_step_status(5, "fail")
             raise ValueError("; ".join(self.input_errors.values()))
+        mode_t = che_do_lap_lich_cot_t
+        if mode_t is None and self.var_excel_theo_lap_lich.get():
+            mode_t = self._selected_plan_mode_code()
         res = xuat_bo_excel_theo_co_chu(
             out_dir=Path(out_dir),
             co_chu_mm=float(vals["co_chu_mm"]),
@@ -2226,6 +2268,9 @@ class AppTichHop:
             tokens=tokens,
             tao_zip=tao_zip,
             kiem_c6_day_du=kiem_c6_day_du,
+            che_do_lap_lich_cot_t=mode_t,
+            v_max_rps=float(vals["vmax_rps"]),
+            a_max_rps2=float(vals["amax_rps2"]),
         )
         self._last_excel_export = res
         self._set_step_status(5, "ok" if res["ok"] else "fail")

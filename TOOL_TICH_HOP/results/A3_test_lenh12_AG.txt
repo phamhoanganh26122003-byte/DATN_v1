@@ -1,0 +1,116 @@
+============================= test session starts =============================
+platform win32 -- Python 3.14.0, pytest-9.2.0, pluggy-1.7.0 -- E:\datn\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests
+collecting ... collected 86 items
+
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a1_quy_dao_ghep_chu.py::TestQuyDao::test_excel_rows_raw_d2_and_npz_roundtrip PASSED [  1%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a1_quy_dao_ghep_chu.py::TestQuyDao::test_validate_ok_and_errors PASSED [  2%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a1_quy_dao_ghep_chu.py::TestGhepChu::test_khoa_goc_va_an_toan PASSED [  3%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a1_quy_dao_ghep_chu.py::TestGhepChu::test_khong_gioi_han_a4_va_bao_loi_ik_ngoai_tam_voi PASSED [  4%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a1_quy_dao_ghep_chu.py::TestGhepChu::test_khop_excel_cu_hoa_qua_va_excel_cycle_ram PASSED [  5%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_dieu_khien_app.py::TestA2LuongDieuKhienKhongExcel::test_00_mac_dinh_va_tran_lay_tu_giao_dien PASSED [  6%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_dieu_khien_app.py::TestA2LuongDieuKhienKhongExcel::test_01_luong_chuoi_quydao_kiemtra_move_gialap_khong_excel PASSED [  8%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_dieu_khien_app.py::TestA2LuongDieuKhienKhongExcel::test_02_bu_truoc_mac_dinh_tat_va_tuy_chon_bat PASSED [  9%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_dieu_khien_app.py::TestA2LuongDieuKhienKhongExcel::test_03_khoa_doi_che_do_set_ctrl_mode_khi_dang_chay PASSED [ 10%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_dieu_khien_app.py::TestA2LuongDieuKhienKhongExcel::test_04_doc_va_so_sanh_log_schema2_schema1_va_type20 PASSED [ 11%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_dieu_khien_app.py::TestA2LuongDieuKhienKhongExcel::test_05_app_gui_4_tab_va_trang_thai_mac_dinh PASSED [ 12%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_dieu_khien_app.py::TestA2LuongDieuKhienKhongExcel::test_06_hien_thi_huong_doc_da_xu_ly_day_va_b1_b3x 
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_dieu_khien_app.py::TestA2LuongDieuKhienKhongExcel::test_06_hien_thi_huong_doc_da_xu_ly_day_va_b1_b3x PASSED [ 13%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_dieu_khien_app.py::TestA2LuongDieuKhienKhongExcel::test_07_tab_lqr_v2_khop_c4_so_sanh_csv 
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_dieu_khien_app.py::TestA2LuongDieuKhienKhongExcel::test_07_tab_lqr_v2_khop_c4_so_sanh_csv PASSED [ 15%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_dinh_thoi_v425.py::TestA2DinhThoiV425::test_bao_loi_che_do_sai_va_giu_sha_goi_goc PASSED [ 16%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_dinh_thoi_v425.py::TestA2DinhThoiV425::test_chu_a_v425_dinh_thoi_lai_giu_hinh_hoc_va_khop_do_nhay 
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_dinh_thoi_v425.py::TestA2DinhThoiV425::test_chu_a_v425_dinh_thoi_lai_giu_hinh_hoc_va_khop_do_nhay PASSED [ 17%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_dinh_thoi_v425.py::TestA2DinhThoiV425::test_chuoi_nhieu_chu_hoa_qua_mapped_v424_time_by_arc PASSED [ 18%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_dinh_thoi_v425.py::TestA2DinhThoiV425::test_hybrid_va_tuong_quan_nhip_viet_pearson PASSED [ 19%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_dinh_thoi_v425.py::TestA2DinhThoiV425::test_mac_dinh_la_v425_va_co_retime_tat PASSED [ 20%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_lenh10_viet_nhanh_nhat.py::TestLenh10VietNhanhNhat::test_01_bo_gioi_han_29000_nhung_giu_gioi_han_that PASSED [ 22%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_lenh10_viet_nhanh_nhat.py::TestLenh10VietNhanhNhat::test_02_bang_thong_460800_va_hang_doi_16 PASSED [ 23%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_lenh10_viet_nhanh_nhat.py::TestLenh10VietNhanhNhat::test_03_viet_nhanh_nhat_va_em_hon_tren_a_hoa_hoa_qua PASSED [ 24%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_lenh10_viet_nhanh_nhat.py::TestLenh10VietNhanhNhat::test_04_giao_dien_tab1_hoa_5_buoc_va_nhanh_hon_x PASSED [ 25%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_tab_lqr.py::TestA2TabLqrLqg::test_01_mac_dinh_an_toan_va_canh_bao_khong_tac_dong PASSED [ 26%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_tab_lqr.py::TestA2TabLqrLqg::test_02_khi_co_nhieu_3_che_do_khac_nhau_va_tuy_chon_ve PASSED [ 27%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_tab_lqr.py::TestA2TabLqrLqg::test_03_tham_so_mo_phong_vi_buoc_khop_c_va_tang_xung_bu PASSED [ 29%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_tang_toc_lap_lich.py::test_2a_bat_dung_reason_3_5_7 PASSED [ 30%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_tang_toc_lap_lich.py::test_2a_ke_hoach_fit_timing_hien_co_0_loi PASSED [ 31%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_tang_toc_lap_lich.py::test_2b_co_mac_dinh_tat PASSED [ 32%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_tang_toc_lap_lich.py::test_2b_chu_A_va_H_nhanh_hon_0_loi_2a_va_trung_hinh_hoc PASSED [ 33%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_tang_toc_lap_lich.py::test_2b_tran_toc_do_tren_giay_mac_dinh_tat_va_khi_bat PASSED [ 34%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_tang_toc_lap_lich.py::test_2b_hinh_hoc_but_xuong_theo_s_va_toc_do_video PASSED [ 36%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a2_tang_toc_lap_lich.py::test_2b_scurve_gioi_han_giat_mac_dinh_tat_va_khi_bat PASSED [ 37%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a3_giao_dien_nguoi_moi.py::TestLenh09XlaVaXuatExcel::test_x1_mac_dinh_v425_va_giu_tuy_chon_v424 PASSED [ 38%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a3_giao_dien_nguoi_moi.py::TestLenh09XlaVaXuatExcel::test_xuat_excel_chuoi_va_bo_theo_co_chu_50mm PASSED [ 39%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a3_giao_dien_nguoi_moi.py::TestLenh09AppNguoiMoi::test_bo_cuc_gon_nang_cao_thu_gon_tooltip_va_thanh_trang_thai PASSED [ 40%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a3_giao_dien_nguoi_moi.py::TestLenh09AppNguoiMoi::test_kiem_dau_vao_sai_to_do_khong_bat_loi_python PASSED [ 41%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a3_giao_dien_nguoi_moi.py::TestLenh09AppNguoiMoi::test_lenh09b_hoa_mac_dinh_5_buoc_b1_b3x_khung_nhin PASSED [ 43%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a3_giao_dien_nguoi_moi.py::TestLenh09AppNguoiMoi::test_lenh09c_cong_cung_s_va_khong_dat_khi_b1_z_vuot_1p6 PASSED [ 44%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a3_giao_dien_nguoi_moi.py::TestLenh09AppNguoiMoi::test_lenh12_sua_b1z_va_excel_cot_t_nhanh 
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a3_giao_dien_nguoi_moi.py::TestLenh09AppNguoiMoi::test_lenh12_sua_b1z_va_excel_cot_t_nhanh PASSED [ 45%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a3_giao_dien_nguoi_moi.py::TestLenh09AppNguoiMoi::test_luong_1_nut_dat_khong_dat_xuat_excel_tro_giup_va_xac_nhan_nguy_hiem PASSED [ 46%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a3_so_sanh.py::TestA3SoSanh::test_bang_so_sanh_chung_mo_phong_va_log_that PASSED [ 47%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a3_so_sanh.py::TestA3SoSanh::test_chia_khoi_khop_mo_phong_day_du PASSED [ 48%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a3_so_sanh.py::TestA3SoSanh::test_cmd_va_huong_dan PASSED [ 50%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a3_so_sanh.py::TestA3SoSanh::test_doc_log_type21_schema2_schema1_va_type20_khong_imu PASSED [ 51%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a3_so_sanh.py::TestA3SoSanh::test_hau_to_v425_va_bang_v424_vs_v425 PASSED [ 52%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a3_so_sanh.py::TestA3SoSanh::test_ket_qua_a3_12_bai_csv_va_hinh PASSED [ 53%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_a3_so_sanh.py::TestA3SoSanh::test_ve_vao_ra_theo_khop_xuat_png PASSED [ 54%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_c6_v425_goc_chuan.py::TestC6V425GocChuan::test_cong_tac_phien_ban_va_2a_khong_doi_goc_tren_giay PASSED [ 55%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_c6_v425_goc_chuan.py::TestC6V425GocChuan::test_goi_goc_v424_khong_bi_sua_sha1 PASSED [ 56%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_c6_v425_goc_chuan.py::TestC6V425GocChuan::test_ky_tu_kho_v425_dat_b3x_va_z_an_toan PASSED [ 58%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_claude_bu_truoc.py::test_dung_yen_khong_bu PASSED [ 59%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_claude_bu_truoc.py::test_bu_ty_le_tai PASSED [ 60%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_c4.py::test_headers_v2_and_orig_unchanged PASSED [ 61%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_c4.py::test_audit_72_lqr_and_lqg_v2_robust_stiffness[0.7] PASSED [ 62%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_c4.py::test_audit_72_lqr_and_lqg_v2_robust_stiffness[1.0] PASSED [ 63%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_c4.py::test_audit_72_lqr_and_lqg_v2_robust_stiffness[1.3] PASSED [ 65%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_c4.py::test_tcp_batch_matches_tcp PASSED [ 66%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_c4.py::test_step_fast_matches_scalar_step[0] PASSED [ 67%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_c4.py::test_step_fast_matches_scalar_step[1] PASSED [ 68%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_c4.py::test_step_fast_matches_scalar_step[2] PASSED [ 69%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_c4.py::test_c_fast_matches_python_sim_and_bu_truoc PASSED [ 70%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_c4.py::test_lqg_v2_motor_step_disturbance_non_degrading PASSED [ 72%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_host.py::test_float32_vector_equals_C[0-0] PASSED [ 73%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_host.py::test_float32_vector_equals_C[0-1] PASSED [ 74%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_host.py::test_float32_vector_equals_C[0-2] PASSED [ 75%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_host.py::test_float32_vector_equals_C[1-0] PASSED [ 76%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_host.py::test_float32_vector_equals_C[1-1] PASSED [ 77%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_host.py::test_float32_vector_equals_C[1-2] PASSED [ 79%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_host.py::test_float32_vector_equals_C_v2[0-0] PASSED [ 80%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_host.py::test_float32_vector_equals_C_v2[0-1] PASSED [ 81%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_host.py::test_float32_vector_equals_C_v2[0-2] PASSED [ 82%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_host.py::test_float32_vector_equals_C_v2[1-0] PASSED [ 83%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_host.py::test_float32_vector_equals_C_v2[1-1] PASSED [ 84%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_host.py::test_float32_vector_equals_C_v2[1-2] PASSED [ 86%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_host.py::test_C_busy_and_payload PASSED [ 87%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_model.py::test_offline_three_modes PASSED [ 88%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_protocol.py::test_gains_and_defaults PASSED [ 89%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_protocol.py::test_frame_crc_fragments_and_log PASSED [ 90%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_protocol.py::test_legacy_and_bad_page PASSED [ 91%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_protocol.py::test_limits_and_observe PASSED [ 93%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_codex_protocol.py::test_schema2_no_imu PASSED [ 94%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_ti_le_chu_dong_dang.py::TestTiLeChuDongDang::test_chieu_rong_chu_chi_co_gian_x_va_giu_z_rpy_ik PASSED [ 95%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_ti_le_chu_dong_dang.py::TestTiLeChuDongDang::test_dong_dang_kho_co_va_giay_xoay_15_do 
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_ti_le_chu_dong_dang.py::TestTiLeChuDongDang::test_dong_dang_kho_co_va_giay_xoay_15_do PASSED [ 96%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_ti_le_chu_dong_dang.py::TestTiLeChuDongDang::test_gui_mac_dinh_hoa_40_he_so_rong_va_topp SKIPPED [ 97%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_ti_le_chu_dong_dang.py::TestTiLeChuDongDang::test_mac_dinh_va_ti_le_chu_hoa_va_bo_cuc_nhieu_dong PASSED [ 98%]
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_ti_le_chu_dong_dang.py::TestTiLeChuDongDang::test_vuot_tam_voi_khong_tu_thu_nho_va_tuong_thich_hybrid300_topp PASSED [100%]
+
+=========================== short test summary info ===========================
+SKIPPED [1] ..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_ti_le_chu_dong_dang.py:237: Môi trường không có display Tk: invalid command name "tcl_findLibrary"
+======== 85 passed, 1 skipped, 71 subtests passed in 845.61s (0:14:05) ========
+
+
+---
+# Chạy lại độc lập đúng 1 test bị skip do Tcl/Tk khi chạy nhiều cửa sổ trong 1 process (cùng mã nguồn không đổi):
+# Lệnh: E:\datn\.venv\Scripts\python.exe -m pytest "E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_ti_le_chu_dong_dang.py::TestTiLeChuDongDang::test_gui_mac_dinh_hoa_40_he_so_rong_va_topp" -v -rs --tb=short
+============================= test session starts =============================
+platform win32 -- Python 3.14.0, pytest-9.2.0, pluggy-1.7.0 -- E:\datn\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests
+collecting ... collected 1 item
+
+..\GitHub\DATN_v1\TOOL_TICH_HOP\tests\test_ti_le_chu_dong_dang.py::TestTiLeChuDongDang::test_gui_mac_dinh_hoa_40_he_so_rong_va_topp PASSED [100%]
+
+============================= 1 passed in 29.65s ==============================
+# Tổng hợp trên cùng mã nguồn: lần chạy batch 85 passed, 1 skipped, 71 subtests passed (845.61s); test bị skip chạy độc lập đạt 1 passed (29.65s) -> đủ 86/86 test đạt, 0 failed.

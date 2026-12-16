@@ -190,18 +190,108 @@ def kiem_tra_doc_nguoc_xlsx(qd: QuyDao, xlsx_path: Path, spec: Dict[str, Any]) -
     }
 
 
+def gan_cot_t_theo_lap_lich(
+    qd: QuyDao,
+    che_do_lap_lich: str,
+    *,
+    v_max_rps: Optional[float] = None,
+    a_max_rps2: Optional[float] = None,
+) -> Tuple[QuyDao, Dict[str, Any]]:
+    """Cập nhật cột thời gian `t` của `QuyDao` theo bộ lập lịch đã chọn, giữ nguyên XYZ/RPY/q_deg."""
+    from .dieu_khien import kiem_tra_quy_dao
+
+    qd.validate(check_consecutive_xyz=False, check_joint_limits=False)
+    kh = kiem_tra_quy_dao(
+        qd,
+        v_max_rps=v_max_rps,
+        a_max_rps2=a_max_rps2,
+        bu_truoc=False,
+        che_do_lap_lich=str(che_do_lap_lich),
+    )
+    if not kh.ok:
+        raise RuntimeError(
+            f"Bộ lập lịch '{che_do_lap_lich}' không đạt khả thi khi xuất cột t Excel: {'; '.join(kh.issues)}"
+        )
+
+    n1, n2, _ = kh.phase_points
+    i0 = max(0, int(n1) - 1) if int(n2) > 0 else 0
+    pts_d2 = np.asarray(kh.points_goc[i0 : i0 + int(n2)], dtype=np.float64)
+    if len(pts_d2) < 2:
+        pts_d2 = np.asarray(kh.points_goc, dtype=np.float64)
+
+    t_d2 = pts_d2[:, 0] - float(pts_d2[0, 0])
+    if qd.q_deg is not None and pts_d2.shape[1] >= 7 and len(qd) >= 2:
+        s_qd = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(np.asarray(qd.q_deg, dtype=np.float64), axis=0), axis=1))]
+        s_d2 = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(pts_d2[:, 1:7], axis=0), axis=1))]
+        if float(s_qd[-1]) > 1e-9 and float(s_d2[-1]) > 1e-9:
+            t_mapped = np.interp(s_qd * (float(s_d2[-1]) / float(s_qd[-1])), s_d2, t_d2)
+        else:
+            s_xyz = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(qd.xyz_mm, axis=0), axis=1))]
+            frac = s_xyz / max(float(s_xyz[-1]), 1e-9)
+            t_mapped = frac * float(t_d2[-1])
+    else:
+        t_raw = np.asarray(qd.t_s, dtype=np.float64) - float(qd.t_s[0])
+        frac = t_raw / max(float(t_raw[-1]), 1e-9)
+        t_mapped = frac * float(t_d2[-1])
+
+    t_mapped = np.asarray(t_mapped, dtype=np.float64).copy()
+    t_mapped[0] = 0.0
+    for k in range(1, len(t_mapped)):
+        if t_mapped[k] <= t_mapped[k - 1] + 1e-6:
+            t_mapped[k] = t_mapped[k - 1] + 1e-6
+
+    fw_rep = (kh.info or {}).get("fw_move_check") or {}
+    oracle_rep = (kh.info or {}).get("oracle_c") or {}
+    meta_cot_t = {
+        "che_do_lap_lich": str(che_do_lap_lich),
+        "d2_s": round(float(kh.phase_durations_s[1]), 6),
+        "tong_thoi_gian_s": round(float(kh.duration_s), 6),
+        "thoi_gian_cot_t_s": round(float(t_mapped[-1]), 6),
+        "n_segments": int(kh.n_segments),
+        "dt_us": int(kh.dt_us_thuc_te),
+        "fw_move_ok": bool(fw_rep.get("ok", kh.ok)) and bool(oracle_rep.get("ok", True)),
+        "fw_move_loi": int(fw_rep.get("so_loi", 0)) + int(oracle_rep.get("so_loi", 0)),
+        "max_dz_s_mm": float((kh.info or {}).get("max_dz_s_mm", 0.0) or 0.0),
+        "max_dxy_s_mm": float((kh.info or {}).get("max_dxy_s_mm", 0.0) or 0.0),
+        "dat_cung_s": bool((kh.info or {}).get("dat_cung_s", True)),
+    }
+    new_meta = dict(qd.meta)
+    new_meta["excel_cot_t_lap_lich"] = meta_cot_t
+    qd_out = QuyDao(
+        xyz_mm=qd.xyz_mm.copy(),
+        rpy_deg=qd.rpy_deg.copy(),
+        t_s=t_mapped,
+        but_xuong=qd.but_xuong.copy(),
+        q_deg=None if qd.q_deg is None else qd.q_deg.copy(),
+        meta=new_meta,
+    )
+    return qd_out, meta_cot_t
+
+
 def xuat_quydao_ra_xlsx(
     qd: QuyDao,
     dest_path: Path,
     *,
     sample_zip: Optional[Path] = SAMPLE_ZIP_DEFAULT,
+    che_do_lap_lich_cot_t: Optional[str] = None,
+    v_max_rps: Optional[float] = None,
+    a_max_rps2: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Xuất 1 đối tượng `QuyDao` ra file `.xlsx` cấu trúc mẫu 7 cột (`QUY_DAO`) và kiểm đọc ngược."""
     qd.validate(check_consecutive_xyz=False, check_joint_limits=False)
+    lap_meta: Optional[Dict[str, Any]] = None
+    qd_use = qd
+    if che_do_lap_lich_cot_t is not None and str(che_do_lap_lich_cot_t).strip():
+        qd_use, lap_meta = gan_cot_t_theo_lap_lich(
+            qd,
+            str(che_do_lap_lich_cot_t).strip(),
+            v_max_rps=v_max_rps,
+            a_max_rps2=a_max_rps2,
+        )
     spec = doc_cau_truc_mau_excel(sample_zip)
     dest = Path(dest_path)
-    _ghi_xlsx_quydao(qd, dest, spec)
-    rt = kiem_tra_doc_nguoc_xlsx(qd, dest, spec)
+    _ghi_xlsx_quydao(qd_use, dest, spec)
+    rt = kiem_tra_doc_nguoc_xlsx(qd_use, dest, spec)
     if not rt["ok"]:
         raise RuntimeError(f"Kiểm đọc ngược Excel thất bại: {rt['reason']}")
     return {
@@ -213,6 +303,8 @@ def xuat_quydao_ra_xlsx(
         "max_xyz_mm": rt["max_xyz_mm"],
         "max_rpy_deg": rt["max_rpy_deg"],
         "max_t_s": rt["max_t_s"],
+        "che_do_lap_lich_cot_t": (lap_meta or {}).get("che_do_lap_lich"),
+        "cot_t_lap_lich": lap_meta,
     }
 
 
@@ -313,6 +405,7 @@ def _measure_scaled_b1(
         v21_dir=str(gc_mod.ROBOT_V22_DIR),
         planner_dir=str(gc_mod.ROBOT_V22_DIR),
         letter_data_root=str(gc_mod.XU_LY_ANH_V424_ROOT),
+        firmware_max_segments=300000,
     )
     data = np.column_stack([qd.xyz_mm, qd.rpy_deg, qd.t_s - qd.t_s[0]])
     ref = data if dense_ref is None else dense_ref
@@ -346,6 +439,9 @@ def xuat_bo_excel_theo_co_chu(
     tao_zip: bool = True,
     zip_path: Optional[Path] = None,
     kiem_c6_day_du: bool = True,
+    che_do_lap_lich_cot_t: Optional[str] = None,
+    v_max_rps: Optional[float] = None,
+    a_max_rps2: Optional[float] = None,
     progress_cb: Optional[Callable[[int, int, str], None]] = None,
 ) -> Dict[str, Any]:
     """Xuất bộ Excel 34 ký tự (hoặc danh sách `tokens` chỉ định) theo `co_chu_mm` nhập từ người dùng.
@@ -435,7 +531,11 @@ def xuat_bo_excel_theo_co_chu(
                 b3x_max = float(c6_raw["b3x_max_deg"])
                 dung_2c = bool(c6_raw["dung_2c"])
                 b1_z_raw = float(c6_raw["b1_z_raw_max_mm"])
-                b1_scaled = _measure_scaled_b1(qd, ver, d1_step_mm=float(c6_raw.get("d1_step_mm", 3.0)))
+                b1_scaled = _measure_scaled_b1(
+                    qd,
+                    ver,
+                    d1_step_mm=0.0 if ver == "V42.5" else float(c6_raw.get("d1_step_mm", 3.0)),
+                )
                 b1_z_scaled = float(b1_scaled["b1_z_max_mm"])
             else:
                 b3x_max, dung_2c, b1_z_raw, b1_z_scaled = 0.0, False, 0.0, 0.0
@@ -486,12 +586,28 @@ def xuat_bo_excel_theo_co_chu(
         dat_tat_ca = len(ly_do) == 0
         doc_nguoc_ok = False
         doc_nguoc_xyz = float("nan")
+        doc_nguoc_t = float("nan")
+        cot_t_meta: Dict[str, Any] = {}
+        qd_export = qd
+        if dat_tat_ca and che_do_lap_lich_cot_t is not None and str(che_do_lap_lich_cot_t).strip():
+            try:
+                qd_export, cot_t_meta = gan_cot_t_theo_lap_lich(
+                    qd,
+                    str(che_do_lap_lich_cot_t).strip(),
+                    v_max_rps=v_max_rps,
+                    a_max_rps2=a_max_rps2,
+                )
+            except Exception as exc_t:
+                dat_tat_ca = False
+                ly_do.append(f"Cot_t_lap_lich: {exc_t}")
+
         xlsx_path = excel_root / f"{tok}.xlsx"
         if dat_tat_ca:
-            _ghi_xlsx_quydao(qd, xlsx_path, spec)
-            rt = kiem_tra_doc_nguoc_xlsx(qd, xlsx_path, spec)
+            _ghi_xlsx_quydao(qd_export, xlsx_path, spec)
+            rt = kiem_tra_doc_nguoc_xlsx(qd_export, xlsx_path, spec)
             doc_nguoc_ok = bool(rt["ok"])
             doc_nguoc_xyz = float(rt.get("max_xyz_mm", float("nan")))
+            doc_nguoc_t = float(rt.get("max_t_s", float("nan")))
             if not doc_nguoc_ok:
                 dat_tat_ca = False
                 ly_do.append(str(rt.get("reason", "Loi doc nguoc")))
@@ -507,7 +623,7 @@ def xuat_bo_excel_theo_co_chu(
                 "phien_ban": ver,
                 "u_mm": u_mm,
                 "he_so_rong": w_scale,
-                "so_diem": len(qd),
+                "so_diem": len(qd_export),
                 "muc_tieu_cao_mm": round(target_h, 3),
                 "thuc_te_cao_mm": round(h_out, 3),
                 "sai_so_cao_mm": round(sai_so_h, 4),
@@ -528,8 +644,15 @@ def xuat_bo_excel_theo_co_chu(
                 "khe_ho_min_mm": "" if np.isnan(khe_ho_min_mm) else round(khe_ho_min_mm, 3),
                 "khe_ho_min_u": "" if np.isnan(khe_ho_min_u) else round(khe_ho_min_u, 4),
                 "khe_ho_ok": khe_ho_ok,
+                "che_do_lap_lich_cot_t": cot_t_meta.get("che_do_lap_lich", ""),
+                "thoi_gian_cot_t_s": cot_t_meta.get("thoi_gian_cot_t_s", round(float(qd_export.t_s[-1] - qd_export.t_s[0]), 6)),
+                "so_move_fw": cot_t_meta.get("n_segments", ""),
+                "fw_move_ok": cot_t_meta.get("fw_move_ok", ""),
+                "dz_s_mm": "" if "max_dz_s_mm" not in cot_t_meta else round(float(cot_t_meta["max_dz_s_mm"]), 6),
+                "dxy_s_mm": "" if "max_dxy_s_mm" not in cot_t_meta else round(float(cot_t_meta["max_dxy_s_mm"]), 6),
                 "doc_nguoc_ok": doc_nguoc_ok,
                 "doc_nguoc_max_xyz_mm": "" if np.isnan(doc_nguoc_xyz) else f"{doc_nguoc_xyz:.2e}",
+                "doc_nguoc_max_t_s": "" if np.isnan(doc_nguoc_t) else f"{doc_nguoc_t:.2e}",
                 "da_xuat_xlsx": dat_tat_ca,
                 "dat_tat_ca": dat_tat_ca,
                 "ly_do_truot": "; ".join(ly_do),
@@ -561,6 +684,7 @@ def xuat_bo_excel_theo_co_chu(
         "phien_ban": ver,
         "co_chu_mm": u_mm,
         "he_so_rong": w_scale,
+        "che_do_lap_lich_cot_t": che_do_lap_lich_cot_t,
         "total": total,
         "passed": passed,
         "failed": total - passed,
@@ -578,6 +702,7 @@ __all__ = [
     "DANH_SACH_34_KY_TU_CHUAN",
     "SAMPLE_ZIP_DEFAULT",
     "doc_cau_truc_mau_excel",
+    "gan_cot_t_theo_lap_lich",
     "kiem_tra_doc_nguoc_xlsx",
     "xuat_bo_excel_theo_co_chu",
     "xuat_quydao_ra_xlsx",

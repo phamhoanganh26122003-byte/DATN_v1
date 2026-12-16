@@ -394,7 +394,8 @@ class TestLenh09AppNguoiMoi(unittest.TestCase):
         self.assertLessEqual(float(ms_hq["max_dxy_but_xuong_mm"]), 0.050)
         self.assertTrue(bool(ht_hq.get("dat_c6_v31")))
 
-        # 2) B10 ('TIẾNG VIỆT' 35 mm) có B1 Z max > 1.60 mm -> bảng kiểm toán BẮT BUỘC ghi KHÔNG ĐẠT (cấm báo ĐẠT)
+        # 2) LENH 12: B10 ('TIẾNG VIỆT' 35 mm) sau sửa tận gốc phải ĐẠT B1 Z <= 1.60 mm
+        #    đồng thời khóa cổng từ chối KHÔNG ĐẠT nếu gặp mẫu B1 Z > 1.60 mm.
         try:
             root = _new_tk_root()
         except tk.TclError as exc:
@@ -408,14 +409,77 @@ class TestLenh09AppNguoiMoi(unittest.TestCase):
             self.assertIsNotNone(qd_b10)
             assert ui.hien_thi is not None
             b1_z_max = float(((ui.hien_thi.get("b1") or {}).get("z_mm") or {}).get("max", 0.0))
-            self.assertGreater(b1_z_max, 1.60)
-            self.assertIs(ui.hien_thi.get("dat_c6_v31"), False)
+            self.assertLessEqual(b1_z_max, 1.60)
+            self.assertIs(ui.hien_thi.get("dat_c6_v31"), True)
             rows = ui.tree_b1_b3x.get_children()
             self.assertEqual(len(rows), 1)
             vals = ui.tree_b1_b3x.item(rows[0], "values")
-            self.assertIn("KHÔNG ĐẠT", str(vals[7]))
+            self.assertEqual(str(vals[7]), "ĐẠT")
+
+            # Khóa cổng B1 Z > 1.60 mm bằng mẫu kiểm toán tổng hợp
+            ui.hien_thi = {
+                **ui.hien_thi,
+                "b1": {
+                    **(ui.hien_thi.get("b1") or {}),
+                    "z_mm": {"p95": 0.8, "max": 2.15},
+                    "spline_assessed": True,
+                    "passes_z_1p6": False,
+                },
+                "dat_c6_v31": False,
+                "ly_do_c6_v31": ["B1 Z max = 2.150 mm > 1,60 mm"],
+            }
+            ui._populate_b1_b3x_table()
+            vals_fail = ui.tree_b1_b3x.item(ui.tree_b1_b3x.get_children()[0], "values")
+            self.assertIn("KHÔNG ĐẠT", str(vals_fail[7]))
+
+            with patch.object(ui, "on_tao_va_xem", return_value=qd_b10):
+                kl_bad = ui.on_chay_kiem_tra_day_du()
+            self.assertFalse(kl_bad["ok"])
+            self.assertEqual(kl_bad["failed_step"], 2)
+            self.assertIn("B1 Z", " ".join(kl_bad["reasons"]))
+            self.assertIn("Cách sửa:", kl_bad["text"])
         finally:
             root.destroy()
+
+    def test_lenh12_sua_b1z_va_excel_cot_t_nhanh(self) -> None:
+        from tich_hop.dieu_khien import tao_quy_dao_kem_hien_thi
+        from tich_hop.xuat_excel import gan_cot_t_theo_lap_lich, kiem_tra_doc_nguoc_xlsx, xuat_quydao_ra_xlsx
+
+        for cid, txt, u in (
+            ("B2", "ĐÔ VUI AN CƠM XIN", 28.0),
+            ("B3", "C UB Ă XODT ĐNÔĐƯ", 31.0),
+            ("B8", "QUÊ HƯƠNG", 40.0),
+            ("B10", "TIẾNG VIỆT", 35.0),
+        ):
+            with self.subTest(bai=cid):
+                qd, ht = tao_quy_dao_kem_hien_thi(txt, co_chu_mm=u, cfg={"phien_ban_xu_ly_anh": "V42.5"})
+                b1_z = float(((ht.get("b1") or {}).get("z_mm") or {}).get("max", 999.0))
+                self.assertLessEqual(b1_z, 1.60, f"{cid} B1 Z={b1_z} > 1.60")
+                self.assertIs(ht.get("dat_c6_v31"), True, f"{cid} dat_c6_v31={ht.get('dat_c6_v31')}")
+
+        qd_a = tao_quy_dao("A", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.5"})
+        qd_fast, meta_t = gan_cot_t_theo_lap_lich(qd_a, "viet_nhanh_nhat")
+        self.assertLessEqual(float(qd_fast.t_s[-1]), 15.0)
+        self.assertLess(float(qd_fast.t_s[-1]), float(qd_a.t_s[-1]))
+        self.assertTrue(np.allclose(qd_fast.xyz_mm, qd_a.xyz_mm, atol=1e-12))
+        self.assertTrue(np.allclose(qd_fast.rpy_deg, qd_a.rpy_deg, atol=1e-12))
+        self.assertTrue(bool(meta_t["dat_cung_s"]))
+
+        with tempfile.TemporaryDirectory() as td:
+            dest = Path(td) / "A_nhanh.xlsx"
+            res = xuat_quydao_ra_xlsx(qd_a, dest, che_do_lap_lich_cot_t="viet_nhanh_nhat")
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["che_do_lap_lich_cot_t"], "viet_nhanh_nhat")
+            self.assertLessEqual(float(res["max_t_s"]), 1e-6)
+            wb = openpyxl.load_workbook(dest, data_only=True)
+            try:
+                self.assertEqual(wb.sheetnames, ["QUY_DAO"])
+                ws = wb["QUY_DAO"]
+                self.assertEqual([ws.cell(1, c).value for c in range(1, 8)], list(EXCEL_HEADER))
+                t_last_xlsx = float(ws.cell(ws.max_row, 7).value)
+                self.assertAlmostEqual(t_last_xlsx, float(qd_fast.t_s[-1]), delta=1e-5)
+            finally:
+                wb.close()
 
 
 if __name__ == "__main__":
