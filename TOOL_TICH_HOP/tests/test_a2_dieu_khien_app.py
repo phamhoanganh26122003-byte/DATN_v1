@@ -69,20 +69,24 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
         gc.collect()
 
     def test_00_mac_dinh_va_tran_lay_tu_giao_dien(self) -> None:
+        # LENH 13: đồng bộ mặc định sang nguon_v461 (4000 ppr, NEMA23 45V an toàn, MOVE trần 50k/20k = 12.5/5 rps)
         self.assertEqual(DEFAULT_BAUDRATE, 460800)
         self.assertEqual(SERIAL_FORMAT, "8N1")
-        self.assertAlmostEqual(DEFAULT_VMAX_RPS, 50.0)
-        self.assertAlmostEqual(DEFAULT_AMAX_RPS2, 10.0)
-        self.assertEqual(DEFAULT_MAX_RATE, 20000)
-        self.assertEqual(DEFAULT_MAX_ACCEL, 4000)
-        self.assertAlmostEqual(CAP_VMAX_RPS, 125.0)
-        self.assertAlmostEqual(CAP_AMAX_RPS2, 50.0)
-        self.assertEqual(CAP_MAX_RATE, 50000)
-        self.assertEqual(CAP_MAX_ACCEL, 20000)
+        self.assertAlmostEqual(DEFAULT_VMAX_RPS, 4.5)
+        self.assertAlmostEqual(DEFAULT_AMAX_RPS2, 6.0)
+        self.assertEqual(DEFAULT_MAX_RATE, 18000)
+        self.assertEqual(DEFAULT_MAX_ACCEL, 24000)
+        self.assertAlmostEqual(CAP_VMAX_RPS, 13.9)
+        self.assertAlmostEqual(CAP_AMAX_RPS2, 30.0)
+        self.assertEqual(CAP_MAX_RATE, 55600)
+        self.assertEqual(CAP_MAX_ACCEL, 120000)
 
         kh_vuot = kiem_tra_quy_dao(self.qd, v_max_rps=130.0, a_max_rps2=55.0)
         self.assertFalse(kh_vuot.ok)
-        self.assertTrue(any("vượt trần firmware" in iss for iss in kh_vuot.issues))
+        self.assertTrue(len(kh_vuot.issues) > 0)
+        kh_vuot_cu = kiem_tra_quy_dao(self.qd, v_max_rps=130.0, a_max_rps2=55.0, nguon_datn="datn_v1")
+        self.assertFalse(kh_vuot_cu.ok)
+        self.assertTrue(any("vượt trần firmware" in iss for iss in kh_vuot_cu.issues))
 
     def test_01_luong_chuoi_quydao_kiemtra_move_gialap_khong_excel(self) -> None:
         """Chặn toàn bộ openpyxl.Workbook / load_workbook để chứng minh không đọc/ghi Excel."""
@@ -111,12 +115,14 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
                 kh.thoi_gian_viet_s + kh.thoi_gian_di_chuyen_s, kh.duration_s, delta=0.05
             )
             self.assertEqual(len(kh.prepacked_payloads), kh.n_segments)
-            self.assertTrue(all(len(p) == 28 for p in kh.prepacked_payloads))
+            # LENH 13: v461 mặc định xuất PVT_Q46 khung 132B (cũng kiểm lại được đường MOVE 28B trên datn_v1)
+            self.assertEqual(kh.kieu_lenh, "PVT_Q46")
+            self.assertTrue(all(len(p) == 132 for p in kh.prepacked_payloads))
 
-            # Mốc đối chiếu fit_timing theo phiên bản XLA mặc định (V42.4=111.12s, V42.5=244.74s) với delta=0.05 (không nới)
-            qd_c4 = tao_quy_dao("A", co_chu_mm=40.0, cfg={"ti_le_chu_viet": False})
+            # Mốc đối chiếu fit_timing trên datn_v1 (400 ppr) theo phiên bản XLA (V42.4=111.12s, V42.5=244.74s)
+            qd_c4 = tao_quy_dao("A", co_chu_mm=40.0, cfg={"ti_le_chu_viet": False, "nguon_datn": "datn_v1"})
             kh_c4 = kiem_tra_quy_dao(
-                qd_c4, v_max_rps=50.0, a_max_rps2=50.0, bu_truoc=False, che_do_lap_lich="fit_timing"
+                qd_c4, v_max_rps=50.0, a_max_rps2=50.0, bu_truoc=False, che_do_lap_lich="fit_timing", nguon_datn="datn_v1"
             )
             self.assertTrue(kh_c4.ok)
             ver_c4 = qd_c4.meta["phien_ban_xu_ly_anh"]
@@ -144,7 +150,8 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
                 decoded = dec.feed(b"".join(frames[:200]))
                 self.assertEqual(dec.crc_errors, 0)
                 self.assertEqual(len(decoded), min(200, len(frames)))
-                self.assertTrue(all(item[0] == proto.MOVE and len(item[2]) == 28 for item in decoded))
+                pvt_id = getattr(proto, "PVT_Q46", 0x2A)
+                self.assertTrue(all(item[0] == pvt_id and len(item[2]) == 124 for item in decoded))
 
                 parsed = doc_log_thuc_nghiem(log_path, label="Giả lập KHONG")
                 self.assertEqual(parsed["schema"], 2)
@@ -166,7 +173,7 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
         self.assertTrue(kh_bt.ok, f"Bù trước vượt giới hạn không mong đợi: {kh_bt.issues}")
 
     def test_03_khoa_doi_che_do_set_ctrl_mode_khi_dang_chay(self) -> None:
-        proto = _load_giao_dien_modules()["protocol"]
+        proto = _load_giao_dien_modules("datn_v1")["protocol"]
         ctl = DieuKhienSTM32(gia_lap=True)
         ctl.ket_noi_gia_lap()
         frame = ctl.dat_che_do_dieu_khien(2, 0)
@@ -265,8 +272,10 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
             self.assertEqual(ui.var_ctrl_mode.get(), 0)
             self.assertEqual(ui.var_ctrl_ap_dung.get(), 0)
             self.assertEqual(ui.var_baud.get(), "460800")
-            self.assertEqual(ui.var_vmax_rps.get(), "125")
-            self.assertEqual(ui.var_amax_rps2.get(), "50")
+            # LENH 13: mặc định v461 (NEMA23 45V: max V=13.9 vòng/s, A=30 vòng/s² @ 4000 xung/vòng)
+            self.assertEqual(ui._selected_nguon_datn(), "v461")
+            self.assertEqual(ui.var_vmax_rps.get(), "13.9")
+            self.assertEqual(ui.var_amax_rps2.get(), "30")
             self.assertEqual(ui.var_plan_mode.get(), ui.PLAN_FAST_LABEL)
             self.assertIn(ui.PLAN_SMOOTH_LABEL, list(ui.cmb_plan_mode["values"]))
             self.assertIn(ui.PLAN_FIT_LABEL, list(ui.cmb_plan_mode["values"]))
@@ -367,8 +376,8 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
             getattr(vp, "_IK_CACHE", {}).clear()
         gc.collect()
 
-        # Đối chiếu với C4_so_sanh*.csv & C4_meta_V425.json khóa SHA256 theo chữ "A" trước khi bật mặc định tỉ lệ chữ
-        qd = tao_quy_dao("A", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": version, "ti_le_chu_viet": False})
+        # Đối chiếu với C4_so_sanh*.csv & C4_meta_V425.json khóa SHA256 (nguon datn_v1 cũ 400 ppr)
+        qd = tao_quy_dao("A", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": version, "ti_le_chu_viet": False, "nguon_datn": "datn_v1"})
         self.assertEqual(qd.meta["phien_ban_xu_ly_anh"], version)
         c4_csv = TOOL_ROOT / "results" / ("C4_so_sanh.csv" if version == "V42.4" else "C4_so_sanh_V425.csv")
         baseline_meta = None
@@ -407,12 +416,14 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
         root.withdraw()
         try:
             ui = AppTichHop(root, raise_errors=True)
-            # Bài test C4 đối chiếu bộ gains v2 (400 PPR) theo C4_so_sanh*.csv
+            # Bài test C4 đối chiếu bộ gains v2 (400 PPR, nguồn datn_v1) theo C4_so_sanh*.csv
+            ui.var_nguon_datn.set(ui.NGUON_DATN_V1_LABEL)
+            ui._on_nguon_datn_changed()
             ui.var_gains_profile.set(ui.GAINS_V2_LABEL)
             ui._update_gains_hint()
             ui.quy_dao = qd
             ui.ke_hoach = kiem_tra_quy_dao(
-                qd, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02, bu_truoc=False, che_do_lap_lich="fit_timing"
+                qd, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02, bu_truoc=False, che_do_lap_lich="fit_timing", nguon_datn="datn_v1"
             )
             self.assertTrue(ui.ke_hoach.ok)
             if version == "V42.5":

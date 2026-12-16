@@ -106,4 +106,18 @@ E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\kiem_le
 
 ## 5. Bộ Excel cỡ 60 `_v461` & Kết quả pytest + ảnh giao diện
 
-*(Sẽ bổ sung ngay sau khi hoàn tất Bước 4–6 của LỆNH 13.)*
+- **Ràng buộc an toàn `v461` ở hàm lập lịch / kiểm quỹ đạo**:
+  - `tich_hop/dieu_khien.py` (`kiem_tra_quy_dao`) và `tich_hop/lap_lich_khong_deu.py` (`lap_ke_hoach_khong_deu`) từ chối trả về `ok=False` (không tự nén ngưỡng ngầm) khi người dùng/test truyền tường minh `v_max_rps > 13.9` hoặc `a_max_rps2 > 30.0` ở chế độ `nguon_datn="v461"`.
+- **Bộ Excel cỡ chữ 60 `_v461`** (`tich_hop/xuat_excel.py`, `scripts/xuat_bo_excel_co60_v461.py`):
+  - Xuất mới hoàn toàn (không ghi đè bộ cũ): thư mục `ket_qua/bang_chu_excel_co60_v461/` gồm **34** file `.xlsx`, **34** ảnh `preview_png/*.png`, `BAO_CAO_KIEM.csv`, `BAO_CAO_CAU_TRUC.txt`, `README_BO_EXCEL.txt`.
+  - Kết quả kiểm tự động: **34/34 ĐẠT** (`OK 34/34 | tot_d2_pvt_s=405.35s | struct=True`), khớp cấu trúc mẫu `E:\file_excel_bang_chu.zip` (`QUY_DAO` 7 cột `x,y,z,rx,ry,rz,t`), đạt C6 V42.5, đồng dạng Procrustes, IK `v461`, `PVT_Q46` + Oracle C `0` lỗi, đọc ngược từ `.xlsx` sai lệch `<= 1e-6`.
+  - Đóng gói `ket_qua/file_excel_bang_chu_co60_v461.zip` (`1 375 261 B`) và sao chép sang `E:\file_excel_bang_chu_co60_v461.zip` (`1 375 261 B`), cùng `SHA256 = 5df10677a13ffd20ab30a16c4a4b6ca27210a252f579231ce944e71ae73cb62e`.
+- **Giao diện `app.py` & `HUONG_DAN.md`** (giữ nguyên hoàn toàn 4 hàm Tab 3 LQR của luồng song song):
+  - Trong `Nâng cao` thêm lựa chọn `Nguồn động học` (`v461` mặc định / `datn_v1` cũ), cập nhật bộ lập lịch (`Viết nhanh nhất — PVT Q46 an toàn (mặc định)`, `Êm hơn — PVT Q46 S-curve an toàn`, `MOVE an toàn (50 kHz / 20k step/s²)`, `fit_timing`, `excel_cycle`, `TOPP+vid95`), đặt trần an toàn NEMA23 45V (`4000 step/vòng`, `QUEUE_CAP=64`), nối `v461_oracle.dll`, hiển thị DH/UART ở Tab 2 (`460800 8N1 | Nguồn: v461 (4000 ppr, QUEUE=64)`, `J2 [30°, 130°]`).
+  - Cập nhật mục 1 và mục 3 của `HUONG_DAN.md` với thông số `v461`, giới hạn NEMA23 45V và phân biệt `PVT Q46` vs `MOVE`.
+- **Kiểm thử toàn bộ (`results/A4_test_lenh13_AG.txt`)**:
+  - Chạy lô chính `pytest TOOL_TICH_HOP/tests -v -rs --tb=short`: **95 passed, 71 subtests passed, 1 failed** trong `626.73s` (`0:10:26`); 1 lỗi duy nhất là `_tkinter.TclError` (tràn heap multi-Tk trên Windows trong cùng process) ở `tests/test_a4_dong_bo_v461.py::test_05_app_mac_dinh_v461_va_luong_1_nut`.
+  - Chạy lại độc lập trong process sạch `pytest TOOL_TICH_HOP/tests/test_a4_dong_bo_v461.py -v -rs --tb=short`: **5 passed in 52.11s** (`0 failed`, gồm cả `test_05_app_mac_dinh_v461_va_luong_1_nut`). Tổng hợp trên cùng mã nguồn cuối cùng: **96/96 test + 71 subtests đạt**.
+- **5 ảnh giao diện kiểm tra trực quan (`ket_qua/A4_giao_dien_*.png` & `A3_giao_dien_*.png`)**:
+  - `tab1_ghep_chu`, `luong_1_nut` (`HOA` `a=40 mm`, 5 bước xanh, `3982 đoạn PVT Q46 (132B) (queue 64 ô)`, `V=13.9 vòng/s (55600 step/s)`, `A=30 vòng/s² (120000 step/s²)`, `Thời gian dự kiến: 39.82 s`, `Đạt C6/V31: ĐẠT`, `B1 z 0.024 / 0.109`), `tab2_dieu_khien` (`460800 8N1`, `J2 [30°, 130°]`, `ARM + 3982 khung PVT_Q46 (525633 B), 0 lỗi CRC`), `tab3_lqr_lqg` (`v461 (4000 PPR, ứng viên mới)` nguyên vẹn), `tab4_thuc_nghiem`.
+

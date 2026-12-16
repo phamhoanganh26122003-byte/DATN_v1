@@ -1,10 +1,11 @@
 """Giao diện tích hợp TOOL_TICH_HOP: Ghép chữ · Điều khiển · LQR/LQG · Thực nghiệm.
 
 Đặc điểm bắt buộc:
-- Không đọc/ghi Excel trong luồng ghép chữ -> kiểm tra khả thi -> đóng gói MOVE (chỉ xuất Excel khi người dùng bấm 'Xuất Excel...').
+- Không đọc/ghi Excel trong luồng ghép chữ -> kiểm tra khả thi -> đóng gói PVT Q46 / MOVE (chỉ xuất Excel khi người dùng bấm 'Xuất Excel...').
 - Xử lý ảnh mặc định: V42.5 (đạt C6 34/34), giữ tùy chọn V42.4 gốc trong mục Nâng cao để đối chiếu.
-- Mặc định GIẢ LẬP (không mở cổng COM), baud UART mặc định lấy từ giao_dien/firmware (460800 8N1).
-- Giới hạn Vmax/Amax mặc định & trần lấy trực tiếp từ giao_dien_dieu_khien_stm32 (50/10 vòng/s, trần 125/50 vòng/s).
+- Nguồn động học mặc định: DATN v461 (DH a2=330, d1=134, d4=373, d6=258 mm; q2 in [30, 130]°; 4000 xung/vòng; PVT Q46 + MOVE an toàn; QUEUE_CAP=64; giữ tùy chọn datn_v1 cũ để đối chiếu).
+- Mặc định GIẢ LẬP (không mở cổng COM), baud UART mặc định 460800 8N1 (hỗ trợ 460800 / 921600 / 2000000).
+- Giới hạn Vmax/Amax mặc định & trần an toàn theo động cơ NEMA23 45V từng khớp của nguon_v461 (4,5..13,9 vòng/s; 4..30 vòng/s²).
 - Tab Ghép chữ hỗ trợ luồng 1 nút cho người mới (thanh 5 bước có đèn trạng thái + Kết luận dễ hiểu + khung Nâng cao thu gọn mặc định).
 - Tab LQR/LQG mặc định dùng bộ gains C4 v2 (lqg_gains_v2.h + lqr_gains.h) và hiển thị rõ tên file + SHA.
 - KHÔNG dùng IMU — chỉ tín hiệu encoder (schema 2, PSD e_v 1-100 Hz).
@@ -69,6 +70,7 @@ from tich_hop.dieu_khien import (
     tao_quy_dao_kem_hien_thi,
 )
 from tich_hop.ghep_chu import lay_phien_ban_xla_mac_dinh
+from tich_hop.nguon_dong_hoc import NGUON_DATN_MAC_DINH, chuan_hoa_nguon_datn, lay_thong_so_nguon
 from tich_hop.lqg.gains import (
     DEFAULT_HEADER,
     DEFAULT_LQG_V2_HEADER,
@@ -170,14 +172,17 @@ class _ToolTip:
 class AppTichHop:
     """Cửa sổ chính 4 tab của TOOL_TICH_HOP."""
 
+    NGUON_V461_LABEL = "DATN v461 mới nhất (d6=258, 4000 ppr — mặc định)"
+    NGUON_DATN_V1_LABEL = "DATN_v1 cũ (d6=136, 400 ppr — đối chiếu)"
     GAINS_V461_LABEL = "v461 (4000 PPR, ứng viên mới)"
     GAINS_V2_LABEL = "v2 (lqg_gains_v2.h + lqr_gains.h — C4)"
     GAINS_V1_LABEL = "v1 gốc (lqg_gains.h — đối chiếu)"
-    PLAN_FAST_LABEL = "Viết nhanh nhất (TOPP — mặc định)"
-    PLAN_SMOOTH_LABEL = "Êm hơn (TOPP + S-curve)"
-    PLAN_FIT_LABEL = "fit_timing (d1+d2+d3, dt=20ms — khớp C4)"
-    PLAN_EXCEL_LABEL = "excel_cycle (spline C2, dt tự hạ 10ms)"
-    PLAN_TOPP_LABEL = "TOPP (thử nghiệm, rung cao hơn)"
+    PLAN_FAST_LABEL = "Viết nhanh nhất — PVT Q46 an toàn (mặc định)"
+    PLAN_SMOOTH_LABEL = "Êm hơn — PVT Q46 S-curve an toàn"
+    PLAN_MOVE_SAFE_LABEL = "MOVE an toàn (50 kHz / 20k step/s²)"
+    PLAN_FIT_LABEL = "fit_timing (d1+d2+d3, dt=20ms — đối chiếu)"
+    PLAN_EXCEL_LABEL = "excel_cycle (spline C2, đối chiếu)"
+    PLAN_TOPP_LABEL = "TOPP+vid95 (thử nghiệm)"
     XLA_V425_LABEL = "V42.5 (mặc định — C6 34/34)"
     XLA_V424_LABEL = "V42.4 (gốc — đối chiếu)"
 
@@ -247,6 +252,18 @@ class AppTichHop:
             return "V42.4"
         return "V42.5"
 
+    def _label_for_nguon_datn(self, nguon: str) -> str:
+        return self.NGUON_DATN_V1_LABEL if chuan_hoa_nguon_datn(nguon) == "datn_v1" else self.NGUON_V461_LABEL
+
+    def _selected_nguon_datn(self) -> str:
+        raw = str(self.var_nguon_datn.get() or "").upper() if hasattr(self, "var_nguon_datn") else NGUON_DATN_MAC_DINH.upper()
+        if "DATN_V1" in raw or "CŨ" in raw or "400 PPR" in raw:
+            return "datn_v1"
+        return "v461"
+
+    def _spec_nguon_hien_tai(self):
+        return lay_thong_so_nguon(self._selected_nguon_datn())
+
     def _show_error(self, title: str, exc: Exception) -> None:
         if self._raise_errors:
             raise exc
@@ -264,11 +281,18 @@ class AppTichHop:
         self.var_giay_y = tk.StringVar(value="")
         self.var_giay_z = tk.StringVar(value="")
 
+        self.var_nguon_datn = tk.StringVar(value=self._label_for_nguon_datn(NGUON_DATN_MAC_DINH))
         self.var_xla_version = tk.StringVar(value=self._label_for_xla_version(lay_phien_ban_xla_mac_dinh()))
         self.var_spacing = tk.StringVar(value=f"{DEFAULT_SPACING_MM:.1f}")
-        self.var_vmax_rps = tk.StringVar(value=f"{CAP_VMAX_RPS:g}")
-        self.var_amax_rps2 = tk.StringVar(value=f"{CAP_AMAX_RPS2:g}")
+        spec0 = lay_thong_so_nguon(NGUON_DATN_MAC_DINH)
+        v_def0 = max(spec0.safe_motor_rps) if spec0.nguon == "v461" else float(CAP_VMAX_RPS)
+        a_def0 = max(spec0.safe_motor_accel_rps2) if spec0.nguon == "v461" else float(CAP_AMAX_RPS2)
+        self.var_vmax_rps = tk.StringVar(value=f"{v_def0:g}")
+        self.var_amax_rps2 = tk.StringVar(value=f"{a_def0:g}")
         self.var_limits_hint = tk.StringVar(value="")
+        self.var_dh_summary = tk.StringVar(
+            value=f"Nguồn: {spec0.nguon} | a2={spec0.a_mm[1]:g}, d1={spec0.d_mm[0]:g}, d4={spec0.d_mm[3]:g}, d6={spec0.d_mm[5]:g} mm | q2=[{spec0.q_min_deg[1]:g}, {spec0.q_max_deg[1]:g}]° | {spec0.pulses_per_rev:g} ppr | QUEUE={spec0.queue_cap}"
+        )
         self.var_plan_mode = tk.StringVar(value=self.PLAN_FAST_LABEL)
         self.var_bu_truoc = tk.BooleanVar(value=False)
         self.var_excel_theo_lap_lich = tk.BooleanVar(value=True)
@@ -408,7 +432,7 @@ class AppTichHop:
         step_tips = {
             1: "Bước 1: Nhập chuỗi chữ tiếng Việt (không ký tự đặc biệt) và chiều cao chữ a/o (10..120 mm).",
             2: "Bước 2: Ghép quỹ đạo trong RAM theo QĐ 31/2002 và kiểm tra IK/tầm với robot.",
-            3: "Bước 3: Lập lịch tối ưu TOPP theo giới hạn STM32, truyền hàng đợi 16 ô (bỏ trần cũ 29k), 0 lỗi MOVE.",
+            3: "Bước 3: Lập lịch PVT Q46 / MOVE theo giới hạn NEMA23 45V (hàng đợi 64 ô v461, 4000 xung/vòng), 0 lỗi oracle C.",
             4: "Bước 4: Mô phỏng 3 chế độ (KHONG, LQR, LQG) để xem mức giảm rung & sai số đầu bút.",
             5: "Bước 5: Xuất file Excel (.xlsx cấu trúc QUY_DAO 7 cột) khi cần lưu quỹ đạo hoặc bộ 34 ký tự.",
         }
@@ -534,11 +558,11 @@ class AppTichHop:
 
         self.btn_kiem_kha_thi = ttk.Button(grp_btn, text="Kiểm tra khả thi", command=self.on_kiem_tra_kha_thi)
         self.btn_kiem_kha_thi.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 3))
-        self._add_tooltip(self.btn_kiem_kha_thi, "Bước 3: Lập lịch quỹ đạo và kiểm giới hạn V/A, khớp, Z an toàn, băng thông 460800 & hàng đợi 16 ô.")
+        self._add_tooltip(self.btn_kiem_kha_thi, "Bước 3: Lập lịch PVT Q46 / MOVE và kiểm giới hạn NEMA23 45V, khớp q2..q6, Z an toàn, băng thông UART & oracle C.")
 
         self.btn_gui_chay_tab1 = ttk.Button(grp_btn, text="Gửi & chạy", command=self.on_gui_va_chay)
         self.btn_gui_chay_tab1.pack(side=tk.LEFT, fill=tk.X, expand=True)
-        self._add_tooltip(self.btn_gui_chay_tab1, "HÀNH ĐỘNG CHẠY ROBOT: Luôn hỏi hộp thoại xác nhận trước khi gửi khung MOVE (mặc định GIẢ LẬP).")
+        self._add_tooltip(self.btn_gui_chay_tab1, "HÀNH ĐỘNG CHẠY ROBOT: Luôn hỏi hộp thoại xác nhận trước khi gửi chuỗi PVT Q46 / MOVE (mặc định GIẢ LẬP).")
 
         # Khung Kết luận dễ hiểu
         grp_kl = ttk.LabelFrame(left, text="Kết luận kiểm tra", padding=4)
@@ -573,18 +597,33 @@ class AppTichHop:
             "Mở/đóng các thông số kỹ thuật: bước d1, V/A max, bộ lập lịch, bù trước, tâm/mặt giấy, phiên bản xử lý ảnh (thu gọn mặc định).",
         )
 
-        self.frm_adv_body = ttk.LabelFrame(grp_adv, text="Thông số kỹ thuật (mặc định chuẩn)", padding=6)
+        self.frm_adv_body = ttk.LabelFrame(grp_adv, text="Thông số kỹ thuật (mặc định v461 + V42.5)", padding=6)
         # Không pack frm_adv_body lúc khởi tạo -> thu gọn mặc định
 
-        ttk.Label(self.frm_adv_body, text="Xử lý ảnh:").grid(row=0, column=0, sticky=tk.W, pady=1)
+        ttk.Label(self.frm_adv_body, text="Nguồn động học:").grid(row=0, column=0, sticky=tk.W, pady=1)
+        self.cmb_nguon_datn = ttk.Combobox(
+            self.frm_adv_body,
+            textvariable=self.var_nguon_datn,
+            values=(self.NGUON_V461_LABEL, self.NGUON_DATN_V1_LABEL),
+            state="readonly",
+            width=26,
+        )
+        self.cmb_nguon_datn.grid(row=0, column=1, sticky=tk.EW, padx=(6, 0), pady=1)
+        self.cmb_nguon_datn.bind("<<ComboboxSelected>>", lambda _e: self._on_nguon_datn_changed())
+        self._add_tooltip(
+            self.cmb_nguon_datn,
+            "Chọn bộ thông số động học & giới hạn: v461 mới nhất (mặc định: a2=330, d1=134, d4=373, d6=258 mm, q2 30..130°, 4000 xung/vòng, PVT Q46) hoặc datn_v1 cũ (đối chiếu).",
+        )
+
+        ttk.Label(self.frm_adv_body, text="Xử lý ảnh:").grid(row=1, column=0, sticky=tk.W, pady=1)
         self.cmb_xla_version = ttk.Combobox(
             self.frm_adv_body,
             textvariable=self.var_xla_version,
             values=(self.XLA_V425_LABEL, self.XLA_V424_LABEL),
             state="readonly",
-            width=24,
+            width=26,
         )
-        self.cmb_xla_version.grid(row=0, column=1, sticky=tk.EW, padx=(6, 0), pady=1)
+        self.cmb_xla_version.grid(row=1, column=1, sticky=tk.EW, padx=(6, 0), pady=1)
         self.cmb_xla_version.bind("<<ComboboxSelected>>", lambda _e: self._on_xla_version_changed())
         self._add_tooltip(
             self.cmb_xla_version,
@@ -594,12 +633,12 @@ class AppTichHop:
         adv_num_fields = [
             ("giay_x", "Tâm giấy X (mm):", self.var_giay_x, "Tọa độ X tâm giấy trên hệ robot (mm). Trống = 400 mm. Hợp lệ: 150..650 mm."),
             ("giay_y", "Tâm giấy Y (mm):", self.var_giay_y, "Tọa độ Y tâm giấy trên hệ robot (mm). Trống = 0 mm. Hợp lệ: -350..350 mm."),
-            ("giay_z", "Mặt giấy Z (mm):", self.var_giay_z, "Độ cao mặt giấy Z (mm). Trống = mặc định theo cấu hình robot. Hợp lệ: -150..250 mm."),
+            ("giay_z", "Mặt giấy Z (mm):", self.var_giay_z, "Độ cao mặt giấy Z (mm). Trống = 0 mm theo chuẩn v461. Hợp lệ: -150..250 mm."),
             ("spacing", "Bước d1 (mm):", self.var_spacing, "Khoảng cách lấy mẫu d1 cho lập lịch (mm). Mặc định: 2,0 mm. Hợp lệ: 0,5..20,0 mm."),
-            ("vmax_rps", "V max (vòng/s):", self.var_vmax_rps, f"Vận tốc động cơ tối đa (vòng/s). Mặc định: {DEFAULT_VMAX_RPS:g}, trần FW v31: {CAP_VMAX_RPS:g} vòng/s."),
-            ("amax_rps2", "A max (vòng/s²):", self.var_amax_rps2, f"Gia tốc động cơ tối đa (vòng/s²). Mặc định: {DEFAULT_AMAX_RPS2:g}, trần FW v31: {CAP_AMAX_RPS2:g} vòng/s²."),
+            ("vmax_rps", "V max (vòng/s):", self.var_vmax_rps, f"Vận tốc tối đa trục tham chiếu (vòng/s). v461 mặc định theo NEMA23 45V (tối đa J3={CAP_VMAX_RPS:g} rps, mỗi trục vẫn tự kẹp theo bảng an toàn riêng)."),
+            ("amax_rps2", "A max (vòng/s²):", self.var_amax_rps2, f"Gia tốc tối đa trục tham chiếu (vòng/s²). v461 mặc định theo NEMA23 45V (tối đa J3/J4={CAP_AMAX_RPS2:g} rps²; chế độ MOVE tự kẹp 5 rps² = 20k step/s²)."),
         ]
-        for idx_f, (key, text, var, tip) in enumerate(adv_num_fields, start=1):
+        for idx_f, (key, text, var, tip) in enumerate(adv_num_fields, start=2):
             lbl = ttk.Label(self.frm_adv_body, text=text)
             lbl.grid(row=idx_f, column=0, sticky=tk.W, pady=1)
             ent = ttk.Entry(self.frm_adv_body, textvariable=var, width=16, style="Normal.TEntry")
@@ -614,34 +653,36 @@ class AppTichHop:
             self._add_tooltip(ent, tip)
 
         ttk.Label(self.frm_adv_body, textvariable=self.var_limits_hint, foreground="#1F4E79", wraplength=330).grid(
-            row=7, column=0, columnspan=2, sticky=tk.W, pady=(2, 2)
+            row=8, column=0, columnspan=2, sticky=tk.W, pady=(2, 2)
         )
         ttk.Label(
             self.frm_adv_body,
-            text=f"Nguồn: realtime.py L426-427 ({DEFAULT_VMAX_RPS:g}/{DEFAULT_AMAX_RPS2:g}) · FW v31 trần ({CAP_VMAX_RPS:g}/{CAP_AMAX_RPS2:g})",
+            textvariable=self.var_dh_summary,
             foreground="#444444",
             font=("TkDefaultFont", 8),
-        ).grid(row=8, column=0, columnspan=2, sticky=tk.W)
+            wraplength=330,
+        ).grid(row=9, column=0, columnspan=2, sticky=tk.W)
 
         preset_row = ttk.Frame(self.frm_adv_body)
-        preset_row.grid(row=9, column=0, columnspan=2, sticky=tk.EW, pady=(3, 2))
-        b_fw = ttk.Button(preset_row, text="Trần STM32 (125/50)", command=lambda: self._apply_limit_preset(CAP_VMAX_RPS, CAP_AMAX_RPS2))
+        preset_row.grid(row=10, column=0, columnspan=2, sticky=tk.EW, pady=(3, 2))
+        b_fw = ttk.Button(preset_row, text="An toàn NEMA23 45V", command=self._apply_nguon_default_limits)
         b_fw.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 3))
-        self._add_tooltip(b_fw, "Đặt V max = 125 vòng/s (50 000 step/s), A max = 50 vòng/s² (20 000 step/s²) — mặc định cho 'Viết nhanh nhất'.")
-        b_gd = ttk.Button(preset_row, text="GD (50/10)", command=lambda: self._apply_limit_preset(50.0, 10.0))
-        b_gd.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 3))
-        self._add_tooltip(b_gd, "Đặt V max = 50 vòng/s, A max = 10 vòng/s² đúng mặc định cũ giao diện STM32.")
-        b_c4 = ttk.Button(preset_row, text="C4 (50/50)", command=lambda: self._apply_limit_preset(50.0, 50.0))
-        b_c4.pack(side=tk.LEFT, fill=tk.X, expand=True)
-        self._add_tooltip(b_c4, "Đặt V max = 50 vòng/s, A max = 50 vòng/s² (mức đối chiếu C4).")
+        self._add_tooltip(b_fw, "Đặt giới hạn an toàn NEMA23 45V theo nguon_v461 (V=4.5..13.9 vòng/s, A=4..30 vòng/s² @ 4000 xung/vòng) cho PVT Q46.")
+        b_mv = ttk.Button(preset_row, text="Trần MOVE (12.5/5)", command=lambda: self._apply_limit_preset(12.5, 5.0))
+        b_mv.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 3))
+        self._add_tooltip(b_mv, "Đặt V=12.5 vòng/s (50 000 step/s), A=5 vòng/s² (20 000 step/s²) — đúng trần firmware lệnh MOVE tại 4000 xung/vòng.")
+        b_gd = ttk.Button(preset_row, text="Nhẹ (4.5/4)", command=lambda: self._apply_limit_preset(4.5, 4.0))
+        b_gd.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        self._add_tooltip(b_gd, "Đặt mức đồng đều tối thiểu an toàn cho cả 6 khớp (V=4.5 vòng/s, A=4.0 vòng/s²).")
 
-        ttk.Label(self.frm_adv_body, text="Bộ lập lịch:").grid(row=10, column=0, sticky=tk.W, pady=2)
+        ttk.Label(self.frm_adv_body, text="Bộ lập lịch:").grid(row=11, column=0, sticky=tk.W, pady=2)
         self.cmb_plan_mode = ttk.Combobox(
             self.frm_adv_body,
             textvariable=self.var_plan_mode,
             values=(
                 self.PLAN_FAST_LABEL,
                 self.PLAN_SMOOTH_LABEL,
+                self.PLAN_MOVE_SAFE_LABEL,
                 self.PLAN_FIT_LABEL,
                 self.PLAN_EXCEL_LABEL,
                 self.PLAN_TOPP_LABEL,
@@ -649,10 +690,10 @@ class AppTichHop:
             state="readonly",
             width=26,
         )
-        self.cmb_plan_mode.grid(row=10, column=1, sticky=tk.EW, padx=(6, 0), pady=2)
+        self.cmb_plan_mode.grid(row=11, column=1, sticky=tk.EW, padx=(6, 0), pady=2)
         self._add_tooltip(
             self.cmb_plan_mode,
-            "Chọn bộ lập lịch quỹ đạo: mặc định 'Viết nhanh nhất (TOPP)'; lựa chọn thứ 2 'Êm hơn (TOPP + S-curve)' giảm giật/rung; 'fit_timing'/'excel_cycle' để đối chiếu cũ.",
+            "Chọn bộ lập lịch: mặc định 'Viết nhanh nhất — PVT Q46 an toàn' (nếu nguồn v461); 'Êm hơn — PVT Q46 S-curve'; 'MOVE an toàn (50 kHz / 20k step/s²)'; hoặc fit_timing/excel_cycle.",
         )
 
         self.chk_bu_truoc = ttk.Checkbutton(
@@ -661,15 +702,15 @@ class AppTichHop:
             variable=self.var_bu_truoc,
             command=self._refresh_status_views,
         )
-        self.chk_bu_truoc.grid(row=11, column=0, columnspan=2, sticky=tk.W, pady=(2, 0))
-        self._add_tooltip(self.chk_bu_truoc, "Bật/tắt bù trước biến dạng đàn hồi trên PC khi đóng gói MOVE (mặc định TẮT).")
+        self.chk_bu_truoc.grid(row=12, column=0, columnspan=2, sticky=tk.W, pady=(2, 0))
+        self._add_tooltip(self.chk_bu_truoc, "Bật/tắt bù trước biến dạng đàn hồi trên PC khi đóng gói PVT Q46 / MOVE (mặc định TẮT).")
 
         self.chk_excel_lap_lich = ttk.Checkbutton(
             self.frm_adv_body,
             text="Xuất cột t Excel theo bộ lập lịch đang chọn",
             variable=self.var_excel_theo_lap_lich,
         )
-        self.chk_excel_lap_lich.grid(row=12, column=0, columnspan=2, sticky=tk.W, pady=(2, 0))
+        self.chk_excel_lap_lich.grid(row=13, column=0, columnspan=2, sticky=tk.W, pady=(2, 0))
         self._add_tooltip(
             self.chk_excel_lap_lich,
             "Khi bật, cột thời gian t (cột 7) trong file .xlsx sẽ lấy đúng thời gian chạy thực tế của bộ lập lịch đang chọn; tắt để giữ cột t gốc.",
@@ -749,6 +790,40 @@ class AppTichHop:
             text=f"Kiểm toán độ chính xác {ver} (B1 spline vs tham chiếu & B3x góc bút vs đã xử lý)"
         )
 
+    def _on_nguon_datn_changed(self) -> None:
+        spec = self._spec_nguon_hien_tai()
+        if not self.ctl.connected:
+            self.ctl = DieuKhienSTM32(gia_lap=bool(self.var_gia_lap.get()), nguon_datn=spec.nguon)
+        if hasattr(self, "cmb_baud"):
+            self.cmb_baud["values"] = spec.baudrate_choices
+        self.var_baud.set(str(spec.default_baudrate))
+        v_def = max(spec.safe_motor_rps)
+        a_def = max(spec.safe_motor_accel_rps2)
+        self.var_vmax_rps.set(f"{v_def:g}")
+        self.var_amax_rps2.set(f"{a_def:g}")
+        self.var_dh_summary.set(
+            f"Nguồn: {spec.nguon} | a2={spec.a_mm[1]:g}, d1={spec.d_mm[0]:g}, d4={spec.d_mm[3]:g}, d6={spec.d_mm[5]:g} mm | q2=[{spec.q_min_deg[1]:g}, {spec.q_max_deg[1]:g}]° | {spec.pulses_per_rev:g} ppr | QUEUE={spec.queue_cap}"
+        )
+        if hasattr(self, "lbl_ctrl_uart_info"):
+            self.lbl_ctrl_uart_info.configure(
+                text=f"Khung UART: {SERIAL_FORMAT} | Nguồn: {spec.nguon} ({spec.pulses_per_rev:g} ppr, QUEUE={spec.queue_cap})"
+            )
+        self.quy_dao = None
+        self.hien_thi = None
+        self.ke_hoach = None
+        self._set_step_status(2, "idle")
+        self._set_step_status(3, "idle")
+        self._set_step_status(4, "idle")
+        self._update_limits_hint()
+        self.kiem_tra_dau_vao(cap_nhat_ket_luan=False)
+        self._draw_ghep_chu_plot()
+        self._update_ghep_info_box()
+        self._refresh_status_views()
+
+    def _apply_nguon_default_limits(self) -> None:
+        spec = self._spec_nguon_hien_tai()
+        self._apply_limit_preset(max(spec.safe_motor_rps), max(spec.safe_motor_accel_rps2))
+
     def _on_input_changed(self) -> None:
         self.kiem_tra_dau_vao(cap_nhat_ket_luan=False)
 
@@ -826,13 +901,18 @@ class AppTichHop:
         vals["giay_y"] = _chk_num("giay_y", "Tâm giấy Y", self.var_giay_y, None, -350.0, 350.0, unit="mm")
         vals["giay_z"] = _chk_num("giay_z", "Mặt giấy Z", self.var_giay_z, None, -150.0, 250.0, unit="mm")
         vals["spacing"] = _chk_num("spacing", "Bước d1", self.var_spacing, DEFAULT_SPACING_MM, 0.5, 20.0, unit="mm")
+        spec = self._spec_nguon_hien_tai()
+        v_cap_ng = float(max(spec.safe_motor_rps))
+        a_cap_ng = float(max(spec.safe_motor_accel_rps2))
+        v_def_ng = v_cap_ng if spec.nguon == "v461" else float(DEFAULT_VMAX_RPS)
+        a_def_ng = a_cap_ng if spec.nguon == "v461" else float(DEFAULT_AMAX_RPS2)
         vals["vmax_rps"] = _chk_num(
-            "vmax_rps", "V max", self.var_vmax_rps, DEFAULT_VMAX_RPS, 0.0, CAP_VMAX_RPS, strict_lo=True, unit="vòng/s",
-            fix_hint=f"Đặt V max trong (0..{CAP_VMAX_RPS:g}] vòng/s (hoặc mở Nâng cao bấm 'Mặc định GD 50/10').",
+            "vmax_rps", "V max", self.var_vmax_rps, v_def_ng, 0.0, v_cap_ng, strict_lo=True, unit="vòng/s",
+            fix_hint=f"Đặt V max trong (0..{v_cap_ng:g}] vòng/s (hoặc mở Nâng cao bấm 'An toàn NEMA23 45V').",
         )
         vals["amax_rps2"] = _chk_num(
-            "amax_rps2", "A max", self.var_amax_rps2, DEFAULT_AMAX_RPS2, 0.0, CAP_AMAX_RPS2, strict_lo=True, unit="vòng/s²",
-            fix_hint=f"Đặt A max trong (0..{CAP_AMAX_RPS2:g}] vòng/s² (hoặc mở Nâng cao bấm 'Mặc định GD 50/10').",
+            "amax_rps2", "A max", self.var_amax_rps2, a_def_ng, 0.0, a_cap_ng, strict_lo=True, unit="vòng/s²",
+            fix_hint=f"Đặt A max trong (0..{a_cap_ng:g}] vòng/s² (hoặc mở Nâng cao bấm 'An toàn NEMA23 45V').",
         )
 
         self.input_errors = dict(errors)
@@ -857,19 +937,28 @@ class AppTichHop:
 
     def _update_limits_hint(self) -> None:
         try:
-            v_rps = float(_parse_float(self.var_vmax_rps.get(), "V max", DEFAULT_VMAX_RPS) or DEFAULT_VMAX_RPS)
-            a_rps2 = float(_parse_float(self.var_amax_rps2.get(), "A max", DEFAULT_AMAX_RPS2) or DEFAULT_AMAX_RPS2)
-            r_step = int(round(v_rps * MOTOR_STEP_PULSES_PER_REV))
-            a_step = int(round(a_rps2 * MOTOR_STEP_PULSES_PER_REV))
+            spec = self._spec_nguon_hien_tai()
+            v_cap_ng = float(max(spec.safe_motor_rps))
+            a_cap_ng = float(max(spec.safe_motor_accel_rps2))
+            ppr = float(spec.pulses_per_rev)
+            v_rps = float(_parse_float(self.var_vmax_rps.get(), "V max", v_cap_ng) or v_cap_ng)
+            a_rps2 = float(_parse_float(self.var_amax_rps2.get(), "A max", a_cap_ng) or a_cap_ng)
+            r_step = int(round(v_rps * ppr))
+            a_step = int(round(a_rps2 * ppr))
             over = []
-            if r_step > CAP_MAX_RATE:
-                over.append(f"V>{CAP_VMAX_RPS:g}")
-            if a_step > CAP_MAX_ACCEL:
-                over.append(f"A>{CAP_AMAX_RPS2:g}")
-            warn_s = f" [VƯỢT TRẦN FW: {', '.join(over)}]" if over else ""
-            self.var_limits_hint.set(
-                f"Quy đổi (400 step/vòng): V={r_step} step/s (≤{CAP_MAX_RATE}), A={a_step} step/s² (≤{CAP_MAX_ACCEL}){warn_s}"
-            )
+            if v_rps > v_cap_ng + 1e-6:
+                over.append(f"V>{v_cap_ng:g}")
+            if a_rps2 > a_cap_ng + 1e-6:
+                over.append(f"A>{a_cap_ng:g}")
+            warn_s = f" [VƯỢT GIỚI HẠN AN TOÀN: {', '.join(over)}]" if over else ""
+            if spec.nguon == "v461":
+                self.var_limits_hint.set(
+                    f"Quy đổi ({ppr:g} step/vòng): V={r_step} step/s, A={a_step} step/s² | NEMA23 45V J1..J6 V=(4.5..13.9), A=(4..30) | MOVE kẹp 50k/20k{warn_s}"
+                )
+            else:
+                self.var_limits_hint.set(
+                    f"Quy đổi ({ppr:g} step/vòng): V={r_step} step/s (≤{spec.move_fw_step_limit_hz}), A={a_step} step/s² (≤{spec.move_fw_accel_limit_hz_s}){warn_s}"
+                )
         except ValueError as exc:
             self.var_limits_hint.set(str(exc))
 
@@ -1217,12 +1306,14 @@ class AppTichHop:
         self.cmb_baud.grid(row=1, column=3, padx=4)
         self._add_tooltip(self.cmb_baud, f"Tốc độ UART (mặc định {DEFAULT_BAUDRATE} {SERIAL_FORMAT} theo firmware STM32).")
 
-        ttk.Label(
+        spec_c = self._spec_nguon_hien_tai()
+        self.lbl_ctrl_uart_info = ttk.Label(
             grp_conn,
-            text=f"Khung UART: {SERIAL_FORMAT} | Nguồn: {BAUDRATE_SOURCE}",
+            text=f"Khung UART: {SERIAL_FORMAT} | Nguồn: {spec_c.nguon} ({spec_c.pulses_per_rev:g} ppr, QUEUE={spec_c.queue_cap})",
             foreground="#1F4E79",
             font=("TkDefaultFont", 8),
-        ).grid(row=2, column=0, columnspan=4, sticky=tk.W, pady=(4, 2))
+        )
+        self.lbl_ctrl_uart_info.grid(row=2, column=0, columnspan=4, sticky=tk.W, pady=(4, 2))
 
         btn_row = ttk.Frame(grp_conn)
         btn_row.grid(row=3, column=0, columnspan=4, sticky=tk.W, pady=(4, 0))
@@ -1846,16 +1937,17 @@ class AppTichHop:
             else:
                 st = "ĐẠT" if kh.ok else "KHÔNG ĐẠT"
                 n_ph = int((kh.info or {}).get("so_phan", 1) or 1)
+                cmd_lbl = "PVT Q46" if getattr(kh, "kieu_lenh", "MOVE") == "PVT_Q46" else "MOVE"
                 hs_em = (kh.info or {}).get("he_so_nhanh_vs_em")
                 em_tag = f" | nhanh hơn ×{float(hs_em):.1f} so với chế độ êm" if hs_em else ""
                 if n_ph > 1:
                     max_mv_p = int((kh.info or {}).get("max_segments_phan", kh.n_segments))
                     self.var_banner_kh.set(
-                        f"Khả thi: {st} ({n_ph} phần, max {max_mv_p} MOVE/phần | viết {kh.thoi_gian_viet_s:.1f}s / dự kiến {kh.duration_s:.1f}s{em_tag})"
+                        f"Khả thi: {st} ({n_ph} phần, max {max_mv_p} {cmd_lbl}/phần | viết {kh.thoi_gian_viet_s:.1f}s / dự kiến {kh.duration_s:.1f}s{em_tag})"
                     )
                 else:
                     self.var_banner_kh.set(
-                        f"Khả thi: {st} ({kh.n_segments} MOVE | viết {kh.thoi_gian_viet_s:.1f}s / dự kiến {kh.duration_s:.1f}s{em_tag})"
+                        f"Khả thi: {st} ({kh.n_segments} {cmd_lbl} | viết {kh.thoi_gian_viet_s:.1f}s / dự kiến {kh.duration_s:.1f}s{em_tag})"
                     )
                 kh_color = "#15803D" if kh.ok else "#B91C1C"
         if getattr(self, "lbl_banner_kh", None) is not None:
@@ -1935,17 +2027,19 @@ class AppTichHop:
         if self.ke_hoach is not None:
             kh = self.ke_hoach
             entries.append(("-" * 38, False))
-            entries.append((f"Khả thi: {'ĐẠT' if kh.ok else 'KHÔNG ĐẠT'} ({kh.che_do_lap_lich}, dt={kh.dt_us_thuc_te / 1000.0:g} ms)", not kh.ok))
-            entries.append((f"Lập lịch: {kh.n_points} điểm | {kh.n_segments} khung MOVE (28B, queue 16 ô)", bool(kh.info.get("vuot_timer4"))))
+            cmd_lbl = "PVT Q46 (132B)" if getattr(kh, "kieu_lenh", "MOVE") == "PVT_Q46" else "MOVE (36B)"
+            q_cap_kh = int(((kh.info or {}).get("bang_thong") or {}).get("queue_cap", self._spec_nguon_hien_tai().queue_cap))
+            entries.append((f"Khả thi: {'ĐẠT' if kh.ok else 'KHÔNG ĐẠT'} ({kh.che_do_lap_lich} | {kh.nguon_datn}, dt={kh.dt_us_thuc_te / 1000.0:g} ms)", not kh.ok))
+            entries.append((f"Lập lịch: {kh.n_points} điểm | {kh.n_segments} đoạn {cmd_lbl} (queue {q_cap_kh} ô)", bool(kh.info.get("vuot_timer4"))))
             cac_phan_info = (kh.info or {}).get("cac_phan") or []
             if len(cac_phan_info) > 1 or bool((kh.info or {}).get("chia_phan_tu_dong")):
                 mv_list = [int(p.get("so_move", 0)) for p in cac_phan_info]
                 dts_ms = [float(d) / 1000.0 for d in ((kh.info or {}).get("cac_dt_us") or [kh.dt_us_thuc_te])]
                 entries.append((
-                    f"Chia phần (nhấc bút): {len(cac_phan_info)} phần | max {kh.info.get('max_segments_phan', kh.n_segments)} MOVE/phần | dt={dts_ms} ms | MOVE/phần={mv_list}",
+                    f"Chia phần (nhấc bút): {len(cac_phan_info)} phần | max {kh.info.get('max_segments_phan', kh.n_segments)} {cmd_lbl}/phần | dt={dts_ms} ms | /phần={mv_list}",
                     False,
                 ))
-            entries.append((f"Giới hạn: V={kh.v_max_rps:g} vòng/s ({max(kh.max_rate)} step/s), A={kh.a_max_rps2:g} vòng/s² ({max(kh.max_accel)} step/s²)", False))
+            entries.append((f"Giới hạn đỉnh: V={kh.v_max_rps:g} vòng/s ({max(kh.max_rate)} step/s), A={kh.a_max_rps2:g} vòng/s² ({max(kh.max_accel)} step/s²)", False))
             entries.append((f"Thời gian dự kiến: {kh.duration_s:.2f} s", False))
             hs_em = (kh.info or {}).get("he_so_nhanh_vs_em")
             t_em = (kh.info or {}).get("thoi_gian_che_do_em_s")
@@ -1960,13 +2054,16 @@ class AppTichHop:
             entries.append((f"  - Pha d1 / d2 / d3: {kh.phase_durations_s[0]:.2f} / {kh.phase_durations_s[1]:.2f} / {kh.phase_durations_s[2]:.2f} s", False))
             bt_m = (kh.info or {}).get("bang_thong") or {}
             if bt_m:
+                u_key = "q64_underrun" if "q64_underrun" in bt_m else "q16_underrun"
+                o_key = "q64_overflow" if "q64_overflow" in bt_m else "q16_overflow"
                 entries.append((
-                    f"UART {bt_m.get('baudrate', 460800)} baud: TX {bt_m.get('tx_util_pct')}% | RX(m2) {bt_m.get('rx_util_pct_mode2')}% | Q16 underrun={bt_m.get('q16_underrun')}, overflow={bt_m.get('q16_overflow')}",
+                    f"UART {bt_m.get('baudrate', 460800)} baud: TX {bt_m.get('tx_util_pct')}% | RX(m2) {bt_m.get('rx_util_pct_mode2')}% | Q{q_cap_kh} underrun={bt_m.get(u_key, 0)}, overflow={bt_m.get(o_key, 0)}",
                     not bool(bt_m.get("ok", True)),
                 ))
             orc_m = (kh.info or {}).get("oracle_c") or {}
             if orc_m.get("available"):
-                entries.append((f"Oracle C move_oracle.dll: {orc_m.get('so_loi', 0)} lỗi MOVE", not bool(orc_m.get("ok", True))))
+                dll_name = "v461_oracle.dll" if kh.nguon_datn == "v461" else "move_oracle.dll"
+                entries.append((f"Oracle C {dll_name}: {orc_m.get('so_loi', 0)} lỗi {cmd_lbl}", not bool(orc_m.get("ok", True))))
             entries.append((f"Bù trước biến dạng: {'BẬT' if kh.bu_truoc else 'TẮT'}", False))
             for iss in kh.issues:
                 entries.append((f"[LỖI] {iss}", True))
@@ -2009,10 +2106,12 @@ class AppTichHop:
                 vi_tri["z_mm"] = vz
 
             ver = self._selected_xla_version()
+            nguon_eff = self._selected_nguon_datn()
             cfg_tl: Dict[str, Any] = {
                 "ti_le_chu_viet": True,
                 "he_so_rong": he_so_rong,
                 "phien_ban_xu_ly_anh": ver,
+                "nguon_datn": nguon_eff,
             }
             if kc_chu is not None:
                 cfg_tl["khoang_chu_mm"] = float(kc_chu)
@@ -2052,6 +2151,8 @@ class AppTichHop:
             return "viet_nhanh_nhat"
         if plan_sel == self.PLAN_SMOOTH_LABEL:
             return "em_hon"
+        if plan_sel == self.PLAN_MOVE_SAFE_LABEL:
+            return "move_an_toan"
         if plan_sel == self.PLAN_EXCEL_LABEL:
             return "excel_cycle"
         if plan_sel == self.PLAN_TOPP_LABEL:
@@ -2077,6 +2178,7 @@ class AppTichHop:
             v_rps = float(vals["vmax_rps"])
             a_rps2 = float(vals["amax_rps2"])
             che_do = self._selected_plan_mode_code()
+            nguon_eff = self._selected_nguon_datn()
 
             self.ke_hoach = kiem_tra_quy_dao(
                 self.quy_dao,
@@ -2085,6 +2187,7 @@ class AppTichHop:
                 a_max_rps2=a_rps2,
                 bu_truoc=bool(self.var_bu_truoc.get()),
                 che_do_lap_lich=che_do,
+                nguon_datn=nguon_eff,
             )
             self._set_step_status(3, "ok" if self.ke_hoach.ok else "fail")
             self._set_step_status(4, "idle")
@@ -2198,10 +2301,11 @@ class AppTichHop:
             else "Mô phỏng xong"
         )
         n_ph = int((kh.info or {}).get("so_phan", 1) or 1)
+        cmd_lbl = "PVT Q46" if getattr(kh, "kieu_lenh", "MOVE") == "PVT_Q46" else "MOVE"
         part_txt = (
-            f"chia {n_ph} phần (max {kh.info.get('max_segments_phan', kh.n_segments)} MOVE/phần, dt={(kh.dt_us_thuc_te / 1000.0):g} ms)"
+            f"chia {n_ph} phần (max {kh.info.get('max_segments_phan', kh.n_segments)} {cmd_lbl}/phần, dt={(kh.dt_us_thuc_te / 1000.0):g} ms)"
             if n_ph > 1
-            else f"{kh.n_segments} MOVE (dt={(kh.dt_us_thuc_te / 1000.0):g} ms)"
+            else f"{kh.n_segments} {cmd_lbl} (dt={(kh.dt_us_thuc_te / 1000.0):g} ms)"
         )
         hs_em = (kh.info or {}).get("he_so_nhanh_vs_em")
         t_em = (kh.info or {}).get("thoi_gian_che_do_em_s")
@@ -2211,7 +2315,7 @@ class AppTichHop:
             else ""
         )
         txt = (
-            f"ĐẠT TOÀN BỘ (XLA {ver}): '{qd.meta.get('chuoi', '')}' (a={qd.meta.get('co_chu_mm'):g} mm) — "
+            f"ĐẠT TOÀN BỘ ({kh.nguon_datn}, XLA {ver}): '{qd.meta.get('chuoi', '')}' (a={qd.meta.get('co_chu_mm'):g} mm) — "
             f"{part_txt}, viết {kh.thoi_gian_viet_s:.1f}s / dự kiến {kh.duration_s:.1f}s{nhanh_txt}. "
             f"{sim_note}.\n"
             f"Bước tiếp theo: Bấm 'Xuất Excel...' để lưu file hoặc sang Tab 2/3 để kiểm tra chi tiết (đang GIẢ LẬP - an toàn)."
@@ -2245,8 +2349,9 @@ class AppTichHop:
                 raise RuntimeError("Không tạo được quỹ đạo để xuất Excel.")
         assert self.quy_dao is not None
         ok_in, vals, _ = self.kiem_tra_dau_vao(cap_nhat_ket_luan=False)
-        v_rps = float(vals["vmax_rps"]) if ok_in else CAP_VMAX_RPS
-        a_rps2 = float(vals["amax_rps2"]) if ok_in else CAP_AMAX_RPS2
+        spec_xl = self._spec_nguon_hien_tai()
+        v_rps = float(vals["vmax_rps"]) if ok_in else float(max(spec_xl.safe_motor_rps))
+        a_rps2 = float(vals["amax_rps2"]) if ok_in else float(max(spec_xl.safe_motor_accel_rps2))
         mode_t = che_do_lap_lich_cot_t
         if mode_t is None and self.var_excel_theo_lap_lich.get():
             mode_t = self._selected_plan_mode_code()
@@ -2256,6 +2361,7 @@ class AppTichHop:
             che_do_lap_lich_cot_t=mode_t,
             v_max_rps=v_rps,
             a_max_rps2=a_rps2,
+            nguon_datn=spec_xl.nguon,
         )
         self._last_excel_export = res
         self._set_step_status(5, "ok")
@@ -2291,6 +2397,7 @@ class AppTichHop:
             co_chu_mm=float(vals["co_chu_mm"]),
             he_so_rong=float(vals["he_so_rong"]),
             phien_ban=self._selected_xla_version(),
+            nguon_datn=self._selected_nguon_datn(),
             tokens=tokens,
             tao_zip=tao_zip,
             kiem_c6_day_du=kiem_c6_day_du,
@@ -2382,10 +2489,11 @@ class AppTichHop:
             if confirm:
                 mode_env = "GIẢ LẬP (an toàn, không mở COM)" if self.ctl.gia_lap else f"COM THẬT ({self.var_com_port.get() or self.ctl.port_name})"
                 chuoi_txt = (self.quy_dao.meta.get("chuoi", "") if self.quy_dao is not None else "")
+                cmd_dlg = "PVT Q46" if getattr(self.ke_hoach, "kieu_lenh", "MOVE") == "PVT_Q46" else "MOVE"
                 msg = (
-                    f"Xác nhận ARM & Gửi lệnh MOVE chạy quỹ đạo '{chuoi_txt}'?\n\n"
+                    f"Xác nhận ARM & Gửi lệnh {cmd_dlg} chạy quỹ đạo '{chuoi_txt}'?\n\n"
                     f"- Môi trường: {mode_env}\n"
-                    f"- Số khung MOVE: {self.ke_hoach.n_segments} | Tổng thời gian: {self.ke_hoach.duration_s:.1f} s\n"
+                    f"- Nguồn: {self.ke_hoach.nguon_datn} | Số đoạn {cmd_dlg}: {self.ke_hoach.n_segments} | Tổng thời gian: {self.ke_hoach.duration_s:.1f} s\n"
                     f"- Chế độ STM32: {self.ctl.ctrl_mode} ({CHE_DO.get(self.ctl.ctrl_mode, '')}) | "
                     f"{'Áp dụng' if self.ctl.ctrl_ap_dung else 'Quan sát'}\n\n"
                     "Nếu chạy robot thật, hãy kiểm tra E-Stop và chắc chắn đã chạy khô an toàn!"
@@ -2520,7 +2628,7 @@ class AppTichHop:
 
         ttk.Label(
             frm,
-            text="QUY TRÌNH 5 BƯỚC DỄ DÙNG (Mặc định GIẢ LẬP - an toàn | Xử lý ảnh V42.5)",
+            text="QUY TRÌNH 5 BƯỚC DỄ DÙNG (GIẢ LẬP an toàn | DATN v461 4000 ppr + PVT Q46 + XLA V42.5)",
             font=("TkDefaultFont", 11, "bold"),
             foreground="#1E3A8A",
         ).pack(anchor=tk.W, pady=(0, 6))

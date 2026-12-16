@@ -192,15 +192,18 @@ class TestTiLeChuDongDang(unittest.TestCase):
                 "ti_le_chu_viet": True,
                 "che_do_dinh_thoi_v425": "hybrid",
                 "hybrid_w_ref_step_per_s": 300.0,
+                "nguon_datn": "datn_v1",
             },
         )
         self.assertTrue(qd_all.meta["ti_le_chu_viet"]["bat"])
         self.assertEqual(qd_all.meta["dinh_thoi_v425"]["che_do"], "hybrid")
-        kh_topp = lap_ke_hoach_khong_deu(qd_all, bat_co=True, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02)
+        from tich_hop.nguon_dong_hoc import lay_thong_so_nguon
+        scales_cu = lay_thong_so_nguon("datn_v1").scales_step_per_deg
+        kh_topp = lap_ke_hoach_khong_deu(qd_all, bat_co=True, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02, nguon_datn="datn_v1", che_do_xuat="move")
         self.assertTrue(kh_topp.ok)
         kq_fw = kiem_tra_points_firmware(
             kh_topp.points,
-            dk_mod.SCALES_STEP_PER_DEG,
+            scales_cu,
             step_limit_hz=STEP_LIMIT_HZ,
             accel_limit_hz_s=ACCEL_LIMIT_HZ_S,
             kiem_tra_dung_cuoi=True,
@@ -280,11 +283,12 @@ class TestTiLeChuDongDang(unittest.TestCase):
             self.assertTrue(kh_fast.ok, f"HOA mặc định phải ĐẠT: {kh_fast.issues}")
             self.assertFalse(bool((kh_fast.info or {}).get("vuot_timer4")))
             ui.var_plan_mode.set(ui.PLAN_FIT_LABEL)
-            ui.var_vmax_rps.set("50")
-            ui.var_amax_rps2.set("10")
+            ui.var_vmax_rps.set("12.5")
+            ui.var_amax_rps2.set("5")
             kh_fit = ui.on_kiem_tra_kha_thi()
+            self.assertIsNotNone(kh_fit)
             assert kh_fit is not None
-            self.assertTrue(kh_fit.ok, f"HOA fit_timing 50/10 phải ĐẠT: {kh_fit.issues}")
+            self.assertTrue(kh_fit.ok, f"HOA fit_timing 12.5/5 (4000 ppr) phải ĐẠT: {kh_fit.issues}")
             self.assertFalse(bool((kh_fit.info or {}).get("vuot_timer4")))
             ui.var_plan_mode.set(ui.PLAN_TOPP_LABEL)
             kh_topp = ui.on_kiem_tra_kha_thi()

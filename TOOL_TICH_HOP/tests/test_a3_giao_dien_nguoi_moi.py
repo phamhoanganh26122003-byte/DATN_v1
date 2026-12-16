@@ -459,8 +459,13 @@ class TestLenh09AppNguoiMoi(unittest.TestCase):
 
         qd_a = tao_quy_dao("A", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.5"})
         qd_fast, meta_t = gan_cot_t_theo_lap_lich(qd_a, "viet_nhanh_nhat")
+        qd_em, _ = gan_cot_t_theo_lap_lich(qd_a, "em_hon")
+        # Trên v461 (4000 ppr + NEMA23 45V) PVT Q46 đạt 14.67s <= 15s và nhanh hơn chế độ êm; trên datn_v1 nhanh hơn cả gốc 13.27s
         self.assertLessEqual(float(qd_fast.t_s[-1]), 15.0)
-        self.assertLess(float(qd_fast.t_s[-1]), float(qd_a.t_s[-1]))
+        self.assertLess(float(qd_fast.t_s[-1]), float(qd_em.t_s[-1]))
+        qd_a_cu = tao_quy_dao("A", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.5", "nguon_datn": "datn_v1"})
+        qd_fast_cu, _ = gan_cot_t_theo_lap_lich(qd_a_cu, "viet_nhanh_nhat", nguon_datn="datn_v1")
+        self.assertLess(float(qd_fast_cu.t_s[-1]), float(qd_a_cu.t_s[-1]))
         self.assertTrue(np.allclose(qd_fast.xyz_mm, qd_a.xyz_mm, atol=1e-12))
         self.assertTrue(np.allclose(qd_fast.rpy_deg, qd_a.rpy_deg, atol=1e-12))
         self.assertTrue(bool(meta_t["dat_cung_s"]))

@@ -17,6 +17,7 @@ if str(TOOL_ROOT) not in sys.path:
 
 from tich_hop.dieu_khien import SCALES_STEP_PER_DEG, kiem_tra_quy_dao  # noqa: E402
 from tich_hop.ghep_chu import tao_quy_dao  # noqa: E402
+from tich_hop.nguon_dong_hoc import lay_thong_so_nguon  # noqa: E402
 from tich_hop.kiem_move_firmware import (  # noqa: E402
     ACCEL_LIMIT_HZ_S,
     REASON_ACCEL_JUMP,
@@ -37,16 +38,17 @@ from tich_hop.lap_lich_khong_deu import (  # noqa: E402
     lap_ke_hoach_khong_deu,
 )
 
+SCALES_DATN_V1 = lay_thong_so_nguon("datn_v1").scales_step_per_deg
 _QD_CACHE = {}
 
 
 def _lay_qd_mau(ky_tu: str):
     if ky_tu not in _QD_CACHE:
-        # Dùng chữ gốc V42.4 (ti_le_chu_viet=False) cho các ngưỡng đối chiếu đơn ký tự LENH 07
+        # Dùng chữ gốc V42.4 + nguồn datn_v1 (400 ppr, MOVE) cho các ngưỡng đối chiếu đơn ký tự LENH 07
         _QD_CACHE[ky_tu] = tao_quy_dao(
             ky_tu,
             co_chu_mm=40.0,
-            cfg={"phien_ban_xu_ly_anh": "V42.4", "ti_le_chu_viet": False},
+            cfg={"phien_ban_xu_ly_anh": "V42.4", "ti_le_chu_viet": False, "nguon_datn": "datn_v1"},
         )
         v21 = sys.modules.get("core.v21_plan")
         if v21 is not None:
@@ -100,14 +102,14 @@ def test_2a_bat_dung_reason_3_5_7():
 def test_2a_ke_hoach_fit_timing_hien_co_0_loi():
     qd = _lay_qd_mau("A")
     for a_rps2 in (50.0, 10.0):
-        kh = kiem_tra_quy_dao(qd, v_max_rps=50.0, a_max_rps2=a_rps2, dt_s=0.02, che_do_lap_lich="fit_timing")
+        kh = kiem_tra_quy_dao(qd, v_max_rps=50.0, a_max_rps2=a_rps2, dt_s=0.02, che_do_lap_lich="fit_timing", nguon_datn="datn_v1")
         assert kh.ok
-        res_fw = kiem_tra_points_firmware(kh.points, SCALES_STEP_PER_DEG, kiem_tra_dung_cuoi=True)
+        res_fw = kiem_tra_points_firmware(kh.points, SCALES_DATN_V1, kiem_tra_dung_cuoi=True)
         assert res_fw.ok
         assert res_fw.so_loi == 0
         res_pc = kiem_tra_points_firmware(
             kh.points,
-            SCALES_STEP_PER_DEG,
+            SCALES_DATN_V1,
             step_limit_hz=kh.max_rate,
             accel_limit_hz_s=kh.max_accel,
             kiem_tra_dung_cuoi=True,
@@ -129,8 +131,8 @@ def test_2b_co_mac_dinh_tat():
 def test_2b_chu_A_va_H_nhanh_hon_0_loi_2a_va_trung_hinh_hoc():
     qd_a = _lay_qd_mau("A")
     for a_rps2 in (50.0, 10.0):
-        kh_cu = kiem_tra_quy_dao(qd_a, v_max_rps=50.0, a_max_rps2=a_rps2, dt_s=0.02, che_do_lap_lich="fit_timing")
-        kh_moi = lap_ke_hoach_khong_deu(qd_a, bat_co=True, v_max_rps=50.0, a_max_rps2=a_rps2, dt_s=0.02)
+        kh_cu = kiem_tra_quy_dao(qd_a, v_max_rps=50.0, a_max_rps2=a_rps2, dt_s=0.02, che_do_lap_lich="fit_timing", nguon_datn="datn_v1")
+        kh_moi = lap_ke_hoach_khong_deu(qd_a, bat_co=True, v_max_rps=50.0, a_max_rps2=a_rps2, dt_s=0.02, nguon_datn="datn_v1", che_do_xuat="move")
 
         assert kh_moi.ok
         assert kh_moi.n_points <= MAX_POINTS_LIMIT
@@ -139,7 +141,7 @@ def test_2b_chu_A_va_H_nhanh_hon_0_loi_2a_va_trung_hinh_hoc():
 
         res_fw = kiem_tra_points_firmware(
             kh_moi.points,
-            SCALES_STEP_PER_DEG,
+            SCALES_DATN_V1,
             step_limit_hz=STEP_LIMIT_HZ,
             accel_limit_hz_s=ACCEL_LIMIT_HZ_S,
             kiem_tra_dung_cuoi=True,
@@ -148,7 +150,7 @@ def test_2b_chu_A_va_H_nhanh_hon_0_loi_2a_va_trung_hinh_hoc():
 
         res_pc = kiem_tra_points_firmware(
             kh_moi.points,
-            SCALES_STEP_PER_DEG,
+            SCALES_DATN_V1,
             step_limit_hz=kh_moi.max_rate,
             accel_limit_hz_s=kh_moi.max_accel,
             kiem_tra_dung_cuoi=True,
@@ -161,10 +163,11 @@ def test_2b_chu_A_va_H_nhanh_hon_0_loi_2a_va_trung_hinh_hoc():
         m1, m2, _ = kh_cu.phase_points
         j0 = max(0, m1 - 1)
         j1 = j0 + m2
-        # So sánh trực tiếp đường đi đã lập lịch cũ (fit_timing) vs mới (cùng nội suy tuyến tính Q)
+        # So sánh trực tiếp đường đi đã lập lịch cũ (fit_timing) vs mới (cùng nội suy tuyến tính Q, nguồn datn_v1)
         err_h = do_sai_so_hinh_hoc_quy_dao(
             kh_cu.points[j0:j1, 1:7],
             kh_moi.points[i0:i1, 1:7],
+            nguon_datn="datn_v1",
         )
         assert err_h["max_err_xyz_mm"] < 0.10
         assert err_h["max_err_q_deg"] < 0.10
@@ -176,12 +179,13 @@ def test_2b_chu_A_va_H_nhanh_hon_0_loi_2a_va_trung_hinh_hoc():
             kh_moi.points[i0:i1, 1:7],
             but_xuong_goc=qd_a.but_xuong,
             but_xuong_moi=kh_moi.but_xuong_planned[i0:i1],
+            nguon_datn="datn_v1",
         )
         assert err_goc["z_but_xuong_moi_max_mm"] < 0.0
 
     # Chữ H V42.4 từng lỗi >100k mẫu ở fit_timing do dt nguồn 5e-6s -> lập lịch mới phải OK
     qd_h = _lay_qd_mau("H")
-    kh_h = lap_ke_hoach_khong_deu(qd_h, bat_co=True, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02)
+    kh_h = lap_ke_hoach_khong_deu(qd_h, bat_co=True, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02, nguon_datn="datn_v1", che_do_xuat="move")
     assert kh_h.ok
     assert kh_h.info["kiem_2a_fw"]["so_loi"] == 0
     assert kh_h.info["kiem_2a_pc"]["so_loi"] == 0
@@ -190,20 +194,23 @@ def test_2b_chu_A_va_H_nhanh_hon_0_loi_2a_va_trung_hinh_hoc():
 def test_2b_tran_toc_do_tren_giay_mac_dinh_tat_va_khi_bat():
     qd_a = _lay_qd_mau("A")
     z_lim = float(qd_a.xyz_mm[qd_a.but_xuong, 2].max()) + 1.0
+    dh_old = lay_thong_so_nguon("datn_v1")
+    from tich_hop.nguon_dong_hoc import nap_modules_nguon
+    dh_thuan_old = nap_modules_nguon("datn_v1")["dh_thuan"]
 
     # Mặc định v_giay_max_mm_s=None (TẮT) -> không giới hạn tốc độ bút trên giấy
-    kh_topp = lap_ke_hoach_khong_deu(qd_a, bat_co=True, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02)
+    kh_topp = lap_ke_hoach_khong_deu(qd_a, bat_co=True, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02, nguon_datn="datn_v1", che_do_xuat="move")
     assert kh_topp.info["non_uniform"]["v_giay_max_mm_s"] is None
     n1, n2, _ = kh_topp.phase_points
     i0, i1 = max(0, n1 - 1), max(0, n1 - 1) + n2
     vd_topp = do_toc_do_dau_but_tren_giay(
-        kh_topp.points[i0:i1], kh_topp.but_xuong_planned[i0:i1], z_max_giay_mm=z_lim
+        kh_topp.points[i0:i1], kh_topp.but_xuong_planned[i0:i1], z_max_giay_mm=z_lim, dh_thuan=dh_thuan_old
     )
     assert vd_topp["v_giay_p95_mm_s"] > 20.0
 
     # Khi bật v_giay_max_mm_s=5.0 -> tốc độ bút xuống bị hãm đúng trần, 0 lỗi 2a, đường đi trùng
     kh_cap = lap_ke_hoach_khong_deu(
-        qd_a, bat_co=True, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02, v_giay_max_mm_s=5.0
+        qd_a, bat_co=True, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02, v_giay_max_mm_s=5.0, nguon_datn="datn_v1", che_do_xuat="move"
     )
     assert kh_cap.ok
     assert kh_cap.info["non_uniform"]["v_giay_max_mm_s"] == 5.0
@@ -212,7 +219,7 @@ def test_2b_tran_toc_do_tren_giay_mac_dinh_tat_va_khi_bat():
     c1, c2, _ = kh_cap.phase_points
     j0, j1 = max(0, c1 - 1), max(0, c1 - 1) + c2
     vd_cap = do_toc_do_dau_but_tren_giay(
-        kh_cap.points[j0:j1], kh_cap.but_xuong_planned[j0:j1], z_max_giay_mm=z_lim
+        kh_cap.points[j0:j1], kh_cap.but_xuong_planned[j0:j1], z_max_giay_mm=z_lim, dh_thuan=dh_thuan_old
     )
     assert vd_cap["v_giay_p95_mm_s"] <= 5.05
     assert vd_cap["v_giay_tb_mm_s"] <= 5.0
@@ -222,6 +229,8 @@ def test_2b_tran_toc_do_tren_giay_mac_dinh_tat_va_khi_bat():
 
 
 def test_2b_hinh_hoc_but_xuong_theo_s_va_toc_do_video():
+    from tich_hop.nguon_dong_hoc import nap_modules_nguon
+    dh_thuan_old = nap_modules_nguon("datn_v1")["dh_thuan"]
     for ch in ("A", "Ă", "Ê", "H"):
         qd = _lay_qd_mau(ch)
         vv = do_toc_do_video_nguon(qd)
@@ -230,7 +239,7 @@ def test_2b_hinh_hoc_but_xuong_theo_s_va_toc_do_video():
 
         for vg in (None, vv["v_video_p95_mm_s"]):
             kh = lap_ke_hoach_khong_deu(
-                qd, bat_co=True, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02, v_giay_max_mm_s=vg
+                qd, bat_co=True, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02, v_giay_max_mm_s=vg, nguon_datn="datn_v1", che_do_xuat="move"
             )
             assert kh.ok
             assert kh.info["kiem_2a_fw"]["so_loi"] == 0
@@ -238,16 +247,18 @@ def test_2b_hinh_hoc_but_xuong_theo_s_va_toc_do_video():
             n1, n2, _ = kh.phase_points
             i0 = max(0, n1 - 1)
             pts_d2 = kh.points[i0 : i0 + n2]
-            ss = do_sai_so_but_xuong_theo_s(qd, pts_d2)
+            ss = do_sai_so_but_xuong_theo_s(qd, pts_d2, scales=SCALES_DATN_V1, dh_thuan=dh_thuan_old)
             assert ss["max_dz_but_xuong_mm"] <= 0.020
             assert ss["max_dxy_but_xuong_mm"] <= 0.050
 
 
 def test_2b_scurve_gioi_han_giat_mac_dinh_tat_va_khi_bat():
     import numpy as np
+    from tich_hop.nguon_dong_hoc import nap_modules_nguon
+    dh_thuan_old = nap_modules_nguon("datn_v1")["dh_thuan"]
 
     qd_a = _lay_qd_mau("A")
-    kh_default = lap_ke_hoach_khong_deu(qd_a, bat_co=True, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02)
+    kh_default = lap_ke_hoach_khong_deu(qd_a, bat_co=True, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02, nguon_datn="datn_v1", che_do_xuat="move")
     assert kh_default.info["non_uniform"]["t_giat_s"] is None
 
     kh_sc = lap_ke_hoach_khong_deu(
@@ -258,6 +269,8 @@ def test_2b_scurve_gioi_han_giat_mac_dinh_tat_va_khi_bat():
         dt_s=0.02,
         v_giay_max_mm_s=10.0,
         t_giat_s=0.20,
+        nguon_datn="datn_v1",
+        che_do_xuat="move",
     )
     assert kh_sc.ok
     assert kh_sc.info["non_uniform"]["t_giat_s"] == 0.20
@@ -268,7 +281,7 @@ def test_2b_scurve_gioi_han_giat_mac_dinh_tat_va_khi_bat():
     i0 = max(0, n1 - 1)
     pts_d2 = kh_sc.points[i0 : i0 + n2]
     pd_d2 = kh_sc.but_xuong_planned[i0 : i0 + n2]
-    ss = do_sai_so_but_xuong_theo_s(qd_a, pts_d2)
+    ss = do_sai_so_but_xuong_theo_s(qd_a, pts_d2, scales=SCALES_DATN_V1, dh_thuan=dh_thuan_old)
     assert ss["max_dz_but_xuong_mm"] <= 0.020
     assert ss["max_dxy_but_xuong_mm"] <= 0.050
     # Tại các điểm chuyển bút xuống <-> bút nhấc vận tốc khớp ~ 0

@@ -32,8 +32,8 @@ class TestLenh10VietNhanhNhat(unittest.TestCase):
     def test_01_bo_gioi_han_29000_nhung_giu_gioi_han_that(self) -> None:
         self.assertFalse(GIOI_HAN_DOAN_CU)
 
-        qd_hoa, _ = tao_quy_dao_kem_hien_thi("HOA", co_chu_mm=40.0)
-        # Chạy fit_timing trên HOA với 50/50 -> số đoạn > 29 000 nhưng vẫn 1 phần (không cắt vì 29k)
+        # Bài test LENH 10 kiểm cơ chế bỏ trần 29k của fit_timing ở nguon datn_v1 (400 ppr)
+        qd_hoa, _ = tao_quy_dao_kem_hien_thi("HOA", co_chu_mm=40.0, cfg={"nguon_datn": "datn_v1"})
         kh_fit = kiem_tra_quy_dao(
             qd_hoa,
             v_max_rps=50.0,
@@ -41,6 +41,7 @@ class TestLenh10VietNhanhNhat(unittest.TestCase):
             dt_s=0.02,
             che_do_lap_lich="fit_timing",
             bu_truoc=False,
+            nguon_datn="datn_v1",
         )
         self.assertTrue(kh_fit.ok, f"HOA fit_timing 50/50 phải OK khi bỏ trần 29k: {kh_fit.issues}")
         self.assertGreater(kh_fit.n_segments, 29_000)
@@ -49,9 +50,9 @@ class TestLenh10VietNhanhNhat(unittest.TestCase):
         self.assertTrue(bool(((kh_fit.info or {}).get("bang_thong") or {}).get("ok")))
         self.assertEqual(int(((kh_fit.info or {}).get("oracle_c") or {}).get("so_loi", 0)), 0)
 
-        # Giới hạn firmware 50 000 step/s (125 vòng/s) và 20 000 step/s² (50 vòng/s²) KHÔNG bị nới
-        qd_a, _ = tao_quy_dao_kem_hien_thi("A", co_chu_mm=40.0)
-        kh_over = kiem_tra_quy_dao(qd_a, v_max_rps=130.0, a_max_rps2=55.0)
+        # Giới hạn firmware 50 000 step/s và 20 000 step/s² KHÔNG bị nới (kiểm cả datn_v1 lẫn v461)
+        qd_a, _ = tao_quy_dao_kem_hien_thi("A", co_chu_mm=40.0, cfg={"nguon_datn": "datn_v1"})
+        kh_over = kiem_tra_quy_dao(qd_a, v_max_rps=130.0, a_max_rps2=55.0, nguon_datn="datn_v1")
         self.assertFalse(kh_over.ok)
         self.assertTrue(any("vượt trần firmware" in iss for iss in kh_over.issues))
 

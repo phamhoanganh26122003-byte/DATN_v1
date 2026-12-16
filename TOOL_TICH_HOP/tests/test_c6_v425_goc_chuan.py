@@ -63,8 +63,11 @@ class TestC6V425GocChuan(unittest.TestCase):
         from tich_hop.dieu_khien import kiem_tra_quy_dao
 
         qd5_a = tao_quy_dao("A", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.5"})
-        kh5_a = kiem_tra_quy_dao(qd5_a, v_max_rps=50.0, a_max_rps2=10.0, bu_truoc=False)
+        kh5_a = kiem_tra_quy_dao(qd5_a, bu_truoc=False)
         self.assertTrue(kh5_a.ok, f"Kiem tra quy dao V42.5 that bai: {kh5_a.issues}")
+        qd5_a_cu = tao_quy_dao("A", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.5", "nguon_datn": "datn_v1"})
+        kh5_a_cu = kiem_tra_quy_dao(qd5_a_cu, v_max_rps=50.0, a_max_rps2=10.0, bu_truoc=False, nguon_datn="datn_v1")
+        self.assertTrue(kh5_a_cu.ok, f"Kiem tra quy dao V42.5 (datn_v1) that bai: {kh5_a_cu.issues}")
 
         with self.assertRaises(ValueError):
             tao_quy_dao("I", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V99.9"})

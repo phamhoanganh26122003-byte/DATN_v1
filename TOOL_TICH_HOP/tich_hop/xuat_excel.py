@@ -196,10 +196,13 @@ def gan_cot_t_theo_lap_lich(
     *,
     v_max_rps: Optional[float] = None,
     a_max_rps2: Optional[float] = None,
+    nguon_datn: Optional[str] = None,
 ) -> Tuple[QuyDao, Dict[str, Any]]:
     """Cập nhật cột thời gian `t` của `QuyDao` theo bộ lập lịch đã chọn, giữ nguyên XYZ/RPY/q_deg."""
     from .dieu_khien import kiem_tra_quy_dao
+    from .nguon_dong_hoc import chuan_hoa_nguon_datn
 
+    nguon_eff = chuan_hoa_nguon_datn(nguon_datn if nguon_datn is not None else (qd.meta or {}).get("nguon_datn"))
     qd.validate(check_consecutive_xyz=False, check_joint_limits=False)
     kh = kiem_tra_quy_dao(
         qd,
@@ -207,6 +210,8 @@ def gan_cot_t_theo_lap_lich(
         a_max_rps2=a_max_rps2,
         bu_truoc=False,
         che_do_lap_lich=str(che_do_lap_lich),
+        tinh_so_sanh_em=False,
+        nguon_datn=nguon_eff,
     )
     if not kh.ok:
         raise RuntimeError(
@@ -241,16 +246,26 @@ def gan_cot_t_theo_lap_lich(
             t_mapped[k] = t_mapped[k - 1] + 1e-6
 
     fw_rep = (kh.info or {}).get("fw_move_check") or {}
+    pc_rep = (kh.info or {}).get("kiem_2a_pc") or {}
     oracle_rep = (kh.info or {}).get("oracle_c") or {}
+    fw_err_cnt = (
+        int(fw_rep.get("so_loi", 0))
+        + int(pc_rep.get("fw_py_loi", 0))
+        + int(pc_rep.get("pc_rate_loi", 0))
+        + int(pc_rep.get("pc_accel_loi", 0))
+        + int(oracle_rep.get("so_loi", 0))
+    )
     meta_cot_t = {
+        "nguon_datn": str(kh.nguon_datn),
+        "kieu_lenh": str(kh.kieu_lenh),
         "che_do_lap_lich": str(che_do_lap_lich),
         "d2_s": round(float(kh.phase_durations_s[1]), 6),
         "tong_thoi_gian_s": round(float(kh.duration_s), 6),
         "thoi_gian_cot_t_s": round(float(t_mapped[-1]), 6),
         "n_segments": int(kh.n_segments),
         "dt_us": int(kh.dt_us_thuc_te),
-        "fw_move_ok": bool(fw_rep.get("ok", kh.ok)) and bool(oracle_rep.get("ok", True)),
-        "fw_move_loi": int(fw_rep.get("so_loi", 0)) + int(oracle_rep.get("so_loi", 0)),
+        "fw_move_ok": bool(kh.ok and fw_err_cnt == 0),
+        "fw_move_loi": int(fw_err_cnt),
         "max_dz_s_mm": float((kh.info or {}).get("max_dz_s_mm", 0.0) or 0.0),
         "max_dxy_s_mm": float((kh.info or {}).get("max_dxy_s_mm", 0.0) or 0.0),
         "dat_cung_s": bool((kh.info or {}).get("dat_cung_s", True)),
@@ -276,6 +291,7 @@ def xuat_quydao_ra_xlsx(
     che_do_lap_lich_cot_t: Optional[str] = None,
     v_max_rps: Optional[float] = None,
     a_max_rps2: Optional[float] = None,
+    nguon_datn: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Xuất 1 đối tượng `QuyDao` ra file `.xlsx` cấu trúc mẫu 7 cột (`QUY_DAO`) và kiểm đọc ngược."""
     qd.validate(check_consecutive_xyz=False, check_joint_limits=False)
@@ -287,6 +303,7 @@ def xuat_quydao_ra_xlsx(
             str(che_do_lap_lich_cot_t).strip(),
             v_max_rps=v_max_rps,
             a_max_rps2=a_max_rps2,
+            nguon_datn=nguon_datn,
         )
     spec = doc_cau_truc_mau_excel(sample_zip)
     dest = Path(dest_path)
@@ -434,6 +451,7 @@ def xuat_bo_excel_theo_co_chu(
     co_chu_mm: float = 60.0,
     he_so_rong: float = 1.0,
     phien_ban: Optional[str] = None,
+    nguon_datn: Optional[str] = None,
     sample_zip: Optional[Path] = SAMPLE_ZIP_DEFAULT,
     tokens: Optional[Sequence[str]] = None,
     tao_zip: bool = True,
@@ -450,8 +468,12 @@ def xuat_bo_excel_theo_co_chu(
     trước khi xuất và ghi rõ lý do trong `BAO_CAO_KIEM.csv` nếu ký tự nào trượt.
     """
     from . import ghep_chu as gc_mod
+    from .nguon_dong_hoc import chuan_hoa_nguon_datn, lay_thong_so_nguon
 
     ver = gc_mod._chuan_hoa_phien_ban(phien_ban)
+    nguon_eff = chuan_hoa_nguon_datn(nguon_datn)
+    spec_nguon = lay_thong_so_nguon(nguon_eff)
+    paper_xy = (float(spec_nguon.default_paper_center_xyz[0]), float(spec_nguon.default_paper_center_xyz[1]))
     u_mm = float(co_chu_mm)
     w_scale = float(he_so_rong)
     if u_mm <= 0.0 or u_mm > 150.0:
@@ -463,7 +485,7 @@ def xuat_bo_excel_theo_co_chu(
     tok_list = [str(t) for t in tokens] if tokens is not None else list(spec["tokens"])
     cfg_tbl = doc_cau_hinh_ti_le_chu_viet()
     lay_he_so_chu_cao_u(cfg_tbl)
-    ik_mod, _ = gc_mod._load_giao_dien_ik()
+    ik_mod, _ = gc_mod._load_giao_dien_ik(nguon_eff)
 
     out_root = Path(out_dir)
     excel_root = out_root / "file_excel_bang_chu"
@@ -486,11 +508,12 @@ def xuat_bo_excel_theo_co_chu(
                 co_chu_mm=u_mm,
                 phien_ban=ver,
                 he_so_rong=w_scale,
+                nguon_datn=nguon_eff,
             )
             tl = qd.meta["ti_le_chu_viet"]
             xy_r = raw_info["xy_read"]
             err_proc = _procrustes_no_rot_err_mm(xy_r, raw_info["xy_canon"], raw_info["s_tone"]) if dong_dang_check else 0.0
-            dz = float(np.max(np.abs(_robot_to_reading_canon(qd.xyz_mm, (400.0, 0.0), 0.0)[1] - raw_info["z_canon"])))
+            dz = float(np.max(np.abs(_robot_to_reading_canon(qd.xyz_mm, paper_xy, 0.0)[1] - raw_info["z_canon"])))
             drpy = float(np.max(np.abs(qd.rpy_deg - raw_info["rpy_canon"])))
             if kiem_c6_day_du:
                 dense_ref = np.column_stack([raw_info["dense_xyz"], raw_info["dense_rpy"], raw_info["dense_t"]])
@@ -515,12 +538,12 @@ def xuat_bo_excel_theo_co_chu(
                 tok,
                 co_chu_mm=u_mm,
                 vi_tri_giay={"kho_giay": "FREE"},
-                cfg={"phien_ban_xu_ly_anh": ver, "he_so_rong": w_scale},
+                cfg={"phien_ban_xu_ly_anh": ver, "he_so_rong": w_scale, "nguon_datn": nguon_eff},
             )
             tl = qd.meta["ti_le_chu_viet"]
             rec = tl["char_records"][0]
             g_base = lay_ky_tu_chuan(rec["base_tok"], ver)
-            xy_r, z_r = _robot_to_reading_canon(qd.xyz_mm, (400.0, 0.0), 0.0)
+            xy_r, z_r = _robot_to_reading_canon(qd.xyz_mm, paper_xy, 0.0)
             i0, i1 = rec["base_idx_range"]
             err_proc = _procrustes_no_rot_err_mm(xy_r[i0:i1], g_base["xy_read"], rec["scale_factor"]) if dong_dang_check else 0.0
             dz = float(np.max(np.abs(z_r[i0:i1] - g_base["z_abs"])))
@@ -596,6 +619,7 @@ def xuat_bo_excel_theo_co_chu(
                     str(che_do_lap_lich_cot_t).strip(),
                     v_max_rps=v_max_rps,
                     a_max_rps2=a_max_rps2,
+                    nguon_datn=nguon_eff,
                 )
             except Exception as exc_t:
                 dat_tat_ca = False
@@ -621,6 +645,8 @@ def xuat_bo_excel_theo_co_chu(
                 "ky_tu": tok,
                 "loai": "DAU_THANH" if is_tone else "CHU_CAI",
                 "phien_ban": ver,
+                "nguon_datn": nguon_eff,
+                "kieu_lenh": cot_t_meta.get("kieu_lenh", ""),
                 "u_mm": u_mm,
                 "he_so_rong": w_scale,
                 "so_diem": len(qd_export),
@@ -682,6 +708,7 @@ def xuat_bo_excel_theo_co_chu(
     return {
         "ok": passed == total,
         "phien_ban": ver,
+        "nguon_datn": nguon_eff,
         "co_chu_mm": u_mm,
         "he_so_rong": w_scale,
         "che_do_lap_lich_cot_t": che_do_lap_lich_cot_t,

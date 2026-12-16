@@ -1055,9 +1055,15 @@ def lap_ke_hoach_khong_deu(
         def_rate_vec = tuple(int(r) for r in spec_nguon.move_step_rate_hz)
         def_acc_vec = tuple(int(a) for a in spec_nguon.move_step_accel_hz_s)
 
+    over_req_issues: List[str] = []
     if max_rate is None:
         if v_max_rps is not None:
-            v_req_hz = tuple(int(round(float(v_max_rps) * pulses_eff)) for _ in range(6))
+            v_req_f = float(v_max_rps)
+            if nguon_eff == "v461" and v_req_f > float(max(spec_nguon.safe_motor_rps)) + 1e-6:
+                over_req_issues.append(
+                    f"V max={v_req_f:g} vòng/s vượt giới hạn an toàn NEMA23 45V tối đa {max(spec_nguon.safe_motor_rps):g} vòng/s."
+                )
+            v_req_hz = tuple(int(round(v_req_f * pulses_eff)) for _ in range(6))
             rates = tuple(min(v_req_hz[j], def_rate_vec[j]) for j in range(6)) if nguon_eff == "v461" else v_req_hz
         else:
             rates = def_rate_vec
@@ -1067,7 +1073,12 @@ def lap_ke_hoach_khong_deu(
 
     if max_accel is None:
         if a_max_rps2 is not None:
-            a_req_hz_s = tuple(int(round(float(a_max_rps2) * pulses_eff)) for _ in range(6))
+            a_req_f = float(a_max_rps2)
+            if nguon_eff == "v461" and a_req_f > float(max(spec_nguon.safe_motor_accel_rps2)) + 1e-6:
+                over_req_issues.append(
+                    f"A max={a_req_f:g} vòng/s² vượt giới hạn an toàn NEMA23 45V tối đa {max(spec_nguon.safe_motor_accel_rps2):g} vòng/s²."
+                )
+            a_req_hz_s = tuple(int(round(a_req_f * pulses_eff)) for _ in range(6))
             accels = tuple(min(a_req_hz_s[j], def_acc_vec[j]) for j in range(6)) if nguon_eff == "v461" else a_req_hz_s
         else:
             accels = def_acc_vec
@@ -1088,8 +1099,25 @@ def lap_ke_hoach_khong_deu(
         "limits_source": LIMITS_SOURCE,
         "gioi_han_doan_cu": bool(GIOI_HAN_DOAN_CU),
     }
-    issues: List[str] = []
+    issues: List[str] = list(over_req_issues)
     warnings: List[str] = []
+    if issues:
+        return _tao_ke_hoach_loi(
+            issues=issues,
+            warnings=warnings,
+            info=info,
+            bu_truoc=bool(bu_truoc),
+            spacing_mm=float(spacing_mm),
+            dt_s=float(dt_s),
+            dt_us_thuc_te=dt_us_req,
+            che_do_lap_lich="lap_lich_khong_deu",
+            v_max_rps=v_rps_eff,
+            a_max_rps2=a_rps2_eff,
+            rates=rates,
+            accels=accels,
+            nguon_datn=nguon_eff,
+            kieu_lenh="PVT_Q46" if pvt_mode else "MOVE",
+        )
 
     if not pvt_mode:
         try:

@@ -86,10 +86,11 @@ class TestA2DinhThoiV425(unittest.TestCase):
             self.assertTrue(digest.startswith(prefix), f"SHA-1 {rel} thay doi: {digest}")
 
     def test_chu_a_v425_dinh_thoi_lai_giu_hinh_hoc_va_khop_do_nhay(self) -> None:
+        # Đối chiếu mốc fit_timing 400 PPR trên nguồn datn_v1 (96.34 / 106.26 / 119.50 s)
         qd_goc = tao_quy_dao(
             "A",
             co_chu_mm=40.0,
-            cfg={"phien_ban_xu_ly_anh": "V42.5", "che_do_dinh_thoi_v425": "tat", "ti_le_chu_viet": False},
+            cfg={"phien_ban_xu_ly_anh": "V42.5", "che_do_dinh_thoi_v425": "tat", "ti_le_chu_viet": False, "nguon_datn": "datn_v1"},
         )
         sha_goc = sha256_hinh_hoc(qd_goc.xyz_mm, qd_goc.rpy_deg, qd_goc.q_deg, qd_goc.but_xuong)
 
@@ -102,7 +103,7 @@ class TestA2DinhThoiV425(unittest.TestCase):
                 qd_new = tao_quy_dao(
                     "A",
                     co_chu_mm=40.0,
-                    cfg={"phien_ban_xu_ly_anh": "V42.5", "che_do_dinh_thoi_v425": mode, "ti_le_chu_viet": False},
+                    cfg={"phien_ban_xu_ly_anh": "V42.5", "che_do_dinh_thoi_v425": mode, "ti_le_chu_viet": False, "nguon_datn": "datn_v1"},
                 )
                 self.assertTrue(np.array_equal(qd_new.xyz_mm, qd_goc.xyz_mm))
                 self.assertTrue(np.array_equal(qd_new.rpy_deg, qd_goc.rpy_deg))
@@ -120,7 +121,7 @@ class TestA2DinhThoiV425(unittest.TestCase):
                 self.assertEqual(dt_meta["sha256_hinh_hoc_sau"], sha_goc)
 
                 kh = kiem_tra_quy_dao(
-                    qd_new, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02, bu_truoc=False, che_do_lap_lich="fit_timing"
+                    qd_new, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02, bu_truoc=False, che_do_lap_lich="fit_timing", nguon_datn="datn_v1"
                 )
                 self.assertTrue(kh.ok, f"{mode} khong dat lap lich: {kh.issues}")
                 self.assertAlmostEqual(kh.phase_durations_s[1], exp_d2, delta=0.05)
@@ -131,21 +132,21 @@ class TestA2DinhThoiV425(unittest.TestCase):
             co_chu_mm=40.0,
             khoang_chu=8.0,
             khoang_dong=15.0,
-            cfg={"phien_ban_xu_ly_anh": "V42.5", "che_do_dinh_thoi_v425": "tat", "ti_le_chu_viet": False},
+            cfg={"phien_ban_xu_ly_anh": "V42.5", "che_do_dinh_thoi_v425": "tat", "ti_le_chu_viet": False, "nguon_datn": "datn_v1"},
         )
         qd_new = tao_quy_dao(
             "HOA QUẢ",
             co_chu_mm=40.0,
             khoang_chu=8.0,
             khoang_dong=15.0,
-            cfg={"phien_ban_xu_ly_anh": "V42.5", "che_do_dinh_thoi_v425": "mapped_V424_time_by_arc", "ti_le_chu_viet": False},
+            cfg={"phien_ban_xu_ly_anh": "V42.5", "che_do_dinh_thoi_v425": "mapped_V424_time_by_arc", "ti_le_chu_viet": False, "nguon_datn": "datn_v1"},
         )
         self.assertEqual(
             sha256_hinh_hoc(qd_goc.xyz_mm, qd_goc.rpy_deg, qd_goc.q_deg, qd_goc.but_xuong),
             sha256_hinh_hoc(qd_new.xyz_mm, qd_new.rpy_deg, qd_new.q_deg, qd_new.but_xuong),
         )
         kh = kiem_tra_quy_dao(
-            qd_new, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.03, bu_truoc=False, che_do_lap_lich="fit_timing"
+            qd_new, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.03, bu_truoc=False, che_do_lap_lich="fit_timing", nguon_datn="datn_v1"
         )
         self.assertTrue(kh.ok, f"HOA QUA mapped_V424 khong dat: {kh.issues}")
 
@@ -154,18 +155,18 @@ class TestA2DinhThoiV425(unittest.TestCase):
         qd_goc = tao_quy_dao(
             "A",
             co_chu_mm=40.0,
-            cfg={"phien_ban_xu_ly_anh": "V42.5", "che_do_dinh_thoi_v425": "tat", "ti_le_chu_viet": False},
+            cfg={"phien_ban_xu_ly_anh": "V42.5", "che_do_dinh_thoi_v425": "tat", "ti_le_chu_viet": False, "nguon_datn": "datn_v1"},
         )
         sha_goc = sha256_hinh_hoc(qd_goc.xyz_mm, qd_goc.rpy_deg, qd_goc.q_deg, qd_goc.but_xuong)
         qd_h = tao_quy_dao(
             "A",
             co_chu_mm=40.0,
-            cfg={"phien_ban_xu_ly_anh": "V42.5", "che_do_dinh_thoi_v425": "hybrid", "ti_le_chu_viet": False},
+            cfg={"phien_ban_xu_ly_anh": "V42.5", "che_do_dinh_thoi_v425": "hybrid", "ti_le_chu_viet": False, "nguon_datn": "datn_v1"},
         )
         qd_h300 = tao_quy_dao(
             "A",
             co_chu_mm=40.0,
-            cfg={"phien_ban_xu_ly_anh": "V42.5", "che_do_dinh_thoi_v425": "hybrid:300", "ti_le_chu_viet": False},
+            cfg={"phien_ban_xu_ly_anh": "V42.5", "che_do_dinh_thoi_v425": "hybrid:300", "ti_le_chu_viet": False, "nguon_datn": "datn_v1"},
         )
         self.assertTrue(np.allclose(qd_h.t_s, qd_h300.t_s, atol=1e-12))
         self.assertEqual(
@@ -181,7 +182,7 @@ class TestA2DinhThoiV425(unittest.TestCase):
         self.assertLessEqual(float(dt_meta["pearson_nhip_viet"]), 1.0)
 
         kh = kiem_tra_quy_dao(
-            qd_h, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02, bu_truoc=False, che_do_lap_lich="fit_timing"
+            qd_h, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02, bu_truoc=False, che_do_lap_lich="fit_timing", nguon_datn="datn_v1"
         )
         self.assertTrue(kh.ok)
         # Sau LENH 09c, 1 phan 20 ms cua hybrid:300 (33.16 s) co dZ_s=0.0776 > 0.020 mm

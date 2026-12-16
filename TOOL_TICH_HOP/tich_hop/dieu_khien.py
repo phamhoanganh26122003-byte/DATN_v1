@@ -863,9 +863,24 @@ def kiem_tra_quy_dao(
         def_rates = tuple(int(r) for r in spec_nguon.move_step_rate_hz)
         def_accels = tuple(int(a) for a in spec_nguon.move_step_accel_hz_s)
 
+    issues: List[str] = []
+    warnings: List[str] = []
+    info: Dict[str, Any] = {
+        "che_do_lap_lich": che_do_lap_lich,
+        "nguon_datn": nguon_eff,
+        "kieu_lenh": "PVT_Q46" if is_pvt_mode else "MOVE",
+        "limits_source": LIMITS_SOURCE if nguon_eff == "v461" else "datn_v1 (400 xung/vòng)",
+        "gioi_han_doan_cu": bool(GIOI_HAN_DOAN_CU),
+    }
+
     if max_rate is None:
         if v_max_rps is not None:
-            v_req = tuple(int(round(float(v_max_rps) * pulses_eff)) for _ in range(6))
+            v_req_f = float(v_max_rps)
+            if nguon_eff == "v461" and v_req_f > float(max(spec_nguon.safe_motor_rps)) + 1e-6:
+                issues.append(
+                    f"V max={v_req_f:g} vòng/s vượt giới hạn an toàn NEMA23 45V tối đa {max(spec_nguon.safe_motor_rps):g} vòng/s."
+                )
+            v_req = tuple(int(round(v_req_f * pulses_eff)) for _ in range(6))
             rates = tuple(min(v_req[j], def_rates[j]) for j in range(6)) if nguon_eff == "v461" else v_req
         else:
             rates = def_rates
@@ -875,7 +890,12 @@ def kiem_tra_quy_dao(
 
     if max_accel is None:
         if a_max_rps2 is not None:
-            a_req = tuple(int(round(float(a_max_rps2) * pulses_eff)) for _ in range(6))
+            a_req_f = float(a_max_rps2)
+            if nguon_eff == "v461" and a_req_f > float(max(spec_nguon.safe_motor_accel_rps2)) + 1e-6:
+                issues.append(
+                    f"A max={a_req_f:g} vòng/s² vượt giới hạn an toàn NEMA23 45V tối đa {max(spec_nguon.safe_motor_accel_rps2):g} vòng/s²."
+                )
+            a_req = tuple(int(round(a_req_f * pulses_eff)) for _ in range(6))
             accels = tuple(min(a_req[j], def_accels[j]) for j in range(6)) if nguon_eff == "v461" else a_req
         else:
             accels = def_accels
@@ -897,15 +917,24 @@ def kiem_tra_quy_dao(
         dt_use_s = DEFAULT_DT_S
     dt_us_cfg = int(round(dt_use_s * 1_000_000.0))
 
-    issues: List[str] = []
-    warnings: List[str] = []
-    info: Dict[str, Any] = {
-        "che_do_lap_lich": che_do_lap_lich,
-        "nguon_datn": nguon_eff,
-        "kieu_lenh": "PVT_Q46" if is_pvt_mode else "MOVE",
-        "limits_source": LIMITS_SOURCE if nguon_eff == "v461" else "datn_v1 (400 xung/vòng)",
-        "gioi_han_doan_cu": bool(GIOI_HAN_DOAN_CU),
-    }
+    if issues:
+        return _tao_ke_hoach_loi(
+            issues=issues,
+            warnings=warnings,
+            info=info,
+            bu_truoc=bool(bu_truoc),
+            spacing_mm=float(spacing_mm),
+            dt_s=dt_use_s,
+            dt_us_thuc_te=dt_us_cfg,
+            che_do_lap_lich=che_do_lap_lich,
+            v_max_rps=v_rps_eff,
+            a_max_rps2=a_rps2_eff,
+            rates=rates,
+            accels=accels,
+            nguon_datn=nguon_eff,
+            kieu_lenh="PVT_Q46" if is_pvt_mode else "MOVE",
+            scales=scales_eff,
+        )
 
     ik_meta = qd_use.meta.get("ik") if isinstance(qd_use.meta, dict) else None
     n_ik_fail = int(ik_meta.get("failed_count", ik_meta.get("n_failed", 0)) or 0) if isinstance(ik_meta, dict) else 0
