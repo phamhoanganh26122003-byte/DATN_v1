@@ -1,7 +1,28 @@
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
+#ifdef CTRL_USE_V461
+#include "lqg_gains_v461.h"
+#include "lqr_gains_v461.h"
+#ifndef CTRL_USE_LQR_V2
+#define CTRL_USE_LQR_V2 1
+#endif
+typedef struct {
+    float x[6][6], u[6], u_kf[6], yq_d[6], yw_d[6], e_q[6];
+    int32_t hold[6];
+} ctrl_state_t;
+static inline void ctrl_reset(ctrl_state_t *s) { memset(s, 0, sizeof(*s)); }
+static inline void ctrl_step_tau_dqstep(
+    ctrl_state_t *s, const float yq[6], const float yw[6], const float dqref[6],
+    const float tau[6], const double dqstep[6], uint8_t mode, uint8_t apply);
+static inline void ctrl_step_tau(
+    ctrl_state_t *s, const float yq[6], const float yw[6], const float dqref[6],
+    const float tau[6], uint8_t mode, uint8_t apply) {
+    ctrl_step_tau_dqstep(s, yq, yw, dqref, tau, LQG_DQ_STEP, mode, apply);
+}
+#else
 #include "ctrl_runtime.h"
+#endif
 
 #ifdef _WIN32
 #define API __declspec(dllexport)
@@ -217,6 +238,14 @@ static inline void ctrl_step_tau_dqstep(
             float xs[6] = {uff, uff, 0, 0, 0, uff};
             v = uff;
             for (unsigned c = 0; c < 6; c++) v -= (float)LQG_K[j][c] * (xn[c] - xs[c]);
+#if defined(LQG_DEADZONE_STEPS)
+            if ((float)LQG_DEADZONE_STEPS > 0.0f && !LQG_FF_ON) {
+                float dz_lqg = (float)LQG_DEADZONE_STEPS * (float)dqstep[j];
+                if (fabsf(s->yq_d[j]) < dz_lqg && s->hold[j] == 0 && fabsf(xn[4]) < dz_lqg) {
+                    v = 0.0f;
+                }
+            }
+#endif
         } else if (mode == 1) {
 #if CTRL_USE_LQR_V2
             xn[0] = s->yq_d[j];

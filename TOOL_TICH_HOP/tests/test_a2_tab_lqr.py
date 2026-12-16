@@ -41,6 +41,9 @@ class TestA2TabLqrLqg(unittest.TestCase):
             self.assertFalse(ui.var_sim_bu_truoc.get())
             self.assertFalse(ui.var_sim_tau_lqg.get())
             self.assertEqual(ui.var_lqr_disturb_mrad.get(), "0")
+            # Bài test này kiểm hành vi lượng tử bước trên bộ gains v2 cũ (400 PPR)
+            ui.var_gains_profile.set(ui.GAINS_V2_LABEL)
+            ui._update_gains_hint()
 
             ui.quy_dao = tao_quy_dao("A", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.4", "ti_le_chu_viet": False})
             ui.var_plan_mode.set(ui.PLAN_FIT_LABEL)
@@ -89,6 +92,9 @@ class TestA2TabLqrLqg(unittest.TestCase):
         root = _make_root()
         try:
             ui = AppTichHop(root, raise_errors=True)
+            # Bài test này kiểm cảnh báo LQG v2 khi gặp nhiễu động cơ ở cấu hình 400 PPR cũ
+            ui.var_gains_profile.set(ui.GAINS_V2_LABEL)
+            ui._update_gains_hint()
             ui.quy_dao = tao_quy_dao("A", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.4", "ti_le_chu_viet": False})
             ui.var_plan_mode.set(ui.PLAN_FIT_LABEL)
             ui.var_vmax_rps.set("50")

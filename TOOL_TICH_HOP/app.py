@@ -72,7 +72,9 @@ from tich_hop.ghep_chu import lay_phien_ban_xla_mac_dinh
 from tich_hop.lqg.gains import (
     DEFAULT_HEADER,
     DEFAULT_LQG_V2_HEADER,
+    DEFAULT_LQG_V461_HEADER,
     DEFAULT_LQR_HEADER,
+    DEFAULT_LQR_V461_HEADER,
     doc_he_so,
     doc_he_so_lqr,
 )
@@ -168,6 +170,7 @@ class _ToolTip:
 class AppTichHop:
     """Cửa sổ chính 4 tab của TOOL_TICH_HOP."""
 
+    GAINS_V461_LABEL = "v461 (4000 PPR, ứng viên mới)"
     GAINS_V2_LABEL = "v2 (lqg_gains_v2.h + lqr_gains.h — C4)"
     GAINS_V1_LABEL = "v1 gốc (lqg_gains.h — đối chiếu)"
     PLAN_FAST_LABEL = "Viết nhanh nhất (TOPP — mặc định)"
@@ -217,6 +220,8 @@ class AppTichHop:
         self._auto_confirm_for_capture: bool = False
         self._last_excel_export: Optional[Dict[str, Any]] = None
 
+        self._gains_v461 = doc_he_so(DEFAULT_LQG_V461_HEADER) if DEFAULT_LQG_V461_HEADER.exists() else None
+        self._lqr_v461 = doc_he_so_lqr(DEFAULT_LQR_V461_HEADER) if DEFAULT_LQR_V461_HEADER.exists() else None
         self._gains_v2 = doc_he_so(DEFAULT_LQG_V2_HEADER)
         self._lqr_v2 = doc_he_so_lqr(DEFAULT_LQR_HEADER)
         self._gains_v1 = doc_he_so(DEFAULT_HEADER)
@@ -277,10 +282,11 @@ class AppTichHop:
         self.var_com_port = tk.StringVar(value="")
         self.var_baud = tk.StringVar(value=str(DEFAULT_BAUDRATE))
 
-        # Tab LQR/LQG (mặc định nạp lqg_gains_v2.h + lqr_gains.h)
+        # Tab LQR/LQG (mặc định v461 4000 PPR khi đã sinh; dự phòng v2 nếu chưa có)
+        has_v461 = (self._gains_v461 is not None) and (self._lqr_v461 is not None)
         self.var_ctrl_mode = tk.IntVar(value=0)
         self.var_ctrl_ap_dung = tk.IntVar(value=0)
-        self.var_gains_profile = tk.StringVar(value=self.GAINS_V2_LABEL)
+        self.var_gains_profile = tk.StringVar(value=self.GAINS_V461_LABEL if has_v461 else self.GAINS_V2_LABEL)
         self.var_gains_info = tk.StringVar(value="")
         self.var_sim_dung_lich = tk.BooleanVar(value=True)
         self.var_sim_bu_truoc = tk.BooleanVar(value=False)
@@ -1292,7 +1298,10 @@ class AppTichHop:
         self.var_lqr_smooth = tk.BooleanVar(value=True)
         self.var_lqr_show_raw = tk.BooleanVar(value=False)
         self.var_lqr_disturb_mrad = tk.StringVar(value="0")
-        self.var_lqr_vi_buoc = tk.StringVar(value="2 (400 mặc định)")
+        has_v461 = (self._gains_v461 is not None) and (self._lqr_v461 is not None)
+        self.var_lqr_vi_buoc = tk.StringVar(
+            value="20 (4000 — v461)" if (has_v461 and self.var_gains_profile.get() == self.GAINS_V461_LABEL) else "2 (400 mặc định)"
+        )
         self.var_lqr_progress = tk.StringVar(value="Sẵn sàng")
         self.var_lqr_t_start = tk.StringVar(value="")
         self.var_lqr_t_end = tk.StringVar(value="")
@@ -1324,12 +1333,17 @@ class AppTichHop:
         grp_sim.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
 
         ttk.Label(grp_sim, text="Bộ gains:").grid(row=0, column=0, sticky=tk.W)
+        gains_choices = (
+            (self.GAINS_V461_LABEL, self.GAINS_V2_LABEL, self.GAINS_V1_LABEL)
+            if has_v461
+            else (self.GAINS_V2_LABEL, self.GAINS_V1_LABEL)
+        )
         cmb_gains = ttk.Combobox(
             grp_sim,
             textvariable=self.var_gains_profile,
-            values=(self.GAINS_V2_LABEL, self.GAINS_V1_LABEL),
+            values=gains_choices,
             state="readonly",
-            width=29,
+            width=31,
         )
         cmb_gains.grid(row=0, column=1, sticky=tk.W, padx=(4, 6))
         cmb_gains.bind("<<ComboboxSelected>>", lambda _e: self._update_gains_hint())
@@ -1369,8 +1383,8 @@ class AppTichHop:
         cmb_vb = ttk.Combobox(
             j_box,
             textvariable=self.var_lqr_vi_buoc,
-            values=("1 (200)", "2 (400 mặc định)", "4 (800)", "8 (1600)", "16 (3200)"),
-            width=13,
+            values=("1 (200)", "2 (400 mặc định)", "4 (800)", "8 (1600)", "16 (3200)", "20 (4000 — v461)"),
+            width=16,
             state="readonly",
         )
         cmb_vb.pack(side=tk.LEFT, padx=(2, 0))
@@ -1469,18 +1483,30 @@ class AppTichHop:
         self._draw_lqr_plots()
 
     def _selected_gains_pair(self) -> Tuple[Dict[str, Any], Any, str]:
-        if self.var_gains_profile.get() == self.GAINS_V1_LABEL:
+        sel = self.var_gains_profile.get()
+        if sel == self.GAINS_V461_LABEL and self._gains_v461 is not None and self._lqr_v461 is not None:
+            return self._gains_v461, self._lqr_v461, "v461"
+        if sel == self.GAINS_V1_LABEL:
             return self._gains_v1, False, "v1"
         return self._gains_v2, self._lqr_v2, "v2"
 
     def _update_gains_hint(self) -> None:
         g_sel, lqr_sel, tag = self._selected_gains_pair()
         sha_lqg = str(g_sel.get("sha256", ""))[:12]
-        if tag == "v2":
+        if hasattr(self, "var_lqr_vi_buoc"):
+            cur_vb = str(self.var_lqr_vi_buoc.get())
+            if tag == "v461" and cur_vb.startswith("2 ("):
+                self.var_lqr_vi_buoc.set("20 (4000 — v461)")
+            elif tag != "v461" and cur_vb.startswith("20 ("):
+                self.var_lqr_vi_buoc.set("2 (400 mặc định)")
+        if tag == "v461":
+            sha_lqr = str(lqr_sel.get("sha256", ""))[:12]
+            txt = f"Bộ gains: LQG v461 (results/lqg_gains_v461.h, 4000 PPR, SHA={sha_lqg}) | LQR v461 (results/lqr_gains_v461.h, SHA={sha_lqr}) [ứng viên]"
+        elif tag == "v2":
             sha_lqr = str(lqr_sel.get("sha256", ""))[:12]
             txt = f"Bộ gains: LQG v2 (lqg_gains_v2.h, SHA={sha_lqg}) | LQR v2 (lqr_gains.h, SHA={sha_lqr})"
         else:
-            txt = f"Bộ gains: LQG v1 gốc (lqg_gains.h, SHA={sha_lqg}) | LQR proxy v1 (lqr_gains=False)"
+            txt = f"Bộ gains: LQG v1 gốc (lqg_gains.h, SHA={sha_lqg}) | LQR proxy (chỉ mô phỏng, firmware chưa có)"
         self.var_gains_info.set(txt)
 
     @staticmethod
@@ -2572,7 +2598,9 @@ class AppTichHop:
             disturb_mrad = float(_parse_float(self.var_lqr_disturb_mrad.get(), "Nhiễu động cơ thử (mrad)", default=0.0) or 0.0)
             disturb_vec = np.full(6, disturb_mrad * 1e-3, dtype=np.float64) if abs(disturb_mrad) > 0.0 else None
             vb_txt = str(self.var_lqr_vi_buoc.get()).strip().split()[0]
-            vi_buoc = int(vb_txt) if vb_txt in ("1", "2", "4", "8", "16") else 2
+            vi_buoc = int(vb_txt) if vb_txt in ("1", "2", "4", "8", "16", "20") else (20 if tag == "v461" else 2)
+            sim_model = "v461" if tag == "v461" else "m2026"
+            base_vb = float(g_sel.get("PPR", 400)) / 200.0
             self._update_gains_hint()
             self.sim_metrics = None
             self.sim_plot_results = None
@@ -2609,6 +2637,7 @@ class AppTichHop:
                     k_scale=1.0,
                     motor_disturb_rad=disturb_vec,
                     vi_buoc=vi_buoc,
+                    model=sim_model,
                     luu_lich_su=False,
                 )
             except MemoryError:
@@ -2672,7 +2701,7 @@ class AppTichHop:
 
             # 2) Thu đường cong vẽ đồ thị trên TOÀN bộ t_eval (chia khối <=30s + giảm mẫu ngay để không tràn RAM)
             dur_eval = float(t_eval[-1] - t_eval[0])
-            dq_step_rad = np.asarray(g_sel["DQ_STEP"], dtype=np.float64) * (2.0 / float(vi_buoc))
+            dq_step_rad = np.asarray(g_sel["DQ_STEP"], dtype=np.float64) * (base_vb / float(vi_buoc))
             hyst_lqg = float(g_sel["HYST"])
             hyst_lqr = float(lqr_sel["HYST"]) if isinstance(lqr_sel, dict) else hyst_lqg
             dz_lqr_steps = float(lqr_sel["DEADZONE_STEPS"]) if isinstance(lqr_sel, dict) else 0.0
@@ -2721,6 +2750,7 @@ class AppTichHop:
                     k_scale=1.0,
                     motor_disturb_rad=disturb_vec,
                     vi_buoc=vi_buoc,
+                    model=sim_model,
                     luu_lich_su=True,
                 )
                 n_here = len(res_c["KHONG"]["t_s"])
@@ -2747,7 +2777,7 @@ class AppTichHop:
             for name in ("KHONG", "LQR", "LQG"):
                 plot_res[name] = {fk: np.concatenate(plot_acc[name][fk], axis=0) for fk in plot_acc[name]}
             win_note = f"vẽ {metrics_scope}"
-            if vi_buoc != 2:
+            if vi_buoc != int(round(base_vb)):
                 win_note += f" | vi bước 1/{vi_buoc}"
             if abs(disturb_mrad) > 0.0:
                 win_note += f" | nhiễu {disturb_mrad:g} mrad"
@@ -2757,6 +2787,7 @@ class AppTichHop:
                 "n_samples": int(n_samp_diag),
                 "n_gearbox": g_sel["N"].tolist(),
                 "vi_buoc": int(vi_buoc),
+                "base_vi_buoc": int(round(base_vb)),
                 "step_per_rev_sim": int(200 * vi_buoc),
                 "dq_step_mrad": (dq_step_rad * 1000.0).tolist(),
                 "u_thr_mrad": (thr_lqg_rad * 1000.0).tolist(),
@@ -2813,9 +2844,16 @@ class AppTichHop:
             if name == "KHONG":
                 lbl = f"KHONG{bt_sfx}"
             elif name == "LQR":
-                lbl = (f"LQR{bt_sfx}" if tag == "v2" else f"LQR_proxy_v1{bt_sfx}")
+                if tag == "v461":
+                    lbl = f"LQR_v461{bt_sfx}"
+                elif tag == "v2":
+                    lbl = f"LQR{bt_sfx}"
+                else:
+                    lbl = f"LQR proxy (chỉ MP, FW chưa có){bt_sfx}"
             else:
-                if tag == "v2":
+                if tag == "v461":
+                    lbl = (f"LQG_v461_pc(tau){bt_sfx}" if tau_on else f"LQG_v461_fw(tau=0){bt_sfx}")
+                elif tag == "v2":
                     lbl = (f"LQG_v2_pc(tau){bt_sfx}" if tau_on else f"LQG_v2_fw(tau=0){bt_sfx}")
                 else:
                     lbl = f"LQG_goc_v1{bt_sfx}"
@@ -2870,7 +2908,12 @@ class AppTichHop:
 
         diag = self.sim_meta_info.get("diag_l1", {})
         vb_cur = int(diag.get("vi_buoc", 2)) if diag else 2
-        vb_note = f" | Vi bước MP: 1/{vb_cur} ({200 * vb_cur} step/vòng; đổi thật sẽ đổi STEP_LIMIT/ACCEL/Timer4)" if vb_cur != 2 else ""
+        base_vb = int(diag.get("base_vi_buoc", 2)) if diag else 2
+        vb_note = (
+            f" | Vi bước MP: 1/{vb_cur} ({200 * vb_cur} step/vòng; đổi thật sẽ đổi STEP_LIMIT/ACCEL/Timer4)"
+            if vb_cur != base_vb
+            else ""
+        )
         stm32_obs_note = (
             " | Lưu ý bảng STM32 đang chọn 0 Quan sát (khi chạy thật không áp xung; mô phỏng luôn thử 1 Áp dụng)."
             if int(self.var_ctrl_ap_dung.get()) == 0

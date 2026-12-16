@@ -54,6 +54,8 @@ class BoDieuKhien:
     uff=f(g['FF'][j]*f(math.tanh(float(f(dqref[j]/g['FF_EPS']))))) if g['FF_ON'] else f(0)
     xs=np.array([uff,uff,0,0,0,uff],np.float32);v=uff
     for c in range(6):v=f(v-f(g['K'][j,c]*f(xn[c]-xs[c])))
+    dz_lqg=f(float(g.get('DEADZONE_STEPS',0.0))*float(g['DQ_STEP'][j]))
+    if dz_lqg>f(0) and not g['FF_ON'] and abs(self.yq_d[j])<dz_lqg and self.hold[j]==0 and abs(xn[4])<dz_lqg:v=f(0)
    elif self.mode==1:
     if lg is not None:
      xn[0]=self.yq_d[j];xn[2]=self.yw_d[j];xn[5]=self.u_kf[j];self.e_q[j]=0
@@ -107,6 +109,11 @@ class BoDieuKhien:
     v=(uff-(self._K*(xn-xs).astype(np.float32)).sum(axis=1,dtype=np.float32)).astype(np.float32)
    else:
     v=(-(self._K*xn).sum(axis=1,dtype=np.float32)).astype(np.float32)
+    dz_steps=float(g.get('DEADZONE_STEPS',0.0))
+    if dz_steps>0.0:
+     dz_lqg=(np.float32(dz_steps)*self._dqstep).astype(np.float32)
+     inactive=(np.abs(self.yq_d)<dz_lqg)&(self.hold==0)&(np.abs(xn[:,4])<dz_lqg)
+     v=np.where(inactive,np.float32(0.0),v).astype(np.float32)
   else:
    self.x.fill(0);self.e_q.fill(0)
    if lg is not None:

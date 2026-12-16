@@ -272,13 +272,16 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
             self.assertIn(ui.PLAN_FIT_LABEL, list(ui.cmb_plan_mode["values"]))
             self.assertIn(ui.PLAN_TOPP_LABEL, list(ui.cmb_plan_mode["values"]))
             self.assertTrue(hasattr(ui, "var_he_so_rong"))
-            self.assertEqual(ui.var_gains_profile.get(), ui.GAINS_V2_LABEL)
+            self.assertEqual(ui.var_gains_profile.get(), ui.GAINS_V461_LABEL)
             self.assertEqual(ui.var_view_frame.get(), "reading")
             self.assertEqual(ui._selected_xla_version(), "V42.5")
             xla_vals = list(ui.cmb_xla_version["values"])
             self.assertTrue(any("V42.5" in v for v in xla_vals))
             self.assertTrue(any("V42.4" in v for v in xla_vals))
             self.assertIn("GIẢ LẬP - an toàn", ui.var_banner_conn.get())
+            self.assertIn("lqg_gains_v461.h", ui.var_gains_info.get())
+            ui.var_gains_profile.set(ui.GAINS_V2_LABEL)
+            ui._update_gains_hint()
             self.assertIn("lqg_gains_v2.h", ui.var_gains_info.get())
 
             ui.var_chuoi.set("A")
@@ -404,6 +407,9 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
         root.withdraw()
         try:
             ui = AppTichHop(root, raise_errors=True)
+            # Bài test C4 đối chiếu bộ gains v2 (400 PPR) theo C4_so_sanh*.csv
+            ui.var_gains_profile.set(ui.GAINS_V2_LABEL)
+            ui._update_gains_hint()
             ui.quy_dao = qd
             ui.ke_hoach = kiem_tra_quy_dao(
                 qd, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02, bu_truoc=False, che_do_lap_lich="fit_timing"

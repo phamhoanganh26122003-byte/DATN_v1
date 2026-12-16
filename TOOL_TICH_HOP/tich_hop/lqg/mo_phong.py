@@ -8,35 +8,68 @@ import hashlib
 from pathlib import Path
 import numpy as np
 from scipy.signal import welch
-from .gains import DEFAULT_HEADER, DEFAULT_LQG_V2_HEADER, DEFAULT_LQR_HEADER, doc_he_so
+from .gains import (
+ DEFAULT_HEADER,
+ DEFAULT_LQG_V2_HEADER,
+ DEFAULT_LQG_V461_HEADER,
+ DEFAULT_LQR_HEADER,
+ DEFAULT_LQR_V461_HEADER,
+ doc_he_so,
+)
 from .bo_dieu_khien import BoDieuKhien, CHE_DO
 from .bu_truoc import bu_truoc_bien_dang
-from .mo_hinh import discrete, tcp_batch, bl, kk
+from .mo_hinh import (
+ bl,
+ bl_v461,
+ discrete,
+ discrete_v461,
+ friction_v461,
+ kk,
+ kk_v461,
+ tcp_batch,
+ tcp_batch_v461,
+)
 
 _HOST_DIR = Path(__file__).resolve().parents[2] / 'results' / 'host_build'
+_SRC_C_PATH = Path(__file__).resolve().with_name('_sim_fast.c')
 _SIM_DLL_CACHE = {}
 
 
 def _get_sim_dll(g: dict, lqr_gains):
  if lqr_gains is False:
   return None
- if lqr_gains is not None and DEFAULT_LQR_HEADER.exists():
-  lqr_sha = hashlib.sha256(DEFAULT_LQR_HEADER.read_bytes()).hexdigest()
-  if lqr_gains.get('sha256') != lqr_sha:
+ src_mtime = _SRC_C_PATH.stat().st_mtime if _SRC_C_PATH.exists() else 0.0
+ v461_sha = hashlib.sha256(DEFAULT_LQG_V461_HEADER.read_bytes()).hexdigest() if DEFAULT_LQG_V461_HEADER.exists() else None
+ is_v461 = (int(g.get('MODEL_V461', 0)) == 1) or (v461_sha is not None and g.get('sha256') == v461_sha)
+ if is_v461:
+  if not DEFAULT_LQR_V461_HEADER.exists() or not DEFAULT_LQG_V461_HEADER.exists():
    return None
- elif lqr_gains is not None:
-  return None
- v1_sha = hashlib.sha256(DEFAULT_HEADER.read_bytes()).hexdigest() if DEFAULT_HEADER.exists() else None
- v2_sha = hashlib.sha256(DEFAULT_LQG_V2_HEADER.read_bytes()).hexdigest() if DEFAULT_LQG_V2_HEADER.exists() else None
- lqr_mtime = DEFAULT_LQR_HEADER.stat().st_mtime if DEFAULT_LQR_HEADER.exists() else 0.0
- if g.get('sha256') == v1_sha:
-  dll_path = _HOST_DIR / 'sim_fast_v1.dll'
-  hdr_mtime = max(DEFAULT_HEADER.stat().st_mtime, lqr_mtime)
- elif g.get('sha256') == v2_sha:
-  dll_path = _HOST_DIR / 'sim_fast_v2.dll'
-  hdr_mtime = max(DEFAULT_LQG_V2_HEADER.stat().st_mtime, lqr_mtime)
+  if lqr_gains is not None:
+   lqr461_sha = hashlib.sha256(DEFAULT_LQR_V461_HEADER.read_bytes()).hexdigest()
+   if lqr_gains.get('sha256') != lqr461_sha:
+    return None
+  if g.get('sha256') != v461_sha:
+   return None
+  dll_path = _HOST_DIR / 'sim_fast_v461.dll'
+  hdr_mtime = max(src_mtime, DEFAULT_LQG_V461_HEADER.stat().st_mtime, DEFAULT_LQR_V461_HEADER.stat().st_mtime)
  else:
-  return None
+  if lqr_gains is not None and DEFAULT_LQR_HEADER.exists():
+   lqr_sha = hashlib.sha256(DEFAULT_LQR_HEADER.read_bytes()).hexdigest()
+   if lqr_gains.get('sha256') != lqr_sha:
+    return None
+  elif lqr_gains is not None:
+   return None
+  v1_sha = hashlib.sha256(DEFAULT_HEADER.read_bytes()).hexdigest() if DEFAULT_HEADER.exists() else None
+  v2_sha = hashlib.sha256(DEFAULT_LQG_V2_HEADER.read_bytes()).hexdigest() if DEFAULT_LQG_V2_HEADER.exists() else None
+  lqr_mtime = DEFAULT_LQR_HEADER.stat().st_mtime if DEFAULT_LQR_HEADER.exists() else 0.0
+  if g.get('sha256') == v1_sha:
+   dll_path = _HOST_DIR / 'sim_fast_v1.dll'
+   hdr_mtime = max(DEFAULT_HEADER.stat().st_mtime, lqr_mtime)
+  elif g.get('sha256') == v2_sha:
+   dll_path = _HOST_DIR / 'sim_fast_v2.dll'
+   hdr_mtime = max(DEFAULT_LQG_V2_HEADER.stat().st_mtime, lqr_mtime)
+  else:
+   return None
  if not dll_path.exists() or dll_path.stat().st_mtime < hdr_mtime:
   return None
  key = (str(dll_path), dll_path.stat().st_mtime)
@@ -88,13 +121,13 @@ def _psd_ev_metrics(e_v_pd: np.ndarray, fs: float = 1000.0):
  return peaks.tolist(), band_rms.tolist()
 
 
-def _tcp_err_norm_chunked(load: np.ndarray, qr: np.ndarray, pd: np.ndarray, chunk: int = 16384) -> np.ndarray:
+def _tcp_err_norm_chunked(load: np.ndarray, qr: np.ndarray, pd: np.ndarray, chunk: int = 16384, tcp_fn=tcp_batch) -> np.ndarray:
  """Compute ||tcp(load) - tcp(qr)||_mm on pen-down indices in bounded memory."""
  idx = np.flatnonzero(pd)
  out = np.empty(len(idx), dtype=float)
  for s in range(0, len(idx), chunk):
   sl = idx[s:s + chunk]
-  diff = 1000.0 * (tcp_batch(load[sl]) - tcp_batch(qr[sl]))
+  diff = 1000.0 * (tcp_fn(load[sl]) - tcp_fn(qr[sl]))
   out[s:s + len(sl)] = np.linalg.norm(diff, axis=1)
  return out
 
@@ -116,16 +149,29 @@ def mo_phong_3_che_do(
  motor_disturb_rad=None,
  luu_lich_su=True,
  use_c_fast=True,
- vi_buoc=2,
+ vi_buoc=None,
+ model='auto',
 ):
- if isinstance(vi_buoc, bool):
-  raise ValueError('vi_buoc phai la 1, 2, 4, 8 hoac 16')
- vi_buoc_i = int(vi_buoc)
- if vi_buoc_i not in (1, 2, 4, 8, 16) or float(vi_buoc) != float(vi_buoc_i):
-  raise ValueError('vi_buoc phai la 1, 2, 4, 8 hoac 16')
  g = gains or doc_he_so()
- dqstep = np.ascontiguousarray(np.asarray(g['DQ_STEP'], dtype=np.float64) * (2.0 / float(vi_buoc_i)), dtype=np.float64)
- if vi_buoc_i == 2:
+ base_vb = float(g.get('PPR', 400)) / 200.0
+ if vi_buoc is None:
+  vi_buoc_i = int(round(base_vb))
+ else:
+  if isinstance(vi_buoc, bool):
+   raise ValueError('vi_buoc phai la 1, 2, 4, 8, 16 hoac 20')
+  vi_buoc_i = int(vi_buoc)
+  if vi_buoc_i not in (1, 2, 4, 8, 16, 20) or float(vi_buoc) != float(vi_buoc_i):
+   raise ValueError('vi_buoc phai la 1, 2, 4, 8, 16 hoac 20')
+ model_str = str(model or 'auto').lower()
+ use_v461 = (model_str == 'v461') or (model_str == 'auto' and (int(g.get('MODEL_V461', 0)) == 1 or int(g.get('PPR', 400)) == 4000))
+ discrete_fn = discrete_v461 if use_v461 else discrete
+ tcp_batch_fn = tcp_batch_v461 if use_v461 else tcp_batch
+ bl_vec = bl_v461 if use_v461 else bl
+ kk_vec = kk_v461 if use_v461 else kk
+ fric_vec = np.asarray(friction_v461, dtype=np.float64) if use_v461 else None
+
+ dqstep = np.ascontiguousarray(np.asarray(g['DQ_STEP'], dtype=np.float64) * (base_vb / float(vi_buoc_i)), dtype=np.float64)
+ if abs(float(vi_buoc_i) - base_vb) < 1e-9:
   g_ctrl = g
  else:
   g_ctrl = dict(g)
@@ -139,7 +185,7 @@ def mo_phong_3_che_do(
  qr = np.ascontiguousarray(np.column_stack([np.interp(grid, tt, q[:, j]) for j in range(6)]), dtype=np.float64)
  vr = np.ascontiguousarray(np.gradient(qr, ts, axis=0), dtype=np.float64)
  ar = np.gradient(vr, ts, axis=0)
- A, Bnew, Bold, E, M, G = discrete(qr[len(qr) // 2], delay_s, mass_scale, ts, k_scale=k_scale)
+ A, Bnew, Bold, E, M, G = discrete_fn(qr[len(qr) // 2], delay_s, mass_scale, ts, k_scale=k_scale)
  n = len(grid)
  qinit = np.ascontiguousarray(qr[0], dtype=np.float64)
  rel = np.ascontiguousarray(qr - qinit, dtype=np.float64)
@@ -152,7 +198,7 @@ def mo_phong_3_che_do(
   _, du_ff = bu_truoc_bien_dang(qr, grid, buoc_mau_s=buoc_mau)
   u_ff_q = np.ascontiguousarray(_quantize_hyst(du_ff, dqstep, float(g['HYST'])) if quantize else du_ff, dtype=np.float64)
   v_ff = np.ascontiguousarray(np.gradient(du_ff, ts, axis=0), dtype=np.float64)
-  tau_ff = np.ascontiguousarray(du_ff * np.asarray(kk, dtype=float), dtype=np.float64)
+  tau_ff = np.ascontiguousarray(du_ff * np.asarray(kk_vec, dtype=float), dtype=np.float64)
  else:
   du_ff = None
   u_ff_q = None
@@ -171,16 +217,19 @@ def mo_phong_3_che_do(
  else:
   dist = None
 
- _bl_arr = np.asarray(bl, dtype=np.float64)
+ _bl_arr = np.asarray(bl_vec, dtype=np.float64)
  forcing = np.empty((n, 6), dtype=np.float64)
  for _s0 in range(0, n, 65536):
   _s1 = min(_s0 + 65536, n)
-  forcing[_s0:_s1] = -(ar[_s0:_s1] @ M.T + vr[_s0:_s1] * _bl_arr + rel[_s0:_s1] @ G.T)
+  f_part = ar[_s0:_s1] @ M.T + vr[_s0:_s1] * _bl_arr + rel[_s0:_s1] @ G.T
+  if fric_vec is not None:
+   f_part = f_part + fric_vec * np.tanh(vr[_s0:_s1] / 0.02)
+  forcing[_s0:_s1] = -f_part
  del ar
  pd = np.ones(n, bool) if but_xuong is None else np.interp(grid, tt, np.asarray(but_xuong, float)) > .5
  pd_u8 = np.ascontiguousarray(pd, dtype=np.uint8)
  pd_count = int(pd.sum())
- pref = tcp_batch(qr) if luu_lich_su else None
+ pref = tcp_batch_fn(qr) if luu_lich_su else None
  sim_dll = _get_sim_dll(g, lqr_gains) if use_c_fast else None
 
  A_c = np.ascontiguousarray(A, dtype=np.float64)
@@ -325,7 +374,7 @@ def mo_phong_3_che_do(
 
   dur = float(grid[-1] - grid[0])
   if luu_lich_su:
-   actual = tcp_batch(load)
+   actual = tcp_batch_fn(load)
    err_mm = 1000.0 * (actual - pref)
    en = np.linalg.norm(err_mm, axis=1)
    q_plan = qr + (u_ff_q if u_ff_q is not None else 0.0)
@@ -381,7 +430,7 @@ def mo_phong_3_che_do(
    }
   else:
    if pd_count > 0:
-    en_pd = _tcp_err_norm_chunked(load_pd, qr[pd], np.ones(pd_count, dtype=bool))
+    en_pd = _tcp_err_norm_chunked(load_pd, qr[pd], np.ones(pd_count, dtype=bool), tcp_fn=tcp_batch_fn)
     psd_peak, psd_rms = _psd_ev_metrics(ev_pd, fs=1.0 / ts)
     metrics = {
      'TCP_RMS_mm': float(np.sqrt(np.mean(en_pd ** 2))),
@@ -417,6 +466,7 @@ def mo_phong_3_che_do(
    'metrics': metrics,
    'meta': {
     'model': 'fixed coupled linear-error plant; no backlash/friction/3D contacts; held-correction approximation, not DMA slot scheduler',
+    'model_variant': 'v461' if use_v461 else 'm2026',
     'cam_bien': 'chi_encoder_khong_IMU; rung uoc luong tu PSD(e_v) 1-100 Hz',
     'encoder': '4000 effective x4 count/rev; count-difference noise only',
     'delay_s': delay_s,
