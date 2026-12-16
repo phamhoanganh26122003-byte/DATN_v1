@@ -251,7 +251,9 @@ class TestTiLeChuDongDang(unittest.TestCase):
             self.assertFalse(hasattr(ui, "var_kho_giay"))
             self.assertTrue(hasattr(ui, "var_he_so_rong"))
             self.assertTrue(hasattr(ui, "var_kc_tu"))
-            self.assertEqual(ui.var_plan_mode.get(), ui.PLAN_FIT_LABEL)
+            self.assertEqual(ui.var_plan_mode.get(), ui.PLAN_FAST_LABEL)
+            self.assertIn(ui.PLAN_SMOOTH_LABEL, list(ui.cmb_plan_mode["values"]))
+            self.assertIn(ui.PLAN_FIT_LABEL, list(ui.cmb_plan_mode["values"]))
             self.assertIn(ui.PLAN_TOPP_LABEL, list(ui.cmb_plan_mode["values"]))
 
             # Mặc định HOA cỡ 40 -> h ≈ 100 mm, o/a ≈ 40 mm, khoảng cách mặc định theo u
@@ -272,21 +274,26 @@ class TestTiLeChuDongDang(unittest.TestCase):
             ptd = ui.hien_thi["processed_true_dense"]
             self.assertGreater(float(np.ptp(ptd[ui.hien_thi["but_xuong_ref"], 0])), 90.0)
 
-            # Kiểm định HOA cỡ 40 trên fit_timing ở 50/10 (tự điều chỉnh dt_us / chia phần <= 29000 MOVE) và chạy được TOPP
+            # Kiểm định HOA cỡ 40 trên mặc định 'Viết nhanh nhất' (bỏ giới hạn 29k) và chuyển đổi sang fit_timing / TOPP
+            kh_fast = ui.on_kiem_tra_kha_thi()
+            assert kh_fast is not None
+            self.assertTrue(kh_fast.ok, f"HOA mặc định phải ĐẠT: {kh_fast.issues}")
+            self.assertFalse(bool((kh_fast.info or {}).get("vuot_timer4")))
+            ui.var_plan_mode.set(ui.PLAN_FIT_LABEL)
+            ui.var_vmax_rps.set("50")
+            ui.var_amax_rps2.set("10")
             kh_fit = ui.on_kiem_tra_kha_thi()
             assert kh_fit is not None
-            self.assertTrue(kh_fit.ok, f"HOA mặc định 50/10 phải ĐẠT: {kh_fit.issues}")
-            self.assertLessEqual(int((kh_fit.info or {}).get("max_segments_phan", kh_fit.n_segments)), MAX_SEGMENTS_TIMER4)
+            self.assertTrue(kh_fit.ok, f"HOA fit_timing 50/10 phải ĐẠT: {kh_fit.issues}")
             self.assertFalse(bool((kh_fit.info or {}).get("vuot_timer4")))
             ui.var_plan_mode.set(ui.PLAN_TOPP_LABEL)
             kh_topp = ui.on_kiem_tra_kha_thi()
             assert kh_topp is not None
             self.assertTrue(kh_topp.ok)
-            self.assertLessEqual(kh_topp.n_segments, MAX_SEGMENTS_TIMER4)
             self.assertFalse(CHO_PHEP_LAP_LICH_KHONG_DEU)
 
             # Kiểm vượt tầm với khi khổ FREE: cảnh báo đỏ + không tự thu nhỏ
-            ui.var_plan_mode.set(ui.PLAN_FIT_LABEL)
+            ui.var_plan_mode.set(ui.PLAN_FAST_LABEL)
             ui.var_chuoi.set("ABCDE GYIKL MNOPR")
             ui.var_co_chu.set("60")
             qd_over = ui.on_tao_va_xem()

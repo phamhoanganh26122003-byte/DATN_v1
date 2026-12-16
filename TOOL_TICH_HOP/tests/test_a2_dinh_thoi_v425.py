@@ -119,7 +119,9 @@ class TestA2DinhThoiV425(unittest.TestCase):
                 self.assertEqual(dt_meta["sha256_hinh_hoc_truoc"], sha_goc)
                 self.assertEqual(dt_meta["sha256_hinh_hoc_sau"], sha_goc)
 
-                kh = kiem_tra_quy_dao(qd_new, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02, bu_truoc=False)
+                kh = kiem_tra_quy_dao(
+                    qd_new, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02, bu_truoc=False, che_do_lap_lich="fit_timing"
+                )
                 self.assertTrue(kh.ok, f"{mode} khong dat lap lich: {kh.issues}")
                 self.assertAlmostEqual(kh.phase_durations_s[1], exp_d2, delta=0.05)
 
@@ -142,7 +144,9 @@ class TestA2DinhThoiV425(unittest.TestCase):
             sha256_hinh_hoc(qd_goc.xyz_mm, qd_goc.rpy_deg, qd_goc.q_deg, qd_goc.but_xuong),
             sha256_hinh_hoc(qd_new.xyz_mm, qd_new.rpy_deg, qd_new.q_deg, qd_new.but_xuong),
         )
-        kh = kiem_tra_quy_dao(qd_new, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.03, bu_truoc=False)
+        kh = kiem_tra_quy_dao(
+            qd_new, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.03, bu_truoc=False, che_do_lap_lich="fit_timing"
+        )
         self.assertTrue(kh.ok, f"HOA QUA mapped_V424 khong dat: {kh.issues}")
 
     def test_hybrid_va_tuong_quan_nhip_viet_pearson(self) -> None:
@@ -176,7 +180,9 @@ class TestA2DinhThoiV425(unittest.TestCase):
         self.assertGreaterEqual(float(dt_meta["pearson_nhip_viet"]), -1.0)
         self.assertLessEqual(float(dt_meta["pearson_nhip_viet"]), 1.0)
 
-        kh = kiem_tra_quy_dao(qd_h, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02, bu_truoc=False)
+        kh = kiem_tra_quy_dao(
+            qd_h, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02, bu_truoc=False, che_do_lap_lich="fit_timing"
+        )
         self.assertTrue(kh.ok)
         # Sau LENH 09c, 1 phan 20 ms cua hybrid:300 (33.16 s) co dZ_s=0.0776 > 0.020 mm
         # nen bo chia da phan tu dong chia nho giu sai so cung s <= 0.020/0.050 mm.

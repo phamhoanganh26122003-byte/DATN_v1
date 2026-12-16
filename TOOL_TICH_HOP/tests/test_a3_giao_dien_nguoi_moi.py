@@ -316,14 +316,16 @@ class TestLenh09AppNguoiMoi(unittest.TestCase):
             self.assertEqual(ui.var_chuoi.get(), "HOA")
             self.assertEqual(ui.var_co_chu.get(), "40")
 
-            # 1) Thông số mặc định ('HOA' 40 mm + V42.5 + fit_timing + 50/10) phải ĐẠT cả 5 bước
+            # 1) Thông số mặc định ('HOA' 40 mm + V42.5 + Viết nhanh nhất 125/50) phải ĐẠT cả 5 bước
             kl = ui.on_chay_kiem_tra_day_du()
             self.assertTrue(kl["ok"], f"'HOA' mặc định phải ĐẠT: {kl}")
+            self.assertIn("nhanh hơn ×", kl.get("text", ""))
             for s in (1, 2, 3, 4):
                 self.assertEqual(ui.step_states[s], "ok")
             assert ui.ke_hoach is not None
-            self.assertLessEqual(int((ui.ke_hoach.info or {}).get("max_segments_phan", ui.ke_hoach.n_segments)), 29000)
             self.assertFalse(bool((ui.ke_hoach.info or {}).get("vuot_timer4")))
+            self.assertTrue(bool(((ui.ke_hoach.info or {}).get("bang_thong") or {}).get("ok")))
+            self.assertEqual(int(((ui.ke_hoach.info or {}).get("oracle_c") or {}).get("so_loi", 0)), 0)
             fw = kiem_tra_points_firmware(
                 ui.ke_hoach.points,
                 SCALES_STEP_PER_DEG,
@@ -371,11 +373,12 @@ class TestLenh09AppNguoiMoi(unittest.TestCase):
         from tich_hop.kiem_move_firmware import kiem_tra_points_firmware
         from tich_hop.lap_lich_khong_deu import do_sai_so_but_xuong_theo_s
 
-        # 1) 'HOA QUẢ' 40 mm mặc định phải ĐẠT đồng thời Timer4 <= 29000, 0 lỗi MOVE, cung s <= 0.02/0.05 mm & B1 Z <= 1.60 mm
+        # 1) 'HOA QUẢ' 40 mm mặc định phải ĐẠT 0 lỗi MOVE, cung s <= 0.02/0.05 mm, băng thông OK & B1 Z <= 1.60 mm
         qd_hq, ht_hq = tao_quy_dao_kem_hien_thi("HOA QUẢ", co_chu_mm=40.0)
         kh_hq = kiem_tra_quy_dao(qd_hq)
         self.assertTrue(kh_hq.ok, f"HOA QUẢ phải OK: {kh_hq.issues}")
-        self.assertLessEqual(int((kh_hq.info or {}).get("max_segments_phan", kh_hq.n_segments)), 29000)
+        self.assertFalse(bool((kh_hq.info or {}).get("vuot_timer4")))
+        self.assertTrue(bool(((kh_hq.info or {}).get("bang_thong") or {}).get("ok")))
         self.assertTrue(bool((kh_hq.info or {}).get("dat_cung_s")))
         fw_hq = kiem_tra_points_firmware(
             kh_hq.points,

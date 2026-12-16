@@ -43,6 +43,9 @@ class TestA2TabLqrLqg(unittest.TestCase):
             self.assertEqual(ui.var_lqr_disturb_mrad.get(), "0")
 
             ui.quy_dao = tao_quy_dao("A", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.4", "ti_le_chu_viet": False})
+            ui.var_plan_mode.set(ui.PLAN_FIT_LABEL)
+            ui.var_vmax_rps.set("50")
+            ui.var_amax_rps2.set("10")
             ui.on_kiem_tra_kha_thi()
             self.assertIsNotNone(ui.ke_hoach)
             assert ui.ke_hoach is not None and ui.ke_hoach.ok
@@ -87,6 +90,9 @@ class TestA2TabLqrLqg(unittest.TestCase):
         try:
             ui = AppTichHop(root, raise_errors=True)
             ui.quy_dao = tao_quy_dao("A", co_chu_mm=40.0, cfg={"phien_ban_xu_ly_anh": "V42.4", "ti_le_chu_viet": False})
+            ui.var_plan_mode.set(ui.PLAN_FIT_LABEL)
+            ui.var_vmax_rps.set("50")
+            ui.var_amax_rps2.set("10")
             ui.on_kiem_tra_kha_thi()
 
             # Dùng một cửa sổ nhanh 40s ở 50/50 để test nhanh phản ứng 3 chế độ khi có nhiễu 2 mrad

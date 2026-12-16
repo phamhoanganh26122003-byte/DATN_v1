@@ -170,6 +170,8 @@ class AppTichHop:
 
     GAINS_V2_LABEL = "v2 (lqg_gains_v2.h + lqr_gains.h — C4)"
     GAINS_V1_LABEL = "v1 gốc (lqg_gains.h — đối chiếu)"
+    PLAN_FAST_LABEL = "Viết nhanh nhất (TOPP — mặc định)"
+    PLAN_SMOOTH_LABEL = "Êm hơn (TOPP + S-curve)"
     PLAN_FIT_LABEL = "fit_timing (d1+d2+d3, dt=20ms — khớp C4)"
     PLAN_EXCEL_LABEL = "excel_cycle (spline C2, dt tự hạ 10ms)"
     PLAN_TOPP_LABEL = "TOPP (thử nghiệm, rung cao hơn)"
@@ -259,10 +261,10 @@ class AppTichHop:
 
         self.var_xla_version = tk.StringVar(value=self._label_for_xla_version(lay_phien_ban_xla_mac_dinh()))
         self.var_spacing = tk.StringVar(value=f"{DEFAULT_SPACING_MM:.1f}")
-        self.var_vmax_rps = tk.StringVar(value=f"{DEFAULT_VMAX_RPS:g}")
-        self.var_amax_rps2 = tk.StringVar(value=f"{DEFAULT_AMAX_RPS2:g}")
+        self.var_vmax_rps = tk.StringVar(value=f"{CAP_VMAX_RPS:g}")
+        self.var_amax_rps2 = tk.StringVar(value=f"{CAP_AMAX_RPS2:g}")
         self.var_limits_hint = tk.StringVar(value="")
-        self.var_plan_mode = tk.StringVar(value=self.PLAN_FIT_LABEL)
+        self.var_plan_mode = tk.StringVar(value=self.PLAN_FAST_LABEL)
         self.var_bu_truoc = tk.BooleanVar(value=False)
         self.var_view_frame = tk.StringVar(value="reading")
         self.var_ket_luan = tk.StringVar(
@@ -399,7 +401,7 @@ class AppTichHop:
         step_tips = {
             1: "Bước 1: Nhập chuỗi chữ tiếng Việt (không ký tự đặc biệt) và chiều cao chữ a/o (10..120 mm).",
             2: "Bước 2: Ghép quỹ đạo trong RAM theo QĐ 31/2002 và kiểm tra IK/tầm với robot.",
-            3: "Bước 3: Lập lịch vận tốc/gia tốc và kiểm tra an toàn trước khi chạy (Timer4 <= 29.000 đoạn).",
+            3: "Bước 3: Lập lịch tối ưu TOPP theo giới hạn STM32, truyền hàng đợi 16 ô (bỏ trần cũ 29k), 0 lỗi MOVE.",
             4: "Bước 4: Mô phỏng 3 chế độ (KHONG, LQR, LQG) để xem mức giảm rung & sai số đầu bút.",
             5: "Bước 5: Xuất file Excel (.xlsx cấu trúc QUY_DAO 7 cột) khi cần lưu quỹ đạo hoặc bộ 34 ký tự.",
         }
@@ -525,7 +527,7 @@ class AppTichHop:
 
         self.btn_kiem_kha_thi = ttk.Button(grp_btn, text="Kiểm tra khả thi", command=self.on_kiem_tra_kha_thi)
         self.btn_kiem_kha_thi.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 3))
-        self._add_tooltip(self.btn_kiem_kha_thi, "Bước 3: Lập lịch quỹ đạo và kiểm giới hạn V/A, khớp, Z an toàn, Timer4 <= 29.000 đoạn.")
+        self._add_tooltip(self.btn_kiem_kha_thi, "Bước 3: Lập lịch quỹ đạo và kiểm giới hạn V/A, khớp, Z an toàn, băng thông 460800 & hàng đợi 16 ô.")
 
         self.btn_gui_chay_tab1 = ttk.Button(grp_btn, text="Gửi & chạy", command=self.on_gui_va_chay)
         self.btn_gui_chay_tab1.pack(side=tk.LEFT, fill=tk.X, expand=True)
@@ -616,25 +618,34 @@ class AppTichHop:
 
         preset_row = ttk.Frame(self.frm_adv_body)
         preset_row.grid(row=9, column=0, columnspan=2, sticky=tk.EW, pady=(3, 2))
-        b_gd = ttk.Button(preset_row, text="Mặc định GD (50/10)", command=lambda: self._apply_limit_preset(50.0, 10.0))
+        b_fw = ttk.Button(preset_row, text="Trần STM32 (125/50)", command=lambda: self._apply_limit_preset(CAP_VMAX_RPS, CAP_AMAX_RPS2))
+        b_fw.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 3))
+        self._add_tooltip(b_fw, "Đặt V max = 125 vòng/s (50 000 step/s), A max = 50 vòng/s² (20 000 step/s²) — mặc định cho 'Viết nhanh nhất'.")
+        b_gd = ttk.Button(preset_row, text="GD (50/10)", command=lambda: self._apply_limit_preset(50.0, 10.0))
         b_gd.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 3))
-        self._add_tooltip(b_gd, "Đặt lại V max = 50 vòng/s, A max = 10 vòng/s² đúng mặc định giao diện STM32.")
-        b_c4 = ttk.Button(preset_row, text="Mức C4 (50/50)", command=lambda: self._apply_limit_preset(50.0, 50.0))
+        self._add_tooltip(b_gd, "Đặt V max = 50 vòng/s, A max = 10 vòng/s² đúng mặc định cũ giao diện STM32.")
+        b_c4 = ttk.Button(preset_row, text="C4 (50/50)", command=lambda: self._apply_limit_preset(50.0, 50.0))
         b_c4.pack(side=tk.LEFT, fill=tk.X, expand=True)
-        self._add_tooltip(b_c4, "Đặt V max = 50 vòng/s, A max = 50 vòng/s² (mức thử nghiệm C4).")
+        self._add_tooltip(b_c4, "Đặt V max = 50 vòng/s, A max = 50 vòng/s² (mức đối chiếu C4).")
 
         ttk.Label(self.frm_adv_body, text="Bộ lập lịch:").grid(row=10, column=0, sticky=tk.W, pady=2)
         self.cmb_plan_mode = ttk.Combobox(
             self.frm_adv_body,
             textvariable=self.var_plan_mode,
-            values=(self.PLAN_FIT_LABEL, self.PLAN_EXCEL_LABEL, self.PLAN_TOPP_LABEL),
+            values=(
+                self.PLAN_FAST_LABEL,
+                self.PLAN_SMOOTH_LABEL,
+                self.PLAN_FIT_LABEL,
+                self.PLAN_EXCEL_LABEL,
+                self.PLAN_TOPP_LABEL,
+            ),
             state="readonly",
-            width=24,
+            width=26,
         )
         self.cmb_plan_mode.grid(row=10, column=1, sticky=tk.EW, padx=(6, 0), pady=2)
         self._add_tooltip(
             self.cmb_plan_mode,
-            "Chọn bộ lập lịch quỹ đạo: mặc định 'fit_timing' (an toàn nhất); chọn 'TOPP' nếu muốn rút ngắn số đoạn Timer4 (rung cao hơn).",
+            "Chọn bộ lập lịch quỹ đạo: mặc định 'Viết nhanh nhất (TOPP)'; lựa chọn thứ 2 'Êm hơn (TOPP + S-curve)' giảm giật/rung; 'fit_timing'/'excel_cycle' để đối chiếu cũ.",
         )
 
         self.chk_bu_truoc = ttk.Checkbutton(
@@ -1791,20 +1802,22 @@ class AppTichHop:
                 st = "ĐẠT" if kh.ok else "KHÔNG ĐẠT"
                 seg_txt = f"{kh.n_segments}>{t4_lim}" if kh.n_segments > 0 else f">{t4_lim}"
                 self.var_banner_kh.set(
-                    f"Khả thi: {st} — VƯỢT TIMER4 ({seg_txt}, gợi ý chọn TOPP)"
+                    f"Khả thi: {st} — VƯỢT {seg_txt} (gợi ý 'Viết nhanh nhất')"
                 )
                 kh_color = "#B91C1C"
             else:
                 st = "ĐẠT" if kh.ok else "KHÔNG ĐẠT"
                 n_ph = int((kh.info or {}).get("so_phan", 1) or 1)
+                hs_em = (kh.info or {}).get("he_so_nhanh_vs_em")
+                em_tag = f" | nhanh hơn ×{float(hs_em):.1f} so với chế độ êm" if hs_em else ""
                 if n_ph > 1:
                     max_mv_p = int((kh.info or {}).get("max_segments_phan", kh.n_segments))
                     self.var_banner_kh.set(
-                        f"Khả thi: {st} ({n_ph} phần, max {max_mv_p} MOVE/phần ≤ 29.000 | viết {kh.thoi_gian_viet_s:.1f}s / tổng {kh.duration_s:.1f}s)"
+                        f"Khả thi: {st} ({n_ph} phần, max {max_mv_p} MOVE/phần | viết {kh.thoi_gian_viet_s:.1f}s / dự kiến {kh.duration_s:.1f}s{em_tag})"
                     )
                 else:
                     self.var_banner_kh.set(
-                        f"Khả thi: {st} ({kh.n_segments} MOVE | viết {kh.thoi_gian_viet_s:.1f}s / tổng {kh.duration_s:.1f}s)"
+                        f"Khả thi: {st} ({kh.n_segments} MOVE | viết {kh.thoi_gian_viet_s:.1f}s / dự kiến {kh.duration_s:.1f}s{em_tag})"
                     )
                 kh_color = "#15803D" if kh.ok else "#B91C1C"
         if getattr(self, "lbl_banner_kh", None) is not None:
@@ -1885,17 +1898,21 @@ class AppTichHop:
             kh = self.ke_hoach
             entries.append(("-" * 38, False))
             entries.append((f"Khả thi: {'ĐẠT' if kh.ok else 'KHÔNG ĐẠT'} ({kh.che_do_lap_lich}, dt={kh.dt_us_thuc_te / 1000.0:g} ms)", not kh.ok))
-            entries.append((f"Lập lịch: {kh.n_points} điểm | {kh.n_segments} khung MOVE (28B)", bool(kh.info.get("vuot_timer4"))))
+            entries.append((f"Lập lịch: {kh.n_points} điểm | {kh.n_segments} khung MOVE (28B, queue 16 ô)", bool(kh.info.get("vuot_timer4"))))
             cac_phan_info = (kh.info or {}).get("cac_phan") or []
             if len(cac_phan_info) > 1 or bool((kh.info or {}).get("chia_phan_tu_dong")):
                 mv_list = [int(p.get("so_move", 0)) for p in cac_phan_info]
                 dts_ms = [float(d) / 1000.0 for d in ((kh.info or {}).get("cac_dt_us") or [kh.dt_us_thuc_te])]
                 entries.append((
-                    f"Chia phần an toàn (nhấc bút): {len(cac_phan_info)} phần | max {kh.info.get('max_segments_phan', kh.n_segments)} MOVE/phần ≤ 29.000 | dt={dts_ms} ms | MOVE/phần={mv_list}",
+                    f"Chia phần (nhấc bút): {len(cac_phan_info)} phần | max {kh.info.get('max_segments_phan', kh.n_segments)} MOVE/phần | dt={dts_ms} ms | MOVE/phần={mv_list}",
                     False,
                 ))
             entries.append((f"Giới hạn: V={kh.v_max_rps:g} vòng/s ({max(kh.max_rate)} step/s), A={kh.a_max_rps2:g} vòng/s² ({max(kh.max_accel)} step/s²)", False))
-            entries.append((f"Tổng thời gian: {kh.duration_s:.2f} s", False))
+            entries.append((f"Thời gian dự kiến: {kh.duration_s:.2f} s", False))
+            hs_em = (kh.info or {}).get("he_so_nhanh_vs_em")
+            t_em = (kh.info or {}).get("thoi_gian_che_do_em_s")
+            if hs_em and t_em:
+                entries.append((f"  - Nhanh hơn ×{float(hs_em):.2f} so với chế độ êm (S-curve: {float(t_em):.2f} s)", False))
             entries.append((f"  - Thời gian viết (bút xuống): {kh.thoi_gian_viet_s:.2f} s", False))
             entries.append((
                 f"  - Thời gian di chuyển: {kh.thoi_gian_di_chuyen_s:.2f} s "
@@ -1903,12 +1920,20 @@ class AppTichHop:
                 False,
             ))
             entries.append((f"  - Pha d1 / d2 / d3: {kh.phase_durations_s[0]:.2f} / {kh.phase_durations_s[1]:.2f} / {kh.phase_durations_s[2]:.2f} s", False))
+            bt_m = (kh.info or {}).get("bang_thong") or {}
+            if bt_m:
+                entries.append((
+                    f"UART {bt_m.get('baudrate', 460800)} baud: TX {bt_m.get('tx_util_pct')}% | RX(m2) {bt_m.get('rx_util_pct_mode2')}% | Q16 underrun={bt_m.get('q16_underrun')}, overflow={bt_m.get('q16_overflow')}",
+                    not bool(bt_m.get("ok", True)),
+                ))
+            orc_m = (kh.info or {}).get("oracle_c") or {}
+            if orc_m.get("available"):
+                entries.append((f"Oracle C move_oracle.dll: {orc_m.get('so_loi', 0)} lỗi MOVE", not bool(orc_m.get("ok", True))))
             entries.append((f"Bù trước biến dạng: {'BẬT' if kh.bu_truoc else 'TẮT'}", False))
             for iss in kh.issues:
                 entries.append((f"[LỖI] {iss}", True))
             for warn in kh.warnings:
-                is_t4 = "Timer4" in warn or "TOPP" in warn
-                entries.append((f"[CẢNH BÁO{' TIMER4' if is_t4 else ''}] {warn}", is_t4))
+                entries.append((f"[CẢNH BÁO] {warn}", False))
         self.txt_ghep_info.delete("1.0", tk.END)
         for text_line, is_red in entries:
             if is_red:
@@ -2000,7 +2025,11 @@ class AppTichHop:
             v_rps = float(vals["vmax_rps"])
             a_rps2 = float(vals["amax_rps2"])
             plan_sel = self.var_plan_mode.get()
-            if plan_sel == self.PLAN_EXCEL_LABEL:
+            if plan_sel == self.PLAN_FAST_LABEL:
+                che_do = "viet_nhanh_nhat"
+            elif plan_sel == self.PLAN_SMOOTH_LABEL:
+                che_do = "em_hon"
+            elif plan_sel == self.PLAN_EXCEL_LABEL:
                 che_do = "excel_cycle"
             elif plan_sel == self.PLAN_TOPP_LABEL:
                 che_do = "topp_thu_nghiem"
@@ -2091,9 +2120,9 @@ class AppTichHop:
             reasons_3 = list(kh.issues) if kh is not None and kh.issues else ["Lập lịch thất bại."]
             remedies_3: List[str] = []
             if kh is not None and kh.info.get("vuot_timer4"):
-                remedies_3.append("Số đoạn vượt 29.000 (Timer4): hãy mở 'Nâng cao' chọn bộ lập lịch TOPP hoặc viết chuỗi ngắn hơn.")
+                remedies_3.append("Hãy mở 'Nâng cao' chọn bộ lập lịch 'Viết nhanh nhất' hoặc viết chuỗi ngắn hơn.")
             else:
-                remedies_3.append("Mở 'Nâng cao' đưa V/A về mặc định 50/10, hoặc giảm chiều cao chữ.")
+                remedies_3.append("Mở 'Nâng cao' kiểm tra lại V/A hoặc chọn bộ lập lịch 'Êm hơn'.")
             self._set_step_status(3, "fail")
             self._set_step_status(4, "idle")
             txt = f"KHÔNG ĐẠT (Bước 3 — Khả thi): {'; '.join(reasons_3)}\nCách sửa: {' '.join(remedies_3)}"
@@ -2124,15 +2153,21 @@ class AppTichHop:
         )
         n_ph = int((kh.info or {}).get("so_phan", 1) or 1)
         part_txt = (
-            f"chia {n_ph} phần (max {kh.info.get('max_segments_phan', kh.n_segments)} MOVE/phần ≤ 29.000, dt={(kh.dt_us_thuc_te / 1000.0):g} ms)"
+            f"chia {n_ph} phần (max {kh.info.get('max_segments_phan', kh.n_segments)} MOVE/phần, dt={(kh.dt_us_thuc_te / 1000.0):g} ms)"
             if n_ph > 1
-            else f"{kh.n_segments} MOVE"
+            else f"{kh.n_segments} MOVE (dt={(kh.dt_us_thuc_te / 1000.0):g} ms)"
         )
-        t4_warn = " (Lưu ý: vượt 29.000 đoạn Timer4, nên chọn TOPP khi chạy thật)" if kh.info.get("vuot_timer4") else ""
+        hs_em = (kh.info or {}).get("he_so_nhanh_vs_em")
+        t_em = (kh.info or {}).get("thoi_gian_che_do_em_s")
+        nhanh_txt = (
+            f" — nhanh hơn ×{float(hs_em):.2f} so với chế độ êm ({float(t_em):.1f}s)"
+            if (hs_em and t_em)
+            else ""
+        )
         txt = (
             f"ĐẠT TOÀN BỘ (XLA {ver}): '{qd.meta.get('chuoi', '')}' (a={qd.meta.get('co_chu_mm'):g} mm) — "
-            f"{part_txt}, viết {kh.thoi_gian_viet_s:.1f}s / tổng {kh.duration_s:.1f}s. "
-            f"{sim_note}.{t4_warn}\n"
+            f"{part_txt}, viết {kh.thoi_gian_viet_s:.1f}s / dự kiến {kh.duration_s:.1f}s{nhanh_txt}. "
+            f"{sim_note}.\n"
             f"Bước tiếp theo: Bấm 'Xuất Excel...' để lưu file hoặc sang Tab 2/3 để kiểm tra chi tiết (đang GIẢ LẬP - an toàn)."
         )
         self._set_ket_luan("ok", txt)
@@ -2142,6 +2177,8 @@ class AppTichHop:
             "ver": ver,
             "n_segments": kh.n_segments,
             "duration_s": kh.duration_s,
+            "he_so_nhanh_vs_em": hs_em,
+            "thoi_gian_che_do_em_s": t_em,
             "tcp_rms_khong_mm": rms_0,
             "tcp_rms_lqg_mm": rms_q,
             "text": txt,

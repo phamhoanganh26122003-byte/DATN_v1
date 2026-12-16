@@ -98,23 +98,26 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
             qd = tao_quy_dao("A", co_chu_mm=40.0)
             kh = kiem_tra_quy_dao(qd, bu_truoc=False)
             self.assertTrue(kh.ok, f"Kế hoạch thất bại: {kh.issues}")
-            self.assertEqual(kh.che_do_lap_lich, "fit_timing")
-            self.assertGreaterEqual(kh.dt_us_thuc_te, 20000)
+            self.assertEqual(kh.che_do_lap_lich, "viet_nhanh_nhat")
+            self.assertGreaterEqual(kh.dt_us_thuc_te, 10000)
             self.assertLessEqual(kh.dt_us_thuc_te, 60000)
             self.assertEqual(kh.dt_us_thuc_te % 10, 0)
-            self.assertLessEqual(int((kh.info or {}).get("max_segments_phan", kh.n_segments)), 29000)
             self.assertFalse(bool((kh.info or {}).get("vuot_timer4")))
-            self.assertGreater(kh.thoi_gian_viet_s, 10.0)
-            self.assertGreater(kh.thoi_gian_di_chuyen_s, 1.0)
+            self.assertTrue(bool(((kh.info or {}).get("bang_thong") or {}).get("ok")))
+            self.assertEqual(int(((kh.info or {}).get("oracle_c") or {}).get("so_loi", 0)), 0)
+            self.assertGreater(kh.thoi_gian_viet_s, 0.5)
+            self.assertGreater(kh.thoi_gian_di_chuyen_s, 0.1)
             self.assertAlmostEqual(
                 kh.thoi_gian_viet_s + kh.thoi_gian_di_chuyen_s, kh.duration_s, delta=0.05
             )
             self.assertEqual(len(kh.prepacked_payloads), kh.n_segments)
             self.assertTrue(all(len(p) == 28 for p in kh.prepacked_payloads))
 
-            # Mốc đối chiếu theo phiên bản XLA mặc định (V42.4=111.12s, V42.5=244.74s) với delta=0.05 (không nới)
+            # Mốc đối chiếu fit_timing theo phiên bản XLA mặc định (V42.4=111.12s, V42.5=244.74s) với delta=0.05 (không nới)
             qd_c4 = tao_quy_dao("A", co_chu_mm=40.0, cfg={"ti_le_chu_viet": False})
-            kh_c4 = kiem_tra_quy_dao(qd_c4, v_max_rps=50.0, a_max_rps2=50.0, bu_truoc=False)
+            kh_c4 = kiem_tra_quy_dao(
+                qd_c4, v_max_rps=50.0, a_max_rps2=50.0, bu_truoc=False, che_do_lap_lich="fit_timing"
+            )
             self.assertTrue(kh_c4.ok)
             ver_c4 = qd_c4.meta["phien_ban_xu_ly_anh"]
             expected_d2_s = 111.12 if ver_c4 == "V42.4" else 244.74
@@ -262,9 +265,11 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
             self.assertEqual(ui.var_ctrl_mode.get(), 0)
             self.assertEqual(ui.var_ctrl_ap_dung.get(), 0)
             self.assertEqual(ui.var_baud.get(), "460800")
-            self.assertEqual(ui.var_vmax_rps.get(), "50")
-            self.assertEqual(ui.var_amax_rps2.get(), "10")
-            self.assertEqual(ui.var_plan_mode.get(), ui.PLAN_FIT_LABEL)
+            self.assertEqual(ui.var_vmax_rps.get(), "125")
+            self.assertEqual(ui.var_amax_rps2.get(), "50")
+            self.assertEqual(ui.var_plan_mode.get(), ui.PLAN_FAST_LABEL)
+            self.assertIn(ui.PLAN_SMOOTH_LABEL, list(ui.cmb_plan_mode["values"]))
+            self.assertIn(ui.PLAN_FIT_LABEL, list(ui.cmb_plan_mode["values"]))
             self.assertIn(ui.PLAN_TOPP_LABEL, list(ui.cmb_plan_mode["values"]))
             self.assertTrue(hasattr(ui, "var_he_so_rong"))
             self.assertEqual(ui.var_gains_profile.get(), ui.GAINS_V2_LABEL)
@@ -400,7 +405,9 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
         try:
             ui = AppTichHop(root, raise_errors=True)
             ui.quy_dao = qd
-            ui.ke_hoach = kiem_tra_quy_dao(qd, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02, bu_truoc=False)
+            ui.ke_hoach = kiem_tra_quy_dao(
+                qd, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02, bu_truoc=False, che_do_lap_lich="fit_timing"
+            )
             self.assertTrue(ui.ke_hoach.ok)
             if version == "V42.5":
                 kh = ui.ke_hoach

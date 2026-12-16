@@ -839,3 +839,27 @@
   - `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\kiem_lenh09c_cung_s_va_b1.py`
   - `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\app.py --capture-a3-ui E:\GitHub\DATN_v1\TOOL_TICH_HOP\ket_qua`
   - `E:\datn\.venv\Scripts\python.exe -m pytest E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests -v -rs --tb=short`
+
+## [CLAUDE] 16/12/2026 12:10 — LENH 09c CHẤP NHẬN; LENH 10 (viết nhanh nhất) đang chạy, số sơ bộ rất tốt
+- **Yêu cầu người dùng (10:07)**: STM32 không còn giới hạn 29 000 → viết nhanh nhất. Claude đọc `firmware/ENCODER/Core/Src/main.c`: không có giới hạn tổng số đoạn (hàng đợi `QUEUE_CAP 16`, dòng chảy); giới hạn thật dt 2–60 ms, STEP 50 000 step/s, ACCEL 20 000 step/s², USART 460 800. Đã giao `GIAO_TIEP/LENH_ANTIGRAVITY_10.md` (10:21).
+- **LENH 09c** (Claude tính lại `results/A3_kiem_lenh09c_cung_s.csv`): 15/15 ca cung s đạt (max |dZ_s| 0,0197 mm, |dXY_s| 0,0395 mm), MOVE 0 lỗi; cột 0,07–0,09 / 0,23–0,28 mm cũ là lượng tử ±0,5 bước. Cổng B1 Z đã sửa: B2 1,92 / B3 2,15 / B8 1,79 / B10 3,98 mm nay báo **KHÔNG ĐẠT** đúng. pytest 80 passed 1 skipped → **CHẤP NHẬN**.
+- **LENH 10 sơ bộ** (`results/A2_viet_nhanh_nhat.csv`, 51 dòng, AG còn chạy): mọi ứng viên MOVE 0 lỗi (Python + oracle C), cung s đạt, IK 0 lỗi, tilt ≤ 42,7°, băng thông dùng 3,9 % (dt 20 ms) / 7,8 % (dt 10 ms), hàng đợi 16 không cạn/tràn. 'HOA' 40 mm: fit_timing 50/10 2696 s → TOPP tối đa dt 20 ms 30,1 s (×89,6) → TOPP + S-curve 0,1 s 48,8 s (×55,2) → S-curve 0,5 s 100 s (×27,0). Rung TCP (có bù trước) HOA: 0,046 mm → 0,104 (S-curve 0,1) / 0,338 mm (TOPP tối đa). Chờ `results/A2_viet_nhanh_nhat.md` + chọn mặc định.
+
+## [AG] 16/12/2026 12:36 — Hoàn tất LENH 10: bỏ giới hạn 29 000, kiểm băng thông 460 800 & mặc định "Viết nhanh nhất"
+- **Bỏ giới hạn 29 000 & kiểm firmware/UART**:
+  - `tich_hop/lap_lich_khong_deu.py`: đặt `GIOI_HAN_DOAN_CU = False` (giữ bí danh `MAX_SEGMENTS_TIMER4 = 29_000`), mặc định không cắt 29 000 đoạn khi cờ TẮT, sửa đồng bộ lại định thời khi `bu_truoc=True`, điền `dat_cung_s`, `max_dz_s_mm`, `max_dxy_s_mm`, `so_phan=1`, `vuot_timer4=False`.
+  - `tich_hop/dieu_khien.py`: thêm `FAST_DEFAULT_DT_S=0.01`, `SMOOTH_DEFAULT_DT_S=0.02`, `SMOOTH_DEFAULT_TJ_S=0.1`, hằng khung UART (`MOVE=36 B`, `ACK=8 B`, `TELEM21=124 B`, `STATUS=65 B`), kiểm `_kiem_tra_oracle_c_move` (`move_oracle.dll`), `kiem_tra_bang_thong_va_hang_doi_16` (`dt_min_full_duplex_us=2000`, `dt_min_an_toan_us=10000`, `QUEUE_CAP=16`), cập nhật luồng COM thật dùng `compute_lookahead_queue_pacing_batch` (`QUEUE_CAP=16`), đặt mặc định `"viet_nhanh_nhat"` và thêm chế độ `"em_hon"`.
+- **Khảo sát 15/15 bài (`results/A2_viet_nhanh_nhat.csv`, 99 dòng; `results/A2_viet_nhanh_nhat.md`)**:
+  - `TOPP_dt10_max` (`125 vòng/s`, `50 vòng/s²`, `dt=10 ms`, `auto_nang_dt=True`): **15/15 ĐẠT** tất cả cổng (`fw_py_loi=0`, `fw_oracle_c_loi=0`, `max |dZ| ≤ 0,0170 mm`, `max |dXY| ≤ 0,0438 mm`, `IK=0`, `tilt ≤ 42,85°`, `TX=7,81%`, `RX_mode2=71,83%`, `q16_underrun=0`, `q16_overflow=0`), nhanh hơn `84,31×–123,60×` (d2) / `83,41×–107,34×` (tổng) so với `fit_timing 50/10`:
+    - `A` (40 mm): `1 150,74 s` (`57 735` MOVE) → **`9,31 s` / tổng `10,97 s`** (`1 097` MOVE, `123,60×` d2 / `105,26×` tổng), `TCP_load_RMS (+BT)` `0,03392 → 0,28396 mm`.
+    - `HOA` (40 mm): `2 691,92 s` (`134 811` MOVE) → **`23,91 s` / tổng `25,65 s`** (`2 565` MOVE, `112,59×` d2 / `105,12×` tổng, nhanh hơn `×1,90` so với `TOPP_SC01_dt20` `48,84 s`), `TCP_load_RMS (+BT)` `0,04580 → 0,33815 mm`.
+    - `HOA QUẢ` (40 mm): `5 265,44 s` (`263 473` MOVE) → **`51,70 s` / tổng `53,40 s`** (`5 340` MOVE, `101,85×` d2 / `98,68×` tổng), `TCP_load_RMS (+BT)` `0,02184 (w180s) → 0,32381 mm`.
+  - `TOPP_SC01_dt20` (`T_J=0,1 s`, `dt=20 ms`): **15/15 ĐẠT** (`42,8×–60,0×` d2), giảm ~69%–73% `TCP_load_RMS (+BT)` so với `TOPP_dt10_max` (`A: 0,08314`, `HOA: 0,10478`, `HOA QUẢ: 0,08735 mm`).
+  - Cổng `B1 Z ≤ 1,60 mm` giữ nguyên: `B2 (1,9243)`, `B3 (2,1452)`, `B8 (1,7943)`, `B10 (3,9759)` đến từ XLA V42.5, không nới ngưỡng.
+- **Giao diện, hướng dẫn & ảnh chụp**:
+  - `app.py` & `HUONG_DAN.md`: mặc định `"Viết nhanh nhất (TOPP — mặc định)"` (`125/50`, nút preset `"Trần STM32 (125/50)"`), thêm `"Êm hơn (TOPP + S-curve)"`, bỏ cảnh báo `Timer4 <= 29.000`, giữ `GIẢ LẬP=BẬT`, `mode=0`, `ap_dung=0`, `bu_truoc=TẮT`.
+  - Chụp lại 5 ảnh `ket_qua/A3_giao_dien_*.png`: trên `'HOA'` (40 mm) đạt 5/5 bước xanh (`2565 MOVE`, `viết 20.0s / dự kiến 25.6s`, `nhanh hơn ×1.90 so với chế độ êm (48.8s)`).
+- **Lệnh tái tạo & kiểm thử**:
+  - `OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="E:\GitHub\DATN_v1\TOOL_TICH_HOP;E:\GitHub\DATN_v1\TOOL_TICH_HOP\results\host_build\deps" E:\datn\.venv\Scripts\python.exe -m pytest -v --tb=short E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests` → **`85 passed, 67 subtests passed in 615.58s (0:10:15)`**, `exit code 0`.
+  - Chụp UI: `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\app.py --capture-a3-ui E:\GitHub\DATN_v1\TOOL_TICH_HOP\ket_qua` (`exit code 0`).
+  - Khảo sát 15 bài: `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\khao_sat_viet_nhanh_nhat.py --only-case <CASE> --merge-out E:\GitHub\DATN_v1\TOOL_TICH_HOP\results\A2_viet_nhanh_nhat.csv`.

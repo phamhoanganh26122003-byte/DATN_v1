@@ -41,6 +41,9 @@ from .quy_dao import QuyDao
 
 # Cờ cấu hình mặc định TẮT theo đúng ràng buộc LENH_ANTIGRAVITY_07
 CHO_PHEP_LAP_LICH_KHONG_DEU: bool = False
+# Cờ di sản giới hạn 29 000 đoạn (Timer4 cũ) — mặc định TẮT theo LENH_ANTIGRAVITY_10
+# vì firmware STM32H723 dùng hàng đợi vòng QUEUE_CAP=16 truyền dạng dòng chảy.
+GIOI_HAN_DOAN_CU: bool = False
 
 MAX_POINTS_LIMIT: int = 100_000
 MAX_SEGMENTS_TIMER4: int = 29_000
@@ -832,7 +835,7 @@ def lap_ke_hoach_khong_deu(
     bu_truoc: bool = False,
     part_index: Optional[int] = None,
     auto_nang_dt: bool = True,
-    max_segments_file: int = MAX_SEGMENTS_TIMER4,
+    max_segments_file: Optional[int] = None,
     v_giay_max_mm_s: Optional[float] = None,
     t_giat_s: Optional[float] = None,
 ) -> KeHoachChay:
@@ -874,9 +877,15 @@ def lap_ke_hoach_khong_deu(
         a_rps2_eff = float(max(accels)) / MOTOR_STEP_PULSES_PER_REV
 
     dt_us_req = int(round(float(dt_s) * 1_000_000.0))
+    max_seg_eff = (
+        (MAX_SEGMENTS_TIMER4 if GIOI_HAN_DOAN_CU else 0)
+        if max_segments_file is None
+        else int(max_segments_file)
+    )
     info: Dict[str, Any] = {
         "che_do_lap_lich": "lap_lich_khong_deu",
         "limits_source": LIMITS_SOURCE,
+        "gioi_han_doan_cu": bool(GIOI_HAN_DOAN_CU),
     }
     issues: List[str] = []
     warnings: List[str] = []
@@ -926,8 +935,8 @@ def lap_ke_hoach_khong_deu(
         try:
             d1_pts, _ = traj._quintic_transition(home, q_d2[0], SCALES_STEP_PER_DEG, rates, accels, dt_try)
             max_pts_d2 = MAX_POINTS_LIMIT - len(d1_pts) - 50
-            if auto_nang_dt and max_segments_file > 0 and dt_try != cand_dt_us[-1]:
-                max_pts_d2 = min(max_pts_d2, max(100, max_segments_file - len(d1_pts) - 40))
+            if auto_nang_dt and max_seg_eff > 0 and dt_try != cand_dt_us[-1]:
+                max_pts_d2 = min(max_pts_d2, max(100, max_seg_eff - len(d1_pts) - 40))
             d2_pts, pd_d2, d2_info = lap_lich_d2_khong_deu(
                 q_d2,
                 pd_raw,
@@ -955,7 +964,7 @@ def lap_ke_hoach_khong_deu(
 
             n_segs_total = len(cand_pts) - 1
             if auto_nang_dt and dt_try != cand_dt_us[-1]:
-                if len(cand_pts) > MAX_POINTS_LIMIT or (max_segments_file > 0 and n_segs_total > max_segments_file):
+                if len(cand_pts) > MAX_POINTS_LIMIT or (max_seg_eff > 0 and n_segs_total > max_seg_eff):
                     continue
 
             checked_raw = cand_pts
@@ -1025,10 +1034,28 @@ def lap_ke_hoach_khong_deu(
             points_goc = np.column_stack(
                 [t_new] + [np.interp(t_new * t_scale, t_arr, points_goc[:, j]) for j in range(1, 7)]
             )
+            if but_xuong_planned is not None and len(but_xuong_planned) == len(t_arr):
+                but_xuong_planned = (
+                    np.interp(t_new * t_scale, t_arr, but_xuong_planned.astype(np.float64)) > 0.5
+                )
+            r_len = len(t_new) / max(len(t_arr), 1)
+            n1_n = max(1, int(round(phase_points[0] * r_len)))
+            n3_n = max(1, int(round(phase_points[2] * r_len)))
+            n2_n = max(1, len(t_new) + 2 - n1_n - n3_n)
+            phase_points = (n1_n, n2_n, n3_n)
+            phase_durations_s = tuple(float(x) / max(t_scale, 1e-9) for x in phase_durations_s)  # type: ignore[assignment]
+            dt_arr_new = np.diff(points[:, 0])
+            if len(dt_arr_new):
+                dt_us_used = int(round(float(np.median(dt_arr_new)) * 1_000_000.0))
+                dt_us_thuc_te = dt_us_used
             du_rad = np.radians(points[:, 1:7] - points_goc[:, 1:7])
             warnings.append(
                 f"Đã giãn nhẹ thời gian sau bù trước ({float(t_arr[-1]):.1f}s -> {float(t_new[-1]):.1f}s) để thỏa giới hạn bước."
             )
+        q_min_chk = np.asarray(ts_mod.Q_MIN_DO, dtype=np.float64)
+        q_max_chk = np.asarray(ts_mod.Q_MAX_DO, dtype=np.float64)
+        if np.any(points[:, 1:7] < q_min_chk - 1e-6) or np.any(points[:, 1:7] > q_max_chk + 1e-6):
+            issues.append("Góc sau bù trước biến dạng vượt giới hạn hành trình khớp")
     else:
         points = points_goc.copy()
 
@@ -1065,9 +1092,24 @@ def lap_ke_hoach_khong_deu(
         accel_limit_hz_s=accels,
         kiem_tra_dung_cuoi=True,
     )
+    nu_meta = info.get("non_uniform") or {}
+    dz_s = float(nu_meta.get("max_dz_but_xuong_mm", 0.0) or 0.0)
+    dxy_s = float(nu_meta.get("max_dxy_but_xuong_mm", 0.0) or 0.0)
     info["kiem_2a_fw"] = kq_2a_fw.to_dict()
     info["kiem_2a_pc"] = kq_2a_pc.to_dict()
-    info["timer4_ok"] = len(segments) <= MAX_SEGMENTS_TIMER4
+    info["so_phan"] = 1
+    info["max_segments_phan"] = int(len(segments))
+    info["max_dz_s_mm"] = dz_s
+    info["max_dxy_s_mm"] = dxy_s
+    info["dat_cung_s"] = bool(dz_s <= PEN_DOWN_DZ_TOL_MM and dxy_s <= PEN_DOWN_DXY_TOL_MM)
+    if GIOI_HAN_DOAN_CU:
+        info["timer4_ok"] = len(segments) <= MAX_SEGMENTS_TIMER4
+        info["vuot_timer4"] = len(segments) > MAX_SEGMENTS_TIMER4
+        info["max_segments_timer4"] = int(MAX_SEGMENTS_TIMER4)
+    else:
+        info["timer4_ok"] = True
+        info["vuot_timer4"] = False
+        info["max_segments_timer4"] = 0
 
     if not kq_2a_fw.ok:
         issues.append(f"Lỗi 2a firmware ({kq_2a_fw.so_loi} lỗi): {kq_2a_fw.loi_dau_tien}")
