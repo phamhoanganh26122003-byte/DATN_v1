@@ -171,7 +171,12 @@ def mo_phong_3_che_do(
  else:
   dist = None
 
- forcing = np.ascontiguousarray(-(ar @ M.T + vr * np.asarray(bl) + rel @ G.T), dtype=np.float64)
+ _bl_arr = np.asarray(bl, dtype=np.float64)
+ forcing = np.empty((n, 6), dtype=np.float64)
+ for _s0 in range(0, n, 65536):
+  _s1 = min(_s0 + 65536, n)
+  forcing[_s0:_s1] = -(ar[_s0:_s1] @ M.T + vr[_s0:_s1] * _bl_arr + rel[_s0:_s1] @ G.T)
+ del ar
  pd = np.ones(n, bool) if but_xuong is None else np.interp(grid, tt, np.asarray(but_xuong, float)) > .5
  pd_u8 = np.ascontiguousarray(pd, dtype=np.uint8)
  pd_count = int(pd.sum())

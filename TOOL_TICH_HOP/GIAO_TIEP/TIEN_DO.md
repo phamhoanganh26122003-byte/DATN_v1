@@ -816,3 +816,26 @@
     - `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\kiem_lenh09b_5_buoc.py`
     - `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\app.py --capture-a3-ui E:\GitHub\DATN_v1\TOOL_TICH_HOP\ket_qua`
     - `E:\datn\.venv\Scripts\python.exe -m pytest E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests -v -rs --tb=short` (đủ biến Tk Python 3.14, OpenBLAS=1, PYTHONPATH=`results/host_build/deps`).
+
+## [CLAUDE] 16/12/2026 08:41 — LENH 08c CHẤP NHẬN; LENH 09b giao diện đạt nhưng 2 chỉ số chưa khớp cổng → 09c
+- (Lịch kiểm 04:35 bị treo chờ cấp quyền máy tới 08:37.)
+- **LENH 08c**: cảnh báo LQG trên tab 3 (chỉ hiện khi LQG xấu hơn KHONG); bảng V/A max theo vi bước (400: 125 vòng/s; 800: 62,5; 1600: 31,25; 3200: 15,625 với STEP_LIMIT 50 000, ACCEL 20 000); LQR ở 800 không nhiễu: TCP −0,6 … −1,6 %, PSD max không đổi; pytest 79 passed 1 skipped → **CHẤP NHẬN**.
+- **LENH 09b**: ảnh `A3_giao_dien_luong_1_nut.png` với 'HOA' mặc định đủ 5 bước xanh, bảng kiểm toán V42.5 có số (B1 xy 0,097/0,506; B3x 0,000/0,009°; ĐẠT), khung đồ thị ôm chữ 1:1; pytest 80 passed (AG). `results/A3_kiem_lenh09b_da_phan.csv`: 14/14 đạt 5 bước, MOVE 0 lỗi, mọi phần ≤ 28 613 MOVE.
+- **Chưa chấp nhận** (Claude tính lại CSV): (1) `max_dZ` 0,070–0,092 mm, `max_dXY` 0,231–0,278 mm ở cả 14 ca > mức 0,02 / 0,05 mm Claude đặt — cần rõ định nghĩa, tính lại theo chỉ số cùng tham số cung s, ưu tiên chia phần ở dt 20 ms nếu dt 60 ms làm sai số tăng; (2) `b1_z_max_mm` B2 1,92 / B3 2,15 / B8 1,79 / B10 3,98 mm > 1,60 mà `dat_v31 = True`; `b1_ax_max_deg` 12–23°. Đã giao LENH 09c.
+- **Ghi nhận cho người dùng**: 'HOA' 40 mm, V42.5, 50/10 mất 1702 s (~28 phút); bài dài 2–2,6 giờ.
+
+## [AG] 16/12/2026 10:50 — Hoàn tất `LENH 09c` (siết cổng cung `s <= 0,02 / 0,05 mm` ưu tiên `dt` nhỏ, sửa cổng `B1 Z <= 1,60 mm` & cập nhật báo cáo)
+- **1. Làm rõ định nghĩa & siết cổng cung `s` (`tich_hop/dieu_khien.py`, `scripts/kiem_lenh09c_cung_s_va_b1.py` -> `results/A3_kiem_lenh09c_cung_s.csv`)**:
+  - Giải thích trong `results/A3_ra_soat_giao_dien.md` mục `6.1`: `max_dZ_mm` (`0,070–0,092 mm`) / `max_dXY_mm` (`0,230–0,278 mm`) ở `A3_kiem_lenh09b_da_phan.csv` là sai số lượng tử bước động cơ nguyên STEP (`±0,5 STEP`, ~`0,217 mm` tại J1/J2, độc lập `dt`), còn cổng `<= 0,020 / 0,050 mm` là `do_sai_so_but_xuong_theo_s` cùng tham số cung `s` chuẩn TOPP (tại `LENH 09b`, `'HOA'` 1 phần `60 ms` có `dz_s = 0,032966 > 0,020 mm`).
+  - Đối chứng `1 phần dt = 20 ms`: chỉ `'A'` chạy được (`57.537` đoạn > trần `29.000`, `dz_s = 0,001987`, `dxy_s = 0,004451 mm`); `'HOA'`, `'HOA QUẢ'`, `B1`, `B10` đều chạm trần nội bộ `> 100.000` mẫu ở `fit_timing`.
+  - Sửa `_lap_lich_fit_timing_da_phan` bỏ nhánh ưu tiên `1 phần 60 ms`, luôn ưu tiên `dt` nhỏ nhất (`20 ms` trước trên thang `20..60 ms`) và kiểm `|dZ_s| <= 0,020 mm`, `|dXY_s| <= 0,050 mm` trên từng phần (chẻ nội nét chỉ khi nét quá gắt: `B3` `1`, `B8` `1`, `B11` `2`). Kết quả **15/15 ca** (`A`, `HOA`, `HOA_QUA`, `B1..B12`) đạt `dat_dieu_khien_cung_s = True` (`max_dz_s <= 0,019721 mm`, `max_dxy_s <= 0,039459 mm`, `max_move_phan <= 28.530 <= 29.000`, `fw_move_loi = 0`; `'HOA'` 40 mm: `3` phần `dt=[20, 25] ms`, `d2 = 1618,83 s`, `max 27.079 MOVE`).
+  - Ghi nhận trên `hybrid:300` `'A'` `50/50`: 1 phần `20 ms` (`33,16 s`) đo thực tế `dZ_s = 0,07764 mm > 0,020 mm` nên bị cổng cung `s` tự chia thành `32` phần (`18,40 s`, `|dZ_s| = 0,0195 mm`, `|dXY_s| = 0,0494 mm`); giữ nguyên cổng không nới và cập nhật kiểm thử `tests/test_a2_dinh_thoi_v425.py:181`.
+- **2. Giải thích & sửa cổng `B1 Z <= 1,60 mm` (`tich_hop/dieu_khien.py`, `app.py:_populate_b1_b3x_table`)**:
+  - Xác nhận `b1_z_max_mm` chính là `evaluate_b1_spline_accuracy` của cổng C6; `LENH 09b` chỉ kiểm `b3x["meets_v31_target"]` nên bỏ sót `B2` (`1,9243 mm`, `B1_ax=22,830°`), `B3` (`2,1452 mm`, `18,261°`), `B8` (`1,7943 mm`, `16,163°`), `B10` (`3,9759 mm`, `12,517°`). Nay đổi cột sang `"Đạt C6/V31"` kiểm đồng thời `B1 Z <= 1,60 mm` & `B3x` -> 4 ca trên báo đúng **`"KHÔNG ĐẠT (B1 Z>1.6)"`**, `B5/B6/B7` (trạm trần `30.000` đoạn `robot_curve`) báo **`"Chưa đủ B1 spline"`**, các ca `'A'`, `'HOA'`, `'HOA QUẢ'`, `B1`, `B4`, `B9`, `B11`, `B12` báo **`"ĐẠT"`**.
+- **3. Tối ưu bộ nhớ, ảnh chụp & kiểm thử**:
+  - Tối ưu đỉnh RAM trong `tich_hop/lqg/mo_phong.py` (chia chunk `forcing` + `del ar`) & `gc.collect()` trước Bước 4 trong `app.py`; chụp lại 5 ảnh `ket_qua/A3_giao_dien_*.png` (đã mở kiểm tra `tab1` & `luong_1_nut` với `'HOA'` `40 mm` đủ 5 bước xanh).
+  - Bổ sung `test_lenh09c_cong_cung_s_va_khong_dat_khi_b1_z_vuot_1p6` trong `tests/test_a3_giao_dien_nguoi_moi.py`. Toàn bộ `pytest` (`results/A3_test_lenh09c_AG.txt`): **`80 passed, 1 skipped, 67 subtests passed in 700.19s`** (`0 failed`, 1 skip tạm thời lỗi nạp `ttk/treeview.tcl` ở `test_lenh09b_...`), và chạy bổ sung trên cùng mã nguồn cho `test_a3_giao_dien_nguoi_moi.py`: **`7 passed in 161.07s`** (`0 failed, 0 skipped`).
+- **4. Lệnh tái tạo**:
+  - `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\kiem_lenh09c_cung_s_va_b1.py`
+  - `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\app.py --capture-a3-ui E:\GitHub\DATN_v1\TOOL_TICH_HOP\ket_qua`
+  - `E:\datn\.venv\Scripts\python.exe -m pytest E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests -v -rs --tb=short`

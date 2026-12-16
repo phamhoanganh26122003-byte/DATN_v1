@@ -178,7 +178,12 @@ class TestA2DinhThoiV425(unittest.TestCase):
 
         kh = kiem_tra_quy_dao(qd_h, v_max_rps=50.0, a_max_rps2=50.0, dt_s=0.02, bu_truoc=False)
         self.assertTrue(kh.ok)
-        self.assertAlmostEqual(kh.phase_durations_s[1], 33.16, delta=0.05)
+        # Sau LENH 09c, 1 phan 20 ms cua hybrid:300 (33.16 s) co dZ_s=0.0776 > 0.020 mm
+        # nen bo chia da phan tu dong chia nho giu sai so cung s <= 0.020/0.050 mm.
+        self.assertTrue(kh.info.get("dat_cung_s"))
+        self.assertLessEqual(float(kh.info.get("max_dz_s_mm", 99.0)), 0.020 + 1e-6)
+        self.assertLessEqual(float(kh.info.get("max_dxy_s_mm", 99.0)), 0.050 + 1e-6)
+        self.assertAlmostEqual(kh.phase_durations_s[1], 18.40, delta=0.05)
 
         nhip_self = tinh_tuong_quan_nhip_viet(qd_goc.xyz_mm, qd_goc.but_xuong, qd_goc.t_s, qd_goc.t_s)
         self.assertAlmostEqual(float(nhip_self["pearson_r"]), 1.0, places=9)

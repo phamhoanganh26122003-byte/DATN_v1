@@ -332,6 +332,18 @@ class TestLenh09AppNguoiMoi(unittest.TestCase):
             )
             self.assertTrue(fw.ok, f"Lỗi MOVE firmware trên 'HOA': {fw.loi_dau_tien}")
 
+            # 1b) LENH 09c: kiểm sai số cung s chuẩn TOPP trên 'HOA' mặc định (<= 0.020 / 0.050 mm)
+            from tich_hop.lap_lich_khong_deu import do_sai_so_but_xuong_theo_s
+
+            assert ui.quy_dao is not None
+            n1, n2, _ = ui.ke_hoach.phase_points
+            i0_d2 = max(0, int(n1) - 1) if n2 > 0 else 0
+            pts_d2 = ui.ke_hoach.points_goc[i0_d2 : i0_d2 + int(n2)]
+            m_s = do_sai_so_but_xuong_theo_s(ui.quy_dao, pts_d2)
+            self.assertLessEqual(float(m_s["max_dz_but_xuong_mm"]), 0.020)
+            self.assertLessEqual(float(m_s["max_dxy_but_xuong_mm"]), 0.050)
+            self.assertTrue(bool((ui.ke_hoach.info or {}).get("dat_cung_s")))
+
             with tempfile.TemporaryDirectory() as td:
                 res_ex = ui.xuat_excel_chuoi_hien_tai(Path(td) / "HOA_40.xlsx")
                 self.assertTrue(res_ex["ok"])
@@ -349,6 +361,56 @@ class TestLenh09AppNguoiMoi(unittest.TestCase):
             self.assertEqual(float(ui.ax_ghep_path.get_aspect()), 1.0)
             x0, x1 = ui.ax_ghep_path.get_xlim()
             self.assertLess(float(x1 - x0), 260.0)
+        finally:
+            root.destroy()
+
+    def test_lenh09c_cong_cung_s_va_khong_dat_khi_b1_z_vuot_1p6(self) -> None:
+        import tkinter as tk
+        from app import AppTichHop
+        from tich_hop.dieu_khien import SCALES_STEP_PER_DEG, kiem_tra_quy_dao, tao_quy_dao_kem_hien_thi
+        from tich_hop.kiem_move_firmware import kiem_tra_points_firmware
+        from tich_hop.lap_lich_khong_deu import do_sai_so_but_xuong_theo_s
+
+        # 1) 'HOA QUẢ' 40 mm mặc định phải ĐẠT đồng thời Timer4 <= 29000, 0 lỗi MOVE, cung s <= 0.02/0.05 mm & B1 Z <= 1.60 mm
+        qd_hq, ht_hq = tao_quy_dao_kem_hien_thi("HOA QUẢ", co_chu_mm=40.0)
+        kh_hq = kiem_tra_quy_dao(qd_hq)
+        self.assertTrue(kh_hq.ok, f"HOA QUẢ phải OK: {kh_hq.issues}")
+        self.assertLessEqual(int((kh_hq.info or {}).get("max_segments_phan", kh_hq.n_segments)), 29000)
+        self.assertTrue(bool((kh_hq.info or {}).get("dat_cung_s")))
+        fw_hq = kiem_tra_points_firmware(
+            kh_hq.points,
+            SCALES_STEP_PER_DEG,
+            step_limit_hz=kh_hq.max_rate,
+            accel_limit_hz_s=kh_hq.max_accel,
+        )
+        self.assertTrue(fw_hq.ok)
+        n1, n2, _ = kh_hq.phase_points
+        i0_d2 = max(0, int(n1) - 1) if n2 > 0 else 0
+        ms_hq = do_sai_so_but_xuong_theo_s(qd_hq, kh_hq.points_goc[i0_d2 : i0_d2 + int(n2)])
+        self.assertLessEqual(float(ms_hq["max_dz_but_xuong_mm"]), 0.020)
+        self.assertLessEqual(float(ms_hq["max_dxy_but_xuong_mm"]), 0.050)
+        self.assertTrue(bool(ht_hq.get("dat_c6_v31")))
+
+        # 2) B10 ('TIẾNG VIỆT' 35 mm) có B1 Z max > 1.60 mm -> bảng kiểm toán BẮT BUỘC ghi KHÔNG ĐẠT (cấm báo ĐẠT)
+        try:
+            root = _new_tk_root()
+        except tk.TclError as exc:
+            self.skipTest(f"Không có display Tk: {exc}")
+            return
+        try:
+            ui = AppTichHop(root, raise_errors=False)
+            ui.var_chuoi.set("TIẾNG VIỆT")
+            ui.var_co_chu.set("35")
+            qd_b10 = ui.on_tao_va_xem()
+            self.assertIsNotNone(qd_b10)
+            assert ui.hien_thi is not None
+            b1_z_max = float(((ui.hien_thi.get("b1") or {}).get("z_mm") or {}).get("max", 0.0))
+            self.assertGreater(b1_z_max, 1.60)
+            self.assertIs(ui.hien_thi.get("dat_c6_v31"), False)
+            rows = ui.tree_b1_b3x.get_children()
+            self.assertEqual(len(rows), 1)
+            vals = ui.tree_b1_b3x.item(rows[0], "values")
+            self.assertIn("KHÔNG ĐẠT", str(vals[7]))
         finally:
             root.destroy()
 

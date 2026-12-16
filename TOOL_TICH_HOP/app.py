@@ -695,8 +695,8 @@ class AppTichHop:
             ("b3x_p95", "B3x p95 (°)", 90),
             ("b3x_max", "B3x max (°)", 90),
             ("b3x_unt", "B3x max k-chỉnh (°)", 125),
-            ("adj_cnt", "Nút chỉnh 2a/2c", 110),
-            ("target", "Đạt V31", 80),
+            ("adj_cnt", "Nút chỉnh 2a/2c", 105),
+            ("target", "Đạt C6/V31", 145),
         ]:
             self.tree_b1_b3x.heading(c, text=h)
             self.tree_b1_b3x.column(c, width=w, anchor=tk.CENTER)
@@ -1136,11 +1136,23 @@ class AppTichHop:
         b3x_max = f"{b3x['max']:.3f}" if b3x.get("max") is not None else "-"
         b3x_unt = f"{b3x['untouched_max']:.3f}" if b3x.get("untouched_max") is not None else "-"
         adj_cnt = int(b3x.get("adjusted_samples", int(np.sum(ht.get("adj_mask_nodes", [])))))
-        meets_v31 = b3x.get("meets_v31_target")
-        if meets_v31 is True:
+        meets_b3x = b3x.get("meets_v31_target")
+        z_max_val = zz.get("max") if isinstance(zz, dict) else None
+        b1_assessed = bool(b1.get("spline_assessed", bool(xy)))
+        b1_z_ok = b1.get("passes_z_1p6")
+        if b1_z_ok is None and b1_assessed and z_max_val is not None:
+            b1_z_ok = bool(float(z_max_val) <= 1.60 + 1e-6)
+
+        if b1_z_ok is False and meets_b3x is False:
+            ok_txt = "KHÔNG ĐẠT (B1 Z & B3x)"
+        elif b1_z_ok is False:
+            ok_txt = "KHÔNG ĐẠT (B1 Z>1.6)"
+        elif meets_b3x is False:
+            ok_txt = "KHÔNG ĐẠT (B3x)"
+        elif meets_b3x is True and b1_z_ok is True:
             ok_txt = "ĐẠT"
-        elif meets_v31 is False:
-            ok_txt = "KHÔNG ĐẠT"
+        elif meets_b3x is True and not b1_assessed:
+            ok_txt = "Chưa đủ B1 spline"
         else:
             ok_txt = "Không áp dụng"
         self.tree_b1_b3x.insert("", tk.END, values=(xy_txt, z_txt, ax_txt, b3x_p95, b3x_max, b3x_unt, adj_cnt, ok_txt))
@@ -2089,6 +2101,8 @@ class AppTichHop:
             self.ket_luan_day_du = {"ok": False, "failed_step": 3, "reasons": reasons_3, "remedies": remedies_3, "text": txt}
             return dict(self.ket_luan_day_du)
         self._set_step_status(3, "ok")
+        import gc
+        gc.collect()
 
         # Bước 4: Mô phỏng LQR 3 chế độ (gọi nguyên vẹn hàm on_mo_phong_3_che_do)
         sim_m = self.on_mo_phong_3_che_do()
