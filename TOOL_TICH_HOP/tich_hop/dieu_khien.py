@@ -25,6 +25,16 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tupl
 
 import numpy as np
 
+from .nguon_dong_hoc import (
+    DEFAULT_PAPER_CENTER_V461_MM,
+    NGUON_DATN_MAC_DINH,
+    V461_PVT_FW_CAP_HZ,
+    V461_SAFE_MOTOR_ACCEL_RPS2_45V,
+    V461_SAFE_MOTOR_RPS_45V,
+    chuan_hoa_nguon_datn,
+    lay_thong_so_nguon,
+    nap_modules_nguon,
+)
 from .quy_dao import QuyDao
 from .stm32_link import (
     CHE_DO,
@@ -64,132 +74,40 @@ _GD_LOCK = threading.RLock()
 _GD_MODS: Optional[Dict[str, Any]] = None
 
 
-def _load_giao_dien_modules() -> Dict[str, Any]:
-    """Nạp chỉ-đọc các module lõi của giao_dien_dieu_khien_stm32 không ghi __pycache__."""
-    global _GD_MODS
-    if _GD_MODS is not None:
-        return _GD_MODS
-    with _GD_LOCK:
-        if _GD_MODS is not None:
-            return _GD_MODS
-        mod_dir = GIAO_DIEN_ROOT / "modules"
-        if not mod_dir.is_dir():
-            raise FileNotFoundError(f"Không tìm thấy thư mục modules: {mod_dir}")
-        old_dwb = sys.dont_write_bytecode
-        sys.dont_write_bytecode = True
-        try:
-            pkg_name = "_ag_giao_dien_modules"
-            if pkg_name not in sys.modules:
-                pkg = types.ModuleType(pkg_name)
-                pkg.__path__ = [str(mod_dir)]
-                sys.modules[pkg_name] = pkg
-            names = (
-                "thong_so_robot",
-                "dh_thuan",
-                "dh_nghich",
-                "protocol",
-                "telemetry_capture",
-                "trajectory_legacy",
-                "trajectory",
-            )
-            loaded: Dict[str, Any] = {}
-            for name in names:
-                full_name = f"{pkg_name}.{name}"
-                mod = sys.modules.get(full_name)
-                if mod is None:
-                    spec = importlib.util.spec_from_file_location(full_name, str(mod_dir / f"{name}.py"))
-                    if spec is None or spec.loader is None:
-                        raise ImportError(f"Không tạo được spec cho {mod_dir / f'{name}.py'}")
-                    mod = importlib.util.module_from_spec(spec)
-                    sys.modules[full_name] = mod
-                    spec.loader.exec_module(mod)
-                loaded[name] = mod
-
-            ts = loaded["thong_so_robot"]
-            if tuple(float(x) for x in ts.D_MM) != (130.0, 0.0, 0.0, 360.0, 0.0, 136.0):
-                raise AssertionError(f"Sai tham số D_MM của giao_dien: {ts.D_MM}")
-            _GD_MODS = loaded
-            return _GD_MODS
-        finally:
-            sys.dont_write_bytecode = old_dwb
+def _load_giao_dien_modules(nguon_datn: Optional[str] = None) -> Dict[str, Any]:
+    """Nạp chỉ-đọc các module lõi theo nguồn DATN (`'v461'` mặc định hoặc `'datn_v1'`) không ghi `__pycache__`."""
+    return nap_modules_nguon(nguon_datn)
 
 
-def _doc_mac_dinh_giao_dien() -> Dict[str, Any]:
-    """Đọc baudrate, tỷ lệ step và mặc định/trần Vmax, Amax trực tiếp từ giao_dien_dieu_khien_stm32."""
-    rt_path = GIAO_DIEN_ROOT / "realtime.py"
-    if not rt_path.is_file():
-        raise FileNotFoundError(f"Không tìm thấy realtime.py: {rt_path}")
-    rt_text = rt_path.read_text(encoding="utf-8", errors="replace")
+_V461_SPEC_DEF = lay_thong_so_nguon("v461")
+MOTOR_STEP_PULSES_PER_REV: float = float(_V461_SPEC_DEF.pulses_per_rev)
+SCALES_STEP_PER_DEG: Tuple[float, ...] = tuple(_V461_SPEC_DEF.scales_step_per_deg)
+SAFE_MOTOR_RPS_45V: Tuple[float, ...] = tuple(_V461_SPEC_DEF.safe_motor_rps)
+SAFE_MOTOR_ACCEL_RPS2_45V: Tuple[float, ...] = tuple(_V461_SPEC_DEF.safe_motor_accel_rps2)
+SAFE_STEP_RATE_HZ_45V: Tuple[int, ...] = tuple(_V461_SPEC_DEF.safe_step_rate_hz)
+SAFE_STEP_ACCEL_HZ_S_45V: Tuple[int, ...] = tuple(_V461_SPEC_DEF.safe_step_accel_hz_s)
+DEFAULT_BAUDRATE: int = int(_V461_SPEC_DEF.default_baudrate)
+BAUDRATE_CHOICES: Tuple[str, ...] = tuple(_V461_SPEC_DEF.baudrate_choices)
+SERIAL_FORMAT: str = "8N1"
+QUEUE_CAP_MAC_DINH: int = int(_V461_SPEC_DEF.queue_cap)
 
-    m_baud = re.search(r'self\.baud_rate\s*=\s*tk\.StringVar\([^)]*value="(\d+)"', rt_text)
-    if not m_baud:
-        m_baud = re.search(r"def open\(self,\s*name,\s*baud=(\d+)\)", rt_text)
-    if not m_baud:
-        raise ValueError("Không đọc được baud mặc định từ giao_dien_dieu_khien_stm32/realtime.py")
-    default_baud = int(m_baud.group(1))
-
-    m_choices = re.search(r"baud_selector\s*=.*?values=\(([^)]+)\)", rt_text, re.S)
-    if m_choices:
-        baud_choices = tuple(re.findall(r'"(\d+)"', m_choices.group(1)))
-    else:
-        baud_choices = ("115200", "230400", "460800", "921600")
-
-    m_vmax = re.search(r"DEFAULT_TRAJ_VMAX_RPS\s*=\s*\(([^)]+)\)", rt_text)
-    m_amax = re.search(r"DEFAULT_TRAJ_AMAX_RPS2\s*=\s*\(([^)]+)\)", rt_text)
-    if not m_vmax or not m_amax:
-        raise ValueError("Không đọc được DEFAULT_TRAJ_VMAX_RPS / AMAX_RPS2 từ realtime.py")
-    default_vmax_rps = float(m_vmax.group(1).split(",")[0].strip())
-    default_amax_rps2 = float(m_amax.group(1).split(",")[0].strip())
-
-    traj = _load_giao_dien_modules()["trajectory"]
-    pulses_per_rev = float(traj.MOTOR_STEP_PULSES_PER_REV)
-    cap_vmax_rps = float(traj.MAX_MOTOR_RPS)
-    cap_amax_rps2 = float(traj.MAX_MOTOR_ACCEL_RPS2)
-    cap_max_rate = int(round(cap_vmax_rps * pulses_per_rev))
-    cap_max_accel = int(round(float(traj.PLANNING_ACCEL_LIMIT)))
-    default_max_rate = int(round(default_vmax_rps * pulses_per_rev))
-    default_max_accel = int(round(default_amax_rps2 * pulses_per_rev))
-
-    return {
-        "baudrate": default_baud,
-        "baud_choices": baud_choices,
-        "serial_format": "8N1",
-        "pulses_per_rev": pulses_per_rev,
-        "default_vmax_rps": default_vmax_rps,
-        "default_amax_rps2": default_amax_rps2,
-        "default_max_rate": default_max_rate,
-        "default_max_accel": default_max_accel,
-        "cap_vmax_rps": cap_vmax_rps,
-        "cap_amax_rps2": cap_amax_rps2,
-        "cap_max_rate": cap_max_rate,
-        "cap_max_accel": cap_max_accel,
-    }
-
-
-_GD_DEFAULTS = _doc_mac_dinh_giao_dien()
-MOTOR_STEP_PULSES_PER_REV: float = float(_GD_DEFAULTS["pulses_per_rev"])
-SCALES_STEP_PER_DEG: Tuple[float, ...] = tuple(
-    MOTOR_STEP_PULSES_PER_REV * float(r) / 360.0 for r in RATIOS
-)
-DEFAULT_BAUDRATE: int = int(_GD_DEFAULTS["baudrate"])
-BAUDRATE_CHOICES: Tuple[str, ...] = tuple(_GD_DEFAULTS["baud_choices"])
-SERIAL_FORMAT: str = str(_GD_DEFAULTS["serial_format"])
-DEFAULT_VMAX_RPS: float = float(_GD_DEFAULTS["default_vmax_rps"])
-DEFAULT_AMAX_RPS2: float = float(_GD_DEFAULTS["default_amax_rps2"])
-DEFAULT_MAX_RATE: int = int(_GD_DEFAULTS["default_max_rate"])
-DEFAULT_MAX_ACCEL: int = int(_GD_DEFAULTS["default_max_accel"])
-CAP_VMAX_RPS: float = float(_GD_DEFAULTS["cap_vmax_rps"])
-CAP_AMAX_RPS2: float = float(_GD_DEFAULTS["cap_amax_rps2"])
-CAP_MAX_RATE: int = int(_GD_DEFAULTS["cap_max_rate"])
-CAP_MAX_ACCEL: int = int(_GD_DEFAULTS["cap_max_accel"])
+# Giá trị đại diện K1 & trần max NEMA23 @ 45V (không còn dùng 125/50 không an toàn!)
+DEFAULT_VMAX_RPS: float = float(SAFE_MOTOR_RPS_45V[0])
+DEFAULT_AMAX_RPS2: float = float(SAFE_MOTOR_ACCEL_RPS2_45V[0])
+CAP_VMAX_RPS: float = float(max(SAFE_MOTOR_RPS_45V))
+CAP_AMAX_RPS2: float = float(max(SAFE_MOTOR_ACCEL_RPS2_45V))
+DEFAULT_MAX_RATE: int = int(SAFE_STEP_RATE_HZ_45V[0])
+DEFAULT_MAX_ACCEL: int = int(SAFE_STEP_ACCEL_HZ_S_45V[0])
+CAP_MAX_RATE: int = int(max(SAFE_STEP_RATE_HZ_45V))
+CAP_MAX_ACCEL: int = int(max(SAFE_STEP_ACCEL_HZ_S_45V))
 BAUDRATE_SOURCE: str = (
-    f"giao_dien_dieu_khien_stm32/realtime.py (L926, L1812) & firmware STM32 ({DEFAULT_BAUDRATE} {SERIAL_FORMAT})"
+    f"TOOL_TICH_HOP/nguon_v461/python/modules/protocol.py & firmware/main.c "
+    f"(mặc định {DEFAULT_BAUDRATE} {SERIAL_FORMAT}, hỗ trợ {', '.join(BAUDRATE_CHOICES)}, queue={QUEUE_CAP_MAC_DINH})"
 )
 LIMITS_SOURCE: str = (
-    f"Mặc định: giao_dien/realtime.py L426-427 ({DEFAULT_VMAX_RPS:g} vòng/s = {DEFAULT_MAX_RATE} step/s, "
-    f"{DEFAULT_AMAX_RPS2:g} vòng/s² = {DEFAULT_MAX_ACCEL} step/s²); "
-    f"Trần: giao_dien/modules/trajectory.py L78-83 Firmware v31 ({CAP_VMAX_RPS:g} vòng/s = {CAP_MAX_RATE} step/s, "
-    f"{CAP_AMAX_RPS2:g} vòng/s² = {CAP_MAX_ACCEL} step/s²)"
+    f"Nguồn v461 (4000 xung/vòng, NEMA23 @ 45V an toàn từng khớp): "
+    f"v={list(SAFE_MOTOR_RPS_45V)} v/s, a={list(SAFE_MOTOR_ACCEL_RPS2_45V)} v/s²; "
+    f"PVT Q46 trần FW J1-3 200kHz / J4-6 50kHz; MOVE trần FW 50kHz / 20k step/s² (=5 v/s²)"
 )
 
 
@@ -234,6 +152,9 @@ class KeHoachChay:
     thoi_gian_nhac_but_s: float = 0.0
     thoi_gian_noi_home_s: float = 0.0
     thoi_gian_di_chuyen_s: float = 0.0
+    nguon_datn: str = NGUON_DATN_MAC_DINH
+    kieu_lenh: str = "MOVE"
+    pvt_q46_info: Optional[Dict[str, Any]] = None
 
     @property
     def duration_s(self) -> float:
@@ -247,6 +168,8 @@ class KeHoachChay:
 
     @property
     def n_segments(self) -> int:
+        if self.kieu_lenh == "PVT_Q46" and self.prepacked_payloads:
+            return len(self.prepacked_payloads)
         return len(self.segments)
 
 
@@ -370,6 +293,9 @@ def _tao_ke_hoach_loi(
     a_max_rps2: float,
     rates: Tuple[int, ...],
     accels: Tuple[int, ...],
+    nguon_datn: str = NGUON_DATN_MAC_DINH,
+    kieu_lenh: str = "MOVE",
+    scales: Tuple[float, ...] = SCALES_STEP_PER_DEG,
 ) -> KeHoachChay:
     return KeHoachChay(
         ok=False,
@@ -385,6 +311,7 @@ def _tao_ke_hoach_loi(
         warnings=warnings,
         info=info,
         bu_truoc=bool(bu_truoc),
+        scales=scales,
         spacing_mm=float(spacing_mm),
         dt_s=float(dt_s),
         dt_us_thuc_te=int(dt_us_thuc_te),
@@ -393,6 +320,8 @@ def _tao_ke_hoach_loi(
         a_max_rps2=float(a_max_rps2),
         max_rate=rates,
         max_accel=accels,
+        nguon_datn=str(nguon_datn),
+        kieu_lenh=str(kieu_lenh),
     )
 
 
@@ -403,6 +332,7 @@ def _lap_lich_fit_timing_da_phan(
     rates: Tuple[int, ...],
     accels: Tuple[int, ...],
     dt_us_cfg: int,
+    scales: Tuple[float, ...] = SCALES_STEP_PER_DEG,
     max_seg_part: int = MAX_SEGMENTS_TIMER4_PER_PART,
 ) -> Tuple[np.ndarray, Tuple[float, float, float], Tuple[int, int, int], np.ndarray, Dict[str, Any], List[str]]:
     """Lập lịch `fit_timing`: khi `GIOI_HAN_DOAN_CU=False` (mặc định), không chia phần chỉ vì 29 000 đoạn;
@@ -424,8 +354,8 @@ def _lap_lich_fit_timing_da_phan(
     n_pts = len(q_d2)
     pts_d2 = np.column_stack([t_raw, q_d2])
 
-    d1_pts, _ = traj._quintic_transition(home, q_d2[0], SCALES_STEP_PER_DEG, rates, accels, dt_us_cfg)
-    d3_pts, _ = traj._quintic_transition(q_d2[-1], home, SCALES_STEP_PER_DEG, rates, accels, dt_us_cfg)
+    d1_pts, _ = traj._quintic_transition(home, q_d2[0], scales, rates, accels, dt_us_cfg)
+    d3_pts, _ = traj._quintic_transition(q_d2[-1], home, scales, rates, accels, dt_us_cfg)
     d1_arr = np.asarray(d1_pts, dtype=np.float64)
     d3_arr = np.asarray(d3_pts, dtype=np.float64)
     n_d1 = max(0, len(d1_arr) - 1)
@@ -463,7 +393,7 @@ def _lap_lich_fit_timing_da_phan(
     try:
         d2_pts, _ = traj.fit_timing(
             pts_d2,
-            SCALES_STEP_PER_DEG,
+            scales,
             max_points=budget_single + 1,
             interval_us=dt_us_cfg,
             max_rate=rates,
@@ -474,10 +404,10 @@ def _lap_lich_fit_timing_da_phan(
         n_seg_total = len(checked_s) - 1
         if (not GIOI_HAN_DOAN_CU) or (n_seg_total <= MAX_SEGMENTS_TIMER4):
             fw_s = kiem_tra_points_firmware(
-                checked_s, SCALES_STEP_PER_DEG, step_limit_hz=rates, accel_limit_hz_s=accels
+                checked_s, scales, step_limit_hz=rates, accel_limit_hz_s=accels
             )
             if fw_s.ok:
-                m_1p = do_sai_so_but_xuong_theo_s(qd_use, d2_arr, dh_thuan=dh_thuan)
+                m_1p = do_sai_so_but_xuong_theo_s(qd_use, d2_arr, scales=scales, dh_thuan=dh_thuan)
                 if (
                     m_1p["max_dz_but_xuong_mm"] <= PEN_DOWN_S_DZ_MAX_MM
                     and m_1p["max_dxy_but_xuong_mm"] <= PEN_DOWN_S_DXY_MAX_MM
@@ -532,7 +462,7 @@ def _lap_lich_fit_timing_da_phan(
         try:
             pts_fit_raw, _ = traj.fit_timing(
                 pts_in,
-                SCALES_STEP_PER_DEG,
+                scales,
                 max_points=cap_eff + 1,
                 interval_us=int(dt_c),
                 max_rate=rates,
@@ -545,13 +475,13 @@ def _lap_lich_fit_timing_da_phan(
         if n_seg > cap_eff or n_seg <= 0:
             return None
         fw = kiem_tra_points_firmware(
-            pts_fit, SCALES_STEP_PER_DEG, step_limit_hz=rates, accel_limit_hz_s=accels
+            pts_fit, scales, step_limit_hz=rates, accel_limit_hz_s=accels
         )
         if not fw.ok:
             return None
         if np.any(bt_sub[:-1] & bt_sub[1:]):
             qd_slice = types.SimpleNamespace(q_deg=q_sub, but_xuong=bt_sub)
-            m_slice = do_sai_so_but_xuong_theo_s(qd_slice, pts_fit, dh_thuan=dh_thuan)  # type: ignore[arg-type]
+            m_slice = do_sai_so_but_xuong_theo_s(qd_slice, pts_fit, scales=scales, dh_thuan=dh_thuan)  # type: ignore[arg-type]
             if (
                 m_slice["max_dz_but_xuong_mm"] > PEN_DOWN_S_DZ_MAX_MM
                 or m_slice["max_dxy_but_xuong_mm"] > PEN_DOWN_S_DXY_MAX_MM
@@ -686,7 +616,7 @@ def _lap_lich_fit_timing_da_phan(
 
     d2_all = np.vstack(d2_chunks)
     bt_d2_all = np.concatenate(bt_d2_chunks)
-    m_all = do_sai_so_but_xuong_theo_s(qd_use, d2_all, dh_thuan=dh_thuan)
+    m_all = do_sai_so_but_xuong_theo_s(qd_use, d2_all, scales=scales, dh_thuan=dh_thuan)
 
     off1 = float(d1_arr[-1, 0])
     off2 = off1 + float(d2_all[-1, 0])
@@ -770,61 +700,25 @@ def _get_move_oracle() -> Tuple[Optional[Any], Any]:
 def _kiem_tra_oracle_c_move(
     points: np.ndarray,
     segments: Sequence[Tuple[int, Sequence[int]]],
+    *,
+    scales: Sequence[float] = SCALES_STEP_PER_DEG,
+    nguon_datn: str = NGUON_DATN_MAC_DINH,
 ) -> Dict[str, Any]:
-    """Kiểm chuỗi MOVE qua oracle C `move_oracle.dll` (trả dict có sẵn & số lỗi)."""
-    dll, ptr = _get_move_oracle()
-    if dll is None or len(points) == 0 or len(segments) == 0:
-        return {"available": False, "so_loi": 0, "ok": True}
-    base = np.rint(points[0, 1:7] * np.asarray(SCALES_STEP_PER_DEG, dtype=np.float64)).astype(np.int32)
-    rates = np.zeros(6, dtype=np.int32)
-    out = np.zeros(6, dtype=np.int32)
-    errs = 0
-    first_bad: Optional[int] = None
-    for idx, (us, tgt) in enumerate(segments):
-        t_arr = np.asarray(tgt, dtype=np.int32)
-        r = int(
-            dll.move_oracle(
-                int(us),
-                base.ctypes.data_as(ptr),
-                rates.ctypes.data_as(ptr),
-                t_arr.ctypes.data_as(ptr),
-                1 if idx > 0 else 0,
-                out.ctypes.data_as(ptr),
-            )
-        )
-        if r != 0:
-            errs += 1
-            if first_bad is None:
-                first_bad = int(idx)
-        base = t_arr
-        rates[:] = out
-    return {
-        "available": True,
-        "so_loi": int(errs),
-        "loi_dau_tien_idx": first_bad,
-        "ok": bool(errs == 0),
-    }
+    """Kiểm chuỗi MOVE qua oracle C (`v461_oracle.dll` cho v461 hoặc `move_oracle.dll` cho datn_v1)."""
+    from .kiem_move_firmware import kiem_tra_move_oracle_c
+
+    return kiem_tra_move_oracle_c(points, segments, scales=scales, nguon_datn=nguon_datn)
 
 
 def kiem_tra_bang_thong_va_hang_doi_16(
     segments: Sequence[Tuple[int, Sequence[int]]],
     *,
     baudrate: int = DEFAULT_BAUDRATE,
-    queue_cap: int = 16,
+    queue_cap: Optional[int] = None,
+    nguon_datn: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Kiểm băng thông UART (460 800 baud 8N1, trừ telemetry 21 về) và mô phỏng hàng đợi 16 ô MCU.
-
-    Công thức dây truyền (đo từ protocol.py, main.c, telemetry21.h):
-    - Tốc độ bit 8N1 = 10 bit/byte -> B_wire = baudrate / 10 (46 080 B/s tại 460 800 baud).
-    - Khung MOVE: 8 B khung (SOF 2 + kind 1 + seq 1 + len 2 + CRC16 2) + 28 B payload = 36 B.
-    - Khung ACK: 8 B; telemetry 21 schema 2: 124 B @ 200 Hz page0 + 50 Hz page1 (mode=2) = 31 000 B/s;
-      ROBOT_STATUS: 65 B @ 20 Hz = 1 300 B/s -> nền RX B_rx_ctrl = 32 300 B/s.
-    - Ngưỡng an toàn full-duplex 80% (36 864 B/s):
-      + TX tối đa = floor(0.8 * B_wire / 36) = 1 024 MOVE/s (dt >= 977 µs, sàn FW 2 000 µs).
-      + RX worst-case mode=2 cho phép ACK = (0.8 * B_wire - 32 300) / 8 = 570,5 MOVE/s (dt >= 1 753 µs).
-      + Nếu gộp chung tổng hai chiều <= 0,8 * B_wire: (36 + 8)/dt <= 4 564 B/s -> dt_min_an_toan = 10 000 µs (10 ms).
-    """
-    mods = _load_giao_dien_modules()
+    """Kiểm băng thông UART (460 800..2 000 000 baud 8N1) và mô phỏng hàng đợi MCU (16 ô datn_v1 / 64 ô v461)."""
+    mods = _load_giao_dien_modules(nguon_datn)
     proto = mods["protocol"]
     n_seg = len(segments)
     wire_bps = float(baudrate) / 10.0
@@ -833,7 +727,6 @@ def kiem_tra_bang_thong_va_hang_doi_16(
     dt_min_full_duplex_us = max(2000, int(np.ceil(1_000_000.0 * MOVE_FRAME_BYTES / max(safe_cap_bps, 1.0))))
     rem_shared = max(1.0, safe_cap_bps - rx_bg_bps)
     dt_min_shared_us = max(2000, int(np.ceil(1_000_000.0 * (MOVE_FRAME_BYTES + ACK_FRAME_BYTES) / rem_shared)))
-    # Làm tròn lên bội 1000 µs cho giá trị dt_min khuyến nghị bảo thủ
     dt_min_an_toan_us = int(np.ceil(dt_min_shared_us / 1000.0) * 1000)
 
     if n_seg == 0:
@@ -861,8 +754,7 @@ def kiem_tra_bang_thong_va_hang_doi_16(
     tx_pct = 100.0 * tx_bps / wire_bps
     rx_pct = 100.0 * rx_bps_mode2 / wire_bps
 
-    # Mô phỏng dòng chảy QUEUE_CAP=16 dùng compute_lookahead_queue_pacing_batch
-    q_cap = int(queue_cap or proto.QUEUE_CAP)
+    q_cap = int(queue_cap if queue_cap is not None else proto.QUEUE_CAP)
     q_mcu = 0
     sent = 0
     underrun = 0
@@ -886,6 +778,7 @@ def kiem_tra_bang_thong_va_hang_doi_16(
     ok = (min_dt_us >= 2000) and (tx_pct <= 90.0) and (rx_pct <= 90.0) and (underrun == 0) and (overflow == 0)
     return {
         "baudrate": int(baudrate),
+        "queue_cap": int(q_cap),
         "wire_bytes_per_s": wire_bps,
         "move_frame_bytes": MOVE_FRAME_BYTES,
         "min_dt_us": int(min_dt_us),
@@ -915,16 +808,17 @@ def kiem_tra_quy_dao(
     che_do_lap_lich: str = "viet_nhanh_nhat",
     part_index: Optional[int] = None,
     tinh_so_sanh_em: bool = True,
+    nguon_datn: Optional[str] = None,
 ) -> KeHoachChay:
     """Chạy kiểm tra khả thi và lập lịch của bảng điều khiển trực tiếp từ QuyDao trong RAM.
 
     Hỗ trợ các bộ lập lịch:
-    - 'viet_nhanh_nhat' (mặc định, dt=10 ms, tự nâng nếu cần): TOPP tối ưu thời gian theo trần
-      firmware STM32 (50 000 step/s, 20 000 step/s², bỏ giới hạn di sản 29 000 đoạn), giữ
-      0 lỗi MOVE (Python + oracle C) và hình học bút xuống <= 0,020 / 0,050 mm.
-    - 'em_hon' (lựa chọn thứ 2, dt=20 ms, S-curve T_J=0,1 s): TOPP hạn chế giật để giảm rung cơ khí.
-    - 'fit_timing' (dt_s=0.02 s): nối Home (d1) + fit_timing trực tiếp trên q_deg (d2) + về Home (d3).
-    - 'excel_cycle' (dt_s=0.03 s): chu trình spline C2 chia bước spacing_mm + tự hạ dt_us=10ms khi góc nhọn.
+    - 'viet_nhanh_nhat' (mặc định): TOPP + PVT Q46 (trên v461) theo giới hạn an toàn từng khớp NEMA23 45V
+      (v = [4,5; 11,7; 13,9; 11,9; 11,7; 1,5] v/s, a = [6; 25; 30; 30; 29; 4] v/s², 4000 xung/vòng).
+    - 'em_hon': TOPP + S-curve (T_J=0,1 s) theo giới hạn an toàn từng khớp (xuất PVT Q46 trên v461).
+    - 'move_an_toan': TOPP + MOVE (50 kHz / 20 000 step/s² = 5 v/s² ở 4000 xung/vòng), kiểm Python + oracle C.
+    - 'fit_timing' (dt_s=0.02 s): MOVE chuẩn hóa đều, kẹp trong giới hạn an toàn.
+    - 'excel_cycle' (dt_s=0.03 s): chu trình spline C2 MOVE.
     - 'topp_thu_nghiem': lập lịch TOPP+vid95 (thử nghiệm).
     """
     from .lap_lich_khong_deu import (
@@ -942,36 +836,52 @@ def kiem_tra_quy_dao(
     else:
         qd_use = qd
 
-    valid_modes = ("viet_nhanh_nhat", "em_hon", "fit_timing", "excel_cycle", "topp_thu_nghiem")
+    valid_modes = ("viet_nhanh_nhat", "em_hon", "move_an_toan", "fit_timing", "excel_cycle", "topp_thu_nghiem")
     if che_do_lap_lich not in valid_modes:
         raise ValueError(
             f"che_do_lap_lich phải thuộc {valid_modes}, nhận '{che_do_lap_lich}'"
         )
 
-    mods = _load_giao_dien_modules()
+    nguon_eff = chuan_hoa_nguon_datn(
+        nguon_datn if nguon_datn is not None else (qd_use.meta.get("nguon_datn") if isinstance(qd_use.meta, dict) else None)
+    )
+    spec_nguon = lay_thong_so_nguon(nguon_eff)
+    mods = _load_giao_dien_modules(nguon_eff)
     traj = mods["trajectory"]
     proto = mods["protocol"]
     ts_mod = mods["thong_so_robot"]
+    scales_eff = tuple(float(x) for x in spec_nguon.scales_step_per_deg)
+    pulses_eff = float(spec_nguon.pulses_per_rev)
 
-    is_fast_or_smooth = che_do_lap_lich in ("viet_nhanh_nhat", "em_hon")
-    v_def_mode = CAP_VMAX_RPS if is_fast_or_smooth else DEFAULT_VMAX_RPS
-    a_def_mode = CAP_AMAX_RPS2 if is_fast_or_smooth else DEFAULT_AMAX_RPS2
+    is_pvt_mode = (che_do_lap_lich in ("viet_nhanh_nhat", "em_hon", "topp_thu_nghiem")) and spec_nguon.ho_tro_pvt_q46
+    xuat_eff = "pvt_q46" if is_pvt_mode else "move"
+
+    if is_pvt_mode:
+        def_rates = tuple(min(int(r), int(c)) for r, c in zip(spec_nguon.safe_step_rate_hz, spec_nguon.pvt_fw_cap_hz))
+        def_accels = tuple(int(a) for a in spec_nguon.safe_step_accel_hz_s)
+    else:
+        def_rates = tuple(int(r) for r in spec_nguon.move_step_rate_hz)
+        def_accels = tuple(int(a) for a in spec_nguon.move_step_accel_hz_s)
 
     if max_rate is None:
-        v_rps_eff = float(v_max_rps) if v_max_rps is not None else v_def_mode
-        r_raw, _ = traj.motor_limits_to_steps(v_rps_eff, a_def_mode)
-        rates = _normalize_axis_limits(r_raw, "V max STEP/s")
+        if v_max_rps is not None:
+            v_req = tuple(int(round(float(v_max_rps) * pulses_eff)) for _ in range(6))
+            rates = tuple(min(v_req[j], def_rates[j]) for j in range(6)) if nguon_eff == "v461" else v_req
+        else:
+            rates = def_rates
     else:
         rates = _normalize_axis_limits(max_rate, "V max STEP/s")
-        v_rps_eff = float(max(rates)) / MOTOR_STEP_PULSES_PER_REV
+    v_rps_eff = float(max(rates)) / pulses_eff
 
     if max_accel is None:
-        a_rps2_eff = float(a_max_rps2) if a_max_rps2 is not None else a_def_mode
-        _, a_raw = traj.motor_limits_to_steps(v_def_mode, a_rps2_eff)
-        accels = _normalize_axis_limits(a_raw, "A max STEP/s²")
+        if a_max_rps2 is not None:
+            a_req = tuple(int(round(float(a_max_rps2) * pulses_eff)) for _ in range(6))
+            accels = tuple(min(a_req[j], def_accels[j]) for j in range(6)) if nguon_eff == "v461" else a_req
+        else:
+            accels = def_accels
     else:
         accels = _normalize_axis_limits(max_accel, "A max STEP/s²")
-        a_rps2_eff = float(max(accels)) / MOTOR_STEP_PULSES_PER_REV
+    a_rps2_eff = float(max(accels)) / pulses_eff
 
     if dt_s is not None:
         dt_use_s = float(dt_s)
@@ -979,6 +889,8 @@ def kiem_tra_quy_dao(
         dt_use_s = FAST_DEFAULT_DT_S
     elif che_do_lap_lich == "em_hon":
         dt_use_s = SMOOTH_DEFAULT_DT_S
+    elif che_do_lap_lich == "move_an_toan":
+        dt_use_s = FAST_DEFAULT_DT_S
     elif che_do_lap_lich == "excel_cycle":
         dt_use_s = DEFAULT_EXCEL_CYCLE_DT_S
     else:
@@ -989,7 +901,9 @@ def kiem_tra_quy_dao(
     warnings: List[str] = []
     info: Dict[str, Any] = {
         "che_do_lap_lich": che_do_lap_lich,
-        "limits_source": LIMITS_SOURCE,
+        "nguon_datn": nguon_eff,
+        "kieu_lenh": "PVT_Q46" if is_pvt_mode else "MOVE",
+        "limits_source": LIMITS_SOURCE if nguon_eff == "v461" else "datn_v1 (400 xung/vòng)",
         "gioi_han_doan_cu": bool(GIOI_HAN_DOAN_CU),
     }
 
@@ -1004,25 +918,29 @@ def kiem_tra_quy_dao(
         issues.append(str(cb_giay.get("thong_bao") or f"Khối chữ không vừa khổ giấy {cb_giay.get('kho_giay')}."))
         info["canh_bao_kho_giay"] = cb_giay
 
-    if che_do_lap_lich in ("viet_nhanh_nhat", "em_hon", "topp_thu_nghiem"):
-        try:
-            traj._check_firmware_caps(rates, accels)
-        except Exception as exc:
-            issues.append(str(exc))
-            return _tao_ke_hoach_loi(
-                issues=issues,
-                warnings=warnings,
-                info=info,
-                bu_truoc=bool(bu_truoc),
-                spacing_mm=float(spacing_mm),
-                dt_s=dt_use_s,
-                dt_us_thuc_te=dt_us_cfg,
-                che_do_lap_lich=che_do_lap_lich,
-                v_max_rps=v_rps_eff,
-                a_max_rps2=a_rps2_eff,
-                rates=rates,
-                accels=accels,
-            )
+    if che_do_lap_lich in ("viet_nhanh_nhat", "em_hon", "move_an_toan", "topp_thu_nghiem"):
+        if not is_pvt_mode:
+            try:
+                traj._check_firmware_caps(rates, accels)
+            except Exception as exc:
+                issues.append(str(exc))
+                return _tao_ke_hoach_loi(
+                    issues=issues,
+                    warnings=warnings,
+                    info=info,
+                    bu_truoc=bool(bu_truoc),
+                    spacing_mm=float(spacing_mm),
+                    dt_s=dt_use_s,
+                    dt_us_thuc_te=dt_us_cfg,
+                    che_do_lap_lich=che_do_lap_lich,
+                    v_max_rps=v_rps_eff,
+                    a_max_rps2=a_rps2_eff,
+                    rates=rates,
+                    accels=accels,
+                    nguon_datn=nguon_eff,
+                    kieu_lenh="MOVE",
+                    scales=scales_eff,
+                )
 
         v_cap: Optional[float] = None
         t_giat_eff: Optional[float] = None
@@ -1046,6 +964,8 @@ def kiem_tra_quy_dao(
             max_segments_file=max_seg_lim,
             v_giay_max_mm_s=v_cap,
             t_giat_s=t_giat_eff,
+            nguon_datn=nguon_eff,
+            che_do_xuat=xuat_eff,
         )
         kh_topp.che_do_lap_lich = che_do_lap_lich
         kh_topp.info["che_do_lap_lich"] = che_do_lap_lich
@@ -1057,21 +977,29 @@ def kiem_tra_quy_dao(
         if isinstance(cb_giay, dict) and cb_giay.get("vua_giay") is False:
             kh_topp.info["canh_bao_kho_giay"] = cb_giay
 
-        bt_info = kiem_tra_bang_thong_va_hang_doi_16(kh_topp.segments)
-        oracle_info = _kiem_tra_oracle_c_move(kh_topp.points, kh_topp.segments)
-        kh_topp.info["bang_thong"] = bt_info
-        kh_topp.info["oracle_c"] = oracle_info
-        if not bt_info.get("ok"):
-            issues.append(
-                f"Vượt băng thông UART hoặc nghẽn hàng đợi 16: min_dt={bt_info.get('min_dt_us')}µs, "
-                f"TX={bt_info.get('tx_util_pct')}%, RX={bt_info.get('rx_util_pct_mode2')}%, "
-                f"underrun={bt_info.get('q16_underrun')}, overflow={bt_info.get('q16_overflow')}"
+        if not is_pvt_mode:
+            bt_info = kiem_tra_bang_thong_va_hang_doi_16(
+                kh_topp.segments,
+                baudrate=spec_nguon.default_baudrate,
+                queue_cap=spec_nguon.queue_cap,
+                nguon_datn=nguon_eff,
             )
-        if not oracle_info.get("ok"):
-            issues.append(
-                f"Oracle C move_oracle.dll phát hiện {oracle_info.get('so_loi')} lỗi MOVE "
-                f"(đầu tiên tại #{oracle_info.get('loi_dau_tien_idx')})"
+            oracle_info = _kiem_tra_oracle_c_move(
+                kh_topp.points, kh_topp.segments, scales=scales_eff, nguon_datn=nguon_eff
             )
+            kh_topp.info["bang_thong"] = bt_info
+            kh_topp.info["oracle_c"] = oracle_info
+            if not bt_info.get("ok"):
+                issues.append(
+                    f"Vượt băng thông UART hoặc nghẽn hàng đợi {spec_nguon.queue_cap}: min_dt={bt_info.get('min_dt_us')}µs, "
+                    f"TX={bt_info.get('tx_util_pct')}%, RX={bt_info.get('rx_util_pct_mode2')}%, "
+                    f"underrun={bt_info.get('q16_underrun')}, overflow={bt_info.get('q16_overflow')}"
+                )
+            if not oracle_info.get("ok"):
+                issues.append(
+                    f"Oracle C MOVE phát hiện {oracle_info.get('so_loi')} lỗi MOVE "
+                    f"(đầu tiên tại #{oracle_info.get('loi_dau_tien_idx')})"
+                )
 
         if issues:
             kh_topp.issues = list(issues) + list(kh_topp.issues)
@@ -1090,6 +1018,8 @@ def kiem_tra_quy_dao(
                     auto_nang_dt=True,
                     max_segments_file=max_seg_lim,
                     t_giat_s=SMOOTH_DEFAULT_TJ_S,
+                    nguon_datn=nguon_eff,
+                    che_do_xuat=xuat_eff,
                 )
                 if kh_em.ok and kh_em.duration_s > 0.0 and kh_topp.duration_s > 0.0:
                     kh_topp.info["thoi_gian_che_do_em_s"] = round(float(kh_em.duration_s), 2)
@@ -1118,6 +1048,9 @@ def kiem_tra_quy_dao(
             a_max_rps2=a_rps2_eff,
             rates=rates,
             accels=accels,
+            nguon_datn=nguon_eff,
+            kieu_lenh="MOVE",
+            scales=scales_eff,
         )
 
     but_xuong_planned: Optional[np.ndarray] = None
@@ -1136,6 +1069,7 @@ def kiem_tra_quy_dao(
                 rates=rates,
                 accels=accels,
                 dt_us_cfg=dt_us_cfg,
+                scales=scales_eff,
                 max_seg_part=MAX_SEGMENTS_TIMER4_PER_PART,
             )
             info["optimized_durations"] = phase_durations_s
@@ -1152,7 +1086,7 @@ def kiem_tra_quy_dao(
                 None,
                 spacing_mm=float(spacing_mm),
                 dt_s=dt_use_s,
-                steps_per_degree=SCALES_STEP_PER_DEG,
+                steps_per_degree=scales_eff,
                 info=info,
                 max_rate=rates,
                 max_accel=accels,
@@ -1216,7 +1150,7 @@ def kiem_tra_quy_dao(
 
         # Nếu bù trước làm bước gia tốc vượt giới hạn A_max hiện tại (ví dụ A=10 rps² = 4000 step/s²),
         # dùng fit_timing giãn nhẹ thời gian của points để động cơ không vượt trần tốc độ/gia tốc.
-        pf_bt = traj.preflight_check_batch(points, SCALES_STEP_PER_DEG, max_rate=rates, max_accel=accels)
+        pf_bt = traj.preflight_check_batch(points, scales_eff, max_rate=rates, max_accel=accels)
         if not bool(pf_bt.get("is_valid", False)):
             dt_fit_us = max(10000, dt_us_thuc_te)
             cac_phan_cur = info.get("cac_phan") or []
@@ -1227,7 +1161,7 @@ def kiem_tra_quy_dao(
                 if max_pts_bt <= 95000:
                     pts_fit, _ = traj.fit_timing(
                         np.column_stack([t_rel, points[:, 1:7]]),
-                        SCALES_STEP_PER_DEG,
+                        scales_eff,
                         max_points=max_pts_bt,
                         interval_us=dt_fit_us,
                         max_rate=rates,
@@ -1264,7 +1198,7 @@ def kiem_tra_quy_dao(
                     )
             else:
                 pts_fit, _ = traj.fit_timing(
-                    points, SCALES_STEP_PER_DEG, interval_us=dt_fit_us, max_rate=rates, max_accel=accels
+                    points, scales_eff, interval_us=dt_fit_us, max_rate=rates, max_accel=accels
                 )
                 points = np.asarray(pts_fit, dtype=np.float64)
                 t_new = points[:, 0]
@@ -1296,7 +1230,7 @@ def kiem_tra_quy_dao(
 
     try:
         segments = list(
-            traj.to_segments(points, SCALES_STEP_PER_DEG, max_rate=rates, max_accel=accels)
+            traj.to_segments(points, scales_eff, max_rate=rates, max_accel=accels)
         )
     except Exception as exc:
         issues.append(f"Lỗi chuyển đổi segments: {exc}")
@@ -1304,14 +1238,14 @@ def kiem_tra_quy_dao(
 
     prepacked = proto.segments_array_to_move_payloads(segments, as_list=True) if segments else []
     preflight = traj.preflight_check_batch(
-        points, SCALES_STEP_PER_DEG, max_rate=rates, max_accel=accels
+        points, scales_eff, max_rate=rates, max_accel=accels
     )
     if not bool(preflight.get("is_valid", False)):
         for err in preflight.get("errors", []):
             issues.append(str(err))
 
     adv_issues, adv_warnings = _kiem_tra_an_toan_nang_cao(
-        mods, points, SCALES_STEP_PER_DEG, rates, accels, interval_us=dt_us_thuc_te
+        mods, points, scales_eff, rates, accels, interval_us=dt_us_thuc_te
     )
     issues.extend(adv_issues)
     warnings.extend(adv_warnings)
@@ -1333,18 +1267,23 @@ def kiem_tra_quy_dao(
         info["max_segments_timer4"] = 0
         info["vuot_timer4"] = False
 
-    bt_info = kiem_tra_bang_thong_va_hang_doi_16(segments)
-    oracle_info = _kiem_tra_oracle_c_move(points, segments)
+    bt_info = kiem_tra_bang_thong_va_hang_doi_16(
+        segments,
+        baudrate=spec_nguon.default_baudrate,
+        queue_cap=spec_nguon.queue_cap,
+        nguon_datn=nguon_eff,
+    )
+    oracle_info = _kiem_tra_oracle_c_move(points, segments, scales=scales_eff, nguon_datn=nguon_eff)
     info["bang_thong"] = bt_info
     info["oracle_c"] = oracle_info
     if segments and not bt_info.get("ok"):
         issues.append(
-            f"Vượt băng thông UART hoặc nghẽn hàng đợi 16: min_dt={bt_info.get('min_dt_us')}µs, "
+            f"Vượt băng thông UART hoặc nghẽn hàng đợi {spec_nguon.queue_cap}: min_dt={bt_info.get('min_dt_us')}µs, "
             f"TX={bt_info.get('tx_util_pct')}%, RX={bt_info.get('rx_util_pct_mode2')}%"
         )
     if segments and not oracle_info.get("ok"):
         issues.append(
-            f"Oracle C move_oracle.dll phát hiện {oracle_info.get('so_loi')} lỗi MOVE "
+            f"Oracle C MOVE phát hiện {oracle_info.get('so_loi')} lỗi MOVE "
             f"(đầu tiên tại #{oracle_info.get('loi_dau_tien_idx')})"
         )
 
@@ -1373,7 +1312,7 @@ def kiem_tra_quy_dao(
         info={k: v for k, v in info.items() if k != "segments"},
         bu_truoc=bool(bu_truoc),
         du_bu_truoc_rad=du_rad,
-        scales=SCALES_STEP_PER_DEG,
+        scales=scales_eff,
         spacing_mm=float(spacing_mm),
         dt_s=dt_use_s,
         dt_us_thuc_te=dt_us_thuc_te,
@@ -1386,15 +1325,24 @@ def kiem_tra_quy_dao(
         thoi_gian_nhac_but_s=thoi_gian_nhac_but_s,
         thoi_gian_noi_home_s=thoi_gian_noi_home_s,
         thoi_gian_di_chuyen_s=thoi_gian_di_chuyen_s,
+        nguon_datn=nguon_eff,
+        kieu_lenh="MOVE",
     )
 
 
 def dong_goi_khung_move(ke_hoach: KeHoachChay, *, start_seq: int = 0) -> List[bytes]:
-    """Đóng gói toàn bộ payload 28 byte thành khung UART MOVE hoàn chỉnh kèm SOF + CRC16."""
-    mods = _load_giao_dien_modules()
+    """Đóng gói toàn bộ chuỗi lệnh thành khung UART hoàn chỉnh (MOVE 36 B hoặc PVT Q46 132 B)."""
+    mods = _load_giao_dien_modules(getattr(ke_hoach, "nguon_datn", None))
     proto = mods["protocol"]
     frames: List[bytes] = []
     seq = int(start_seq) & 0xFF
+    if getattr(ke_hoach, "kieu_lenh", "MOVE") == "PVT_Q46":
+        cmd_id = int(getattr(proto, "PVT_Q46", 0x2A))
+        for raw in ke_hoach.prepacked_payloads:
+            payload124 = raw[6:130] if len(raw) == 132 else raw
+            frames.append(proto.frame(cmd_id, seq, payload124))
+            seq = (seq + 1) & 0xFF
+        return frames
     for payload in ke_hoach.prepacked_payloads:
         frames.append(proto.frame(proto.MOVE, seq, payload))
         seq = (seq + 1) & 0xFF
@@ -1466,11 +1414,13 @@ def _pack_telem21_schema2_page0(
 class DieuKhienSTM32:
     """Bộ điều khiển giao thức STM32 hỗ trợ chế độ Giả lập (không COM) và COM thật."""
 
-    def __init__(self, *, gia_lap: bool = True) -> None:
-        self._mods = _load_giao_dien_modules()
+    def __init__(self, *, gia_lap: bool = True, nguon_datn: Optional[str] = None) -> None:
+        self.nguon_datn: str = chuan_hoa_nguon_datn(nguon_datn)
+        spec_n = lay_thong_so_nguon(self.nguon_datn)
+        self._mods = _load_giao_dien_modules(self.nguon_datn)
         ts = self._mods["thong_so_robot"]
         self.q_home_deg = np.asarray(ts.Q_HOME_DO, dtype=np.float64)
-        self.scales = np.asarray(SCALES_STEP_PER_DEG, dtype=np.float64)
+        self.scales = np.asarray(spec_n.scales_step_per_deg, dtype=np.float64)
 
         self.gia_lap: bool = bool(gia_lap)
         self.connected: bool = False
@@ -1633,6 +1583,17 @@ class DieuKhienSTM32:
         self._ghi_log(f"SET_CTRL_MODE(=22): {self.ctrl_mode} {ten_che_do} | {nhan_ad}")
         return frame
 
+    def _chuan_hoa_nguon_theo_ke_hoach(self, ke_hoach: KeHoachChay) -> None:
+        kh_nguon = chuan_hoa_nguon_datn(getattr(ke_hoach, "nguon_datn", None))
+        if kh_nguon != self.nguon_datn:
+            spec_n = lay_thong_so_nguon(kh_nguon)
+            self.nguon_datn = kh_nguon
+            self._mods = _load_giao_dien_modules(kh_nguon)
+            ts = self._mods["thong_so_robot"]
+            self.q_home_deg = np.asarray(ts.Q_HOME_DO, dtype=np.float64)
+            self.scales = np.asarray(spec_n.scales_step_per_deg, dtype=np.float64)
+            self.commanded_steps = np.rint(self.q_enc_deg * self.scales).astype(np.int64)
+
     def _kiem_tra_dieu_kien_chay(self, ke_hoach: KeHoachChay, require_homed: bool) -> None:
         if not ke_hoach.ok or ke_hoach.n_segments <= 0:
             raise ValueError("Kế hoạch chạy chưa đạt kiểm tra khả thi")
@@ -1646,6 +1607,7 @@ class DieuKhienSTM32:
             raise RuntimeError("Robot chưa HOME")
         if self.faults != 0:
             raise RuntimeError(f"Đang có lỗi phần cứng faults={self.faults}")
+        self._chuan_hoa_nguon_theo_ke_hoach(ke_hoach)
         p0_steps = np.rint(ke_hoach.points[0, 1:7] * self.scales).astype(np.int64)
         diff = np.abs(p0_steps - self.commanded_steps)
         if np.any(diff > 1):
@@ -1661,21 +1623,23 @@ class DieuKhienSTM32:
         require_homed: bool = True,
         on_progress: Optional[Callable[[int, int], None]] = None,
     ) -> Dict[str, Any]:
-        """Thực hiện trình tự ARM -> stream gói MOVE (28B/đoạn).
+        """Thực hiện trình tự ARM -> stream gói MOVE (36 B) hoặc PVT Q46 (132 B).
 
         Ở chế độ gia_lap=True: đóng gói thật, kiểm chứng toàn bộ khung qua protocol.Decoder,
-        mô phỏng pacing hàng đợi QUEUE_CAP=16 và tùy chọn ghi file run_*.jsonl schema 2.
+        mô phỏng pacing hàng đợi QUEUE_CAP (64 ô v461 / 16 ô datn_v1) và tùy chọn ghi file run_*.jsonl schema 2.
         """
         self._kiem_tra_dieu_kien_chay(ke_hoach, require_homed=require_homed)
         proto = self._mods["protocol"]
+        kieu_lenh = str(getattr(ke_hoach, "kieu_lenh", "MOVE") or "MOVE")
+        expected_cmd = int(getattr(proto, "PVT_Q46", 0x2A)) if kieu_lenh == "PVT_Q46" else int(proto.MOVE)
 
         arm_frame = proto.frame(proto.ARM, self._next_seq(), b"\x01")
-        move_frames = dong_goi_khung_move(ke_hoach, start_seq=self._seq)
-        self._seq = (self._seq + len(move_frames)) & 0xFF
+        motion_frames = dong_goi_khung_move(ke_hoach, start_seq=self._seq)
+        self._seq = (self._seq + len(motion_frames)) & 0xFF
 
         if not self.gia_lap:
             self._gui_khung(arm_frame)
-            total_moves = len(move_frames)
+            total_moves = len(motion_frames)
             sent_idx = 0
             q_mcu = 0
             dt_nom_s = max(0.002, float(ke_hoach.dt_us_thuc_te or 20000) * 1e-6)
@@ -1686,26 +1650,27 @@ class DieuKhienSTM32:
                     )
                 )
                 if n_batch <= 0:
-                    # Đợi đủ thời gian firmware tiêu thụ ~2 đoạn khỏi hàng đợi vòng 16 ô
                     time.sleep(min(0.05, 2.0 * dt_nom_s))
                     q_mcu = max(0, q_mcu - 2)
                     continue
                 for _ in range(n_batch):
-                    self._gui_khung(move_frames[sent_idx])
+                    self._gui_khung(motion_frames[sent_idx])
                     sent_idx += 1
                 q_mcu = max(0, q_mcu + n_batch - 1)
                 if on_progress is not None:
                     on_progress(sent_idx, total_moves)
             self.running = True
             self._ghi_log(
-                f"Đã stream ARM + {total_moves} khung MOVE qua cửa sổ QUEUE_CAP={proto.QUEUE_CAP} ra COM thật"
+                f"Đã stream ARM + {total_moves} khung {kieu_lenh} qua cửa sổ QUEUE_CAP={proto.QUEUE_CAP} ra COM thật"
             )
             return {
                 "ok": True,
                 "gia_lap": False,
+                "kieu_lenh": kieu_lenh,
+                "nguon_datn": self.nguon_datn,
                 "n_move_frames": total_moves,
                 "n_total_frames": 1 + total_moves,
-                "total_bytes": len(arm_frame) + sum(len(f) for f in move_frames),
+                "total_bytes": len(arm_frame) + sum(len(f) for f in motion_frames),
                 "arm_frame_hex": arm_frame.hex(),
                 "log_path": str(log_path) if log_path else None,
                 "mode": self.ctrl_mode,
@@ -1713,7 +1678,7 @@ class DieuKhienSTM32:
                 "bu_truoc": ke_hoach.bu_truoc,
             }
 
-        # Chế độ GIẢ LẬP: kiểm chứng tròn gói ARM + MOVE qua protocol.Decoder
+        # Chế độ GIẢ LẬP: kiểm chứng tròn gói ARM + motion_frames qua protocol.Decoder
         self.running = True
         self._gui_khung(arm_frame)
         dec = proto.Decoder()
@@ -1722,7 +1687,7 @@ class DieuKhienSTM32:
             self.running = False
             raise AssertionError("Giải mã khung ARM thất bại trong chế độ giả lập")
 
-        total_moves = len(move_frames)
+        total_moves = len(motion_frames)
         sent_idx = 0
         q_mcu = 0
         total_bytes = len(arm_frame)
@@ -1735,22 +1700,21 @@ class DieuKhienSTM32:
                 q_mcu = max(0, q_mcu - 4)
                 continue
             for _ in range(n_batch):
-                mf = move_frames[sent_idx]
+                mf = motion_frames[sent_idx]
                 self.sent_frame_count += 1
                 self.sent_frames.append(mf)
                 if len(self.sent_frames) > 2048:
                     del self.sent_frames[: len(self.sent_frames) - 2048]
                 total_bytes += len(mf)
                 decoded = dec.feed(mf)
-                if len(decoded) != 1 or decoded[0][0] != proto.MOVE or dec.crc_errors != 0:
+                if len(decoded) != 1 or decoded[0][0] != expected_cmd or dec.crc_errors != 0:
                     self.running = False
-                    raise AssertionError(f"Giải mã khung MOVE #{sent_idx} thất bại")
+                    raise AssertionError(f"Giải mã khung {kieu_lenh} #{sent_idx} thất bại")
                 sent_idx += 1
             q_mcu = max(0, q_mcu + n_batch - 2)
             if on_progress is not None:
                 on_progress(sent_idx, total_moves)
 
-        # Kết thúc chu trình d1->d2->d3, vị trí lệnh cuối trùng ke_hoach.points[-1, 1:7] (Q_HOME_DO)
         self.q_enc_deg = np.asarray(ke_hoach.points[-1, 1:7], dtype=np.float64).copy()
         self.commanded_steps = np.rint(self.q_enc_deg * self.scales).astype(np.int64)
         self.running = False
@@ -1763,17 +1727,19 @@ class DieuKhienSTM32:
 
         n_phan = int((ke_hoach.info or {}).get("so_phan", 1) or 1)
         part_note = (
-            f" ({n_phan} phần, max {(ke_hoach.info or {}).get('max_segments_phan', total_moves)} MOVE/phần)"
+            f" ({n_phan} phần, max {(ke_hoach.info or {}).get('max_segments_phan', total_moves)} {kieu_lenh}/phần)"
             if n_phan > 1
             else ""
         )
         self._ghi_log(
-            f"GIẢ LẬP hoàn tất: ARM + {total_moves} khung MOVE{part_note} ({total_bytes} B), 0 lỗi CRC"
+            f"GIẢ LẬP hoàn tất: ARM + {total_moves} khung {kieu_lenh}{part_note} ({total_bytes} B), 0 lỗi CRC"
             + (f", log: {Path(saved_log).name}" if saved_log else "")
         )
         return {
             "ok": True,
             "gia_lap": True,
+            "kieu_lenh": kieu_lenh,
+            "nguon_datn": self.nguon_datn,
             "n_move_frames": total_moves,
             "n_total_frames": 1 + total_moves,
             "total_bytes": total_bytes,
@@ -1916,7 +1882,12 @@ def _parse_telem_row(row: Dict[str, Any], gains: Dict[str, Any]) -> Optional[Dic
     return None
 
 
-def doc_log_thuc_nghiem(path: str | Path, *, label: Optional[str] = None) -> Dict[str, Any]:
+def doc_log_thuc_nghiem(
+    path: str | Path,
+    *,
+    label: Optional[str] = None,
+    nguon_datn: Optional[str] = None,
+) -> Dict[str, Any]:
     """Đọc file telemetry run_*.jsonl và tính các chỉ số so sánh chỉ dùng encoder (KHÔNG IMU)."""
     from .lqg.gains import doc_he_so
 
@@ -1925,9 +1896,6 @@ def doc_log_thuc_nghiem(path: str | Path, *, label: Optional[str] = None) -> Dic
         raise FileNotFoundError(f"Không tìm thấy file log thực nghiệm: {file_path}")
 
     gains = doc_he_so()
-    mods = _load_giao_dien_modules()
-    dh_thuan = mods["dh_thuan"]
-
     metadata: Dict[str, Any] = {}
     records: List[Dict[str, Any]] = []
     malformed = 0
@@ -2024,6 +1992,9 @@ def doc_log_thuc_nghiem(path: str | Path, *, label: Optional[str] = None) -> Dic
     e_q = q_ref - q_enc
     e_v = v_ref - v_enc
 
+    nguon_eff = chuan_hoa_nguon_datn(nguon_datn if nguon_datn is not None else metadata.get("nguon_datn"))
+    mods = _load_giao_dien_modules(nguon_eff)
+    dh_thuan = mods["dh_thuan"]
     tcp_ref_mm = dh_thuan.fk_batch(q_ref)
     tcp_enc_mm = dh_thuan.fk_batch(q_enc)
     tcp_err = np.linalg.norm(tcp_enc_mm - tcp_ref_mm, axis=1)
@@ -2066,6 +2037,7 @@ def doc_log_thuc_nghiem(path: str | Path, *, label: Optional[str] = None) -> Dic
         "n_samples": int(len(t_s)),
         "malformed_lines": int(malformed),
         "duration_s": float(t_s[-1] - t_s[0]),
+        "nguon_datn": nguon_eff,
         "metadata": metadata,
         "t_s": t_s,
         "q_ref": q_ref,
@@ -2083,11 +2055,15 @@ def doc_log_thuc_nghiem(path: str | Path, *, label: Optional[str] = None) -> Dic
     }
 
 
-def so_sanh_nhieu_log(entries: Iterable[str | Path | Dict[str, Any]]) -> List[Dict[str, Any]]:
+def so_sanh_nhieu_log(
+    entries: Iterable[str | Path | Dict[str, Any]],
+    *,
+    nguon_datn: Optional[str] = None,
+) -> List[Dict[str, Any]]:
     """Tạo bảng tóm tắt so sánh nhiều lần chạy thực nghiệm (chỉ từ encoder)."""
     rows: List[Dict[str, Any]] = []
     for item in entries:
-        data = doc_log_thuc_nghiem(item) if isinstance(item, (str, Path)) else item
+        data = doc_log_thuc_nghiem(item, nguon_datn=nguon_datn) if isinstance(item, (str, Path)) else item
         m = data["metrics"]
         rows.append(
             {

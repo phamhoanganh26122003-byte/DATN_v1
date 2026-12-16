@@ -24,6 +24,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 
 from .dinh_thoi_v425 import ap_dung_dinh_thoi_quydao, tach_che_do_va_w_ref
+from .nguon_dong_hoc import chuan_hoa_nguon_datn, lay_thong_so_nguon, nap_modules_nguon
 from .quy_dao import QuyDao
 from .ti_le_chu_viet import lay_che_do_ti_le_chu_viet_mac_dinh, tao_quy_dao_ti_le_chu_viet
 
@@ -120,47 +121,10 @@ def _load_xu_ly_anh_modules(phien_ban: Optional[str] = None) -> Dict[str, Any]:
         sys.dont_write_bytecode = old_dwb
 
 
-def _load_giao_dien_ik() -> Tuple[Any, Any]:
-    """Nap thong_so_robot.py va dh_nghich.py cua giao_dien_dieu_khien_stm32 duoi namespace co lap."""
-    global _GD_IK_CACHE
-    if _GD_IK_CACHE is not None:
-        return _GD_IK_CACHE
-    mod_dir = GIAO_DIEN_ROOT / "modules"
-    ts_path = mod_dir / "thong_so_robot.py"
-    ik_path = mod_dir / "dh_nghich.py"
-    if not ts_path.is_file() or not ik_path.is_file():
-        raise FileNotFoundError(f"Khong tim thay dh_nghich.py / thong_so_robot.py trong {mod_dir}")
-    old_dwb = sys.dont_write_bytecode
-    sys.dont_write_bytecode = True
-    try:
-        import types
-
-        pkg_name = "_ag_giao_dien_modules"
-        if pkg_name not in sys.modules:
-            pkg = types.ModuleType(pkg_name)
-            pkg.__path__ = [str(mod_dir)]
-            sys.modules[pkg_name] = pkg
-
-        ts_spec = importlib.util.spec_from_file_location(f"{pkg_name}.thong_so_robot", str(ts_path))
-        assert ts_spec is not None and ts_spec.loader is not None
-        ts_mod = importlib.util.module_from_spec(ts_spec)
-        sys.modules[f"{pkg_name}.thong_so_robot"] = ts_mod
-        ts_spec.loader.exec_module(ts_mod)
-
-        ik_spec = importlib.util.spec_from_file_location(f"{pkg_name}.dh_nghich", str(ik_path))
-        assert ik_spec is not None and ik_spec.loader is not None
-        ik_mod = importlib.util.module_from_spec(ik_spec)
-        sys.modules[f"{pkg_name}.dh_nghich"] = ik_mod
-        ik_spec.loader.exec_module(ik_mod)
-
-        # Xac nhan dung bang DH cua bang dieu khien STM32 (d6 = 136 mm)
-        assert tuple(ts_mod.A_MM) == (55.0, 320.0, 0.0, 0.0, 0.0, 0.0), f"A_MM khong khop: {ts_mod.A_MM}"
-        assert tuple(ts_mod.D_MM) == (130.0, 0.0, 0.0, 360.0, 0.0, 136.0), f"D_MM khong khop: {ts_mod.D_MM}"
-
-        _GD_IK_CACHE = (ik_mod, ts_mod)
-        return _GD_IK_CACHE
-    finally:
-        sys.dont_write_bytecode = old_dwb
+def _load_giao_dien_ik(nguon_datn: Optional[str] = None) -> Tuple[Any, Any]:
+    """Nap thong_so_robot.py va dh_nghich.py theo nguon DATN ('v461' mac dinh hoac 'datn_v1') duoi namespace co lap."""
+    mods = nap_modules_nguon(nguon_datn)
+    return mods["dh_nghich"], mods["thong_so_robot"]
 
 
 def _tinh_sha1_xu_ly_anh(phien_ban: Optional[str] = None) -> Dict[str, Any]:
@@ -387,6 +351,8 @@ def tao_quy_dao(
         raise ValueError(f"co_chu_mm phai >= 0, nhan {co_chu_mm}")
     _kiem_tra_khoa_goc_va_an_toan(cfg)
 
+    nguon_datn = chuan_hoa_nguon_datn((cfg or {}).get("nguon_datn"))
+    spec_nguon = lay_thong_so_nguon(nguon_datn)
     phien_ban = _chuan_hoa_phien_ban((cfg or {}).get("phien_ban_xu_ly_anh"))
     if lay_che_do_ti_le_chu_viet_mac_dinh(cfg):
         return tao_quy_dao_ti_le_chu_viet(
@@ -410,14 +376,20 @@ def tao_quy_dao(
     nv = mods["nib_view"]
     aa = mods["accuracy_audit"]
     vp = mods["v21_plan"]
-    ik_mod, ts_mod = _load_giao_dien_ik()
+    ik_mod, ts_mod = _load_giao_dien_ik(nguon_datn)
 
     # Dung cau hinh chuan tu tool_config.json + DEFAULTS; cache dia co lap trong TOOL_TICH_HOP/.cache_chu
     use_tool_cache = bool(cfg.get("tool_disk_cache", True)) if cfg else True
     cfg_eff: Dict[str, Any] = dict(rde.DEFAULTS)
     cfg_eff.update(_doc_tool_config_v424(phien_ban))
+    cfg_eff["letter_center_robot_mm"] = [
+        float(spec_nguon.default_paper_center_xyz[0]),
+        float(spec_nguon.default_paper_center_xyz[1]),
+    ]
+    cfg_eff["paper_z_robot_mm"] = float(spec_nguon.default_paper_center_xyz[2])
     if cfg:
         cfg_eff.update(cfg)
+    cfg_eff.pop("nguon_datn", None)
     cfg_eff.pop("che_do_dinh_thoi_v425", None)
     cfg_eff.pop("hybrid_w_ref_step_per_s", None)
     cfg_eff.pop("ti_le_chu_viet", None)
@@ -597,12 +569,19 @@ def tao_quy_dao(
         "branch_jumps": branch_jumps,
         "q_range_deg": q_range_deg,
         "dh": {
-            "source": "giao_dien_dieu_khien_stm32/modules/thong_so_robot.py",
+            "nguon_datn": nguon_datn,
+            "source": (
+                "TOOL_TICH_HOP/nguon_v461/python/modules/thong_so_robot.py"
+                if nguon_datn == "v461"
+                else "giao_dien_dieu_khien_stm32/modules/thong_so_robot.py"
+            ),
             "a_mm": list(ts_mod.A_MM),
             "d_mm": list(ts_mod.D_MM),
             "alpha_deg": list(ts_mod.ALPHA_DO),
             "q_min_deg": list(ts_mod.Q_MIN_DO),
             "q_max_deg": list(ts_mod.Q_MAX_DO),
+            "pulses_per_rev": float(spec_nguon.pulses_per_rev),
+            "canh_bao_lech_nhan_dh": spec_nguon.canh_bao_lech_nhan_dh,
         },
     }
 
@@ -614,6 +593,7 @@ def tao_quy_dao(
     elapsed_s = round(time.perf_counter() - t0, 4)
     meta = {
         "chuoi": chuoi,
+        "nguon_datn": nguon_datn,
         "co_chu_mm": float(co_chu_mm),
         "khoang_chu_mm": float(khoang_chu),
         "khoang_dong_mm": float(khoang_dong),

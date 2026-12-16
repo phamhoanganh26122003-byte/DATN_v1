@@ -35,8 +35,11 @@ from .dieu_khien import (
 from .kiem_move_firmware import (
     ACCEL_LIMIT_HZ_S as FW_ACCEL_LIMIT_HZ_S,
     STEP_LIMIT_HZ as FW_STEP_LIMIT_HZ,
+    kiem_tra_move_oracle_c,
     kiem_tra_points_firmware,
 )
+from .nguon_dong_hoc import chuan_hoa_nguon_datn, lay_thong_so_nguon, nap_modules_nguon
+from .pvt_q46 import chuyen_doi_va_kiem_pvt_q46
 from .quy_dao import QuyDao
 
 # Cờ cấu hình mặc định TẮT theo đúng ràng buộc LENH_ANTIGRAVITY_07
@@ -460,6 +463,124 @@ def _quet_tien_lui_va_tich_phan_scurve(
     return times, s_eval, seg_idx, alpha, s_knots
 
 
+def _khoi_tao_diem_tach_goc(
+    q_u: np.ndarray,
+    seg_pd: np.ndarray,
+    u: np.ndarray,
+    dh_thuan: Any,
+    *,
+    corner_cos: float = 0.80,
+    du_thr: float = 0.40,
+) -> List[int]:
+    """Khởi tạo các nút tách pha: chuyển trạng thái hạ/nhấc bút và góc cua gắt."""
+    n_seg = len(seg_pd)
+    xyz_u = dh_thuan.fk_batch(np.radians(q_u))
+    d_xyz = np.diff(xyz_u, axis=0)
+    l_xyz = np.linalg.norm(d_xyz, axis=1)
+    t_xyz = np.zeros_like(d_xyz)
+    valid = l_xyz > 1e-9
+    t_xyz[valid] = d_xyz[valid] / l_xyz[valid, None]
+
+    splits: List[int] = [0]
+    for k in range(1, n_seg):
+        is_pd_tr = bool(seg_pd[k - 1]) != bool(seg_pd[k])
+        cos_a = float(np.dot(t_xyz[k - 1], t_xyz[k])) if (valid[k - 1] and valid[k]) else 1.0
+        du_inf = float(np.max(np.abs(u[k] - u[k - 1])))
+        if is_pd_tr or cos_a < float(corner_cos) or du_inf > float(du_thr):
+            splits.append(k)
+    if splits[-1] != n_seg:
+        splits.append(n_seg)
+    return splits
+
+
+def _quet_tien_lui_va_tich_phan_dinh_hinh(
+    ds: np.ndarray,
+    v_seg_cap: np.ndarray,
+    a_seg_cap: np.ndarray,
+    v_knot_cap: np.ndarray,
+    split_knots: Sequence[int],
+    dt_us: int,
+    impulses: Sequence[Tuple[float, float]],
+    t_giat_s: float = 0.0,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Định hình đầu vào (ZV/ZVD/EI + tùy chọn S-curve) đồng bộ theo `s(t)` giữ nguyên 100% đường đi `Q(s)`."""
+    from .dinh_hinh_dau_vao import tao_nhan_roi_rac
+
+    n_seg = len(ds)
+    s_knots = np.concatenate(([0.0], np.cumsum(ds)))
+    sk_list = sorted(set(int(k) for k in split_knots if 0 <= int(k) <= n_seg))
+    if not sk_list or sk_list[0] != 0:
+        sk_list.insert(0, 0)
+    if sk_list[-1] != n_seg:
+        sk_list.append(n_seg)
+
+    t_parts: List[np.ndarray] = [np.array([0.0], dtype=np.float64)]
+    s_parts: List[np.ndarray] = [np.array([0.0], dtype=np.float64)]
+    t_offset = 0.0
+    s_offset = 0.0
+    dt_fine = 0.002
+
+    for i_p in range(len(sk_list) - 1):
+        k0, k1 = sk_list[i_p], sk_list[i_p + 1]
+        if k1 <= k0:
+            continue
+        ds_sub = ds[k0:k1]
+        vk_sub = v_knot_cap[k0 : k1 + 1].copy()
+        vk_sub[0] = 0.0
+        vk_sub[-1] = 0.0
+        t_k_sub, s_k_sub, v_sub, vp_sub, la_sub, lf_sub, ta_sub, tf_sub, td_sub = _giai_hinh_thang_topp(
+            ds_sub, v_seg_cap[k0:k1], a_seg_cap[k0:k1], vk_sub
+        )
+        t_sub = float(t_k_sub[-1])
+        s_sub_tot = float(s_k_sub[-1])
+        if t_sub <= 0.0 or s_sub_tot <= 0.0:
+            continue
+
+        n_f = max(2, int(math.ceil(t_sub / dt_fine)))
+        dt_f = t_sub / float(n_f)
+        t_f = np.arange(n_f + 1, dtype=np.float64) * dt_f
+        t_f[-1] = t_sub
+        s_trap, _, _ = _danh_gia_s_tai_t(
+            t_f, t_k_sub, s_k_sub, ds_sub, v_sub, vp_sub, a_seg_cap[k0:k1], la_sub, lf_sub, ta_sub, tf_sub, td_sub
+        )
+        v_trap = np.diff(s_trap) / dt_f
+        kern = tao_nhan_roi_rac(impulses, dt_f, t_giat_s=float(t_giat_s))
+        v_sh = np.convolve(v_trap, kern, mode="full") if len(kern) > 1 else v_trap
+
+        s_sh = np.concatenate(([0.0], np.cumsum(v_sh) * dt_f))
+        if s_sh[-1] > 0.0:
+            s_sh *= s_sub_tot / float(s_sh[-1])
+        s_sh[-1] = s_sub_tot
+        t_sh = np.arange(len(s_sh), dtype=np.float64) * dt_f
+
+        t_parts.append(t_offset + t_sh[1:])
+        s_parts.append(s_offset + s_sh[1:])
+        t_offset += float(t_sh[-1])
+        s_offset += s_sub_tot
+
+    t_all = np.concatenate(t_parts)
+    s_all = np.concatenate(s_parts)
+    s_all[-1] = s_knots[-1]
+    t_total = float(t_all[-1])
+
+    dt_s = float(dt_us) * 1e-6
+    n_out_segs = max(1, int(math.ceil(t_total / dt_s)))
+    times = np.arange(n_out_segs + 1, dtype=np.float64) * dt_s
+    t_eval = times * (t_total / max(float(times[-1]), 1e-12))
+    t_eval[0] = 0.0
+    t_eval[-1] = t_total
+
+    s_eval = np.interp(t_eval, t_all, s_all)
+    s_eval[0] = 0.0
+    s_eval[-1] = s_knots[-1]
+    seg_idx = np.clip(np.searchsorted(s_knots, s_eval, side="right") - 1, 0, n_seg - 1)
+    ds_i = ds[seg_idx]
+    alpha = np.clip((s_eval - s_knots[seg_idx]) / np.maximum(ds_i, 1e-12), 0.0, 1.0)
+    alpha[0] = 0.0
+    alpha[-1] = 1.0
+    return times, s_eval, seg_idx, alpha, s_knots
+
+
 def _tim_tick_vi_pham_doc_lap(
     pts_d2: np.ndarray,
     scales: np.ndarray,
@@ -467,6 +588,8 @@ def _tim_tick_vi_pham_doc_lap(
     accels_i: Tuple[int, ...],
     q_min: np.ndarray,
     q_max: np.ndarray,
+    *,
+    pvt_mode: bool = False,
 ) -> List[int]:
     """Tìm chính xác các tick lỗi ĐỘC LẬP (không lan dây chuyền) theo cả luật chia nguyên STM32 & float PC."""
     q_clamped = np.clip(pts_d2[:, 1:7], q_min, q_max)
@@ -486,7 +609,9 @@ def _tim_tick_vi_pham_doc_lap(
     pc_r = np.asarray(rates_i, dtype=np.int64)[None, :]
     pc_a = np.asarray(accels_i, dtype=np.int64)[None, :]
 
-    for r_lim, a_lim in ((fw_r, fw_a), (pc_r, pc_a)):
+    # Chế độ PVT Q46 không bị kẹp bởi trần MOVE 50 kHz / 20 kHz/s mà dùng giới hạn từng khớp PC + trần PVT FW
+    lim_pairs = ((pc_r, pc_a),) if pvt_mode else ((fw_r, fw_a), (pc_r, pc_a))
+    for r_lim, a_lim in lim_pairs:
         max_d = (r_lim * us_col) // 1_000_000
         bad_mask |= np.any(d > max_d, axis=1)
 
@@ -520,24 +645,31 @@ def _kiem_tra_d2_va_tim_vi_pham(
     q_min: np.ndarray,
     q_max: np.ndarray,
     traj_mod: Any,
+    *,
+    pvt_mode: bool = False,
 ) -> Tuple[bool, List[int]]:
     """Kiểm đồng thời 2a (firmware + PC), to_segments và preflight_check_batch cho pha d2; trả về các index seg lỗi."""
-    bad_indices = _tim_tick_vi_pham_doc_lap(pts_d2, scales, rates_i, accels_i, q_min, q_max)
+    bad_indices = _tim_tick_vi_pham_doc_lap(
+        pts_d2, scales, rates_i, accels_i, q_min, q_max, pvt_mode=pvt_mode
+    )
     if bad_indices:
         return False, bad_indices
 
-    res_fw = kiem_tra_points_firmware(
-        pts_d2,
-        scales,
-        q_min_deg=q_min,
-        q_max_deg=q_max,
-        step_limit_hz=FW_STEP_LIMIT_HZ,
-        accel_limit_hz_s=FW_ACCEL_LIMIT_HZ_S,
-        kiem_tra_dung_cuoi=True,
-        gioi_han_so_loi=30,
-    )
-    if not res_fw.ok:
-        bad_indices.extend(err.index for err in res_fw.cac_loi)
+    fw_ok = True
+    if not pvt_mode:
+        res_fw = kiem_tra_points_firmware(
+            pts_d2,
+            scales,
+            q_min_deg=q_min,
+            q_max_deg=q_max,
+            step_limit_hz=FW_STEP_LIMIT_HZ,
+            accel_limit_hz_s=FW_ACCEL_LIMIT_HZ_S,
+            kiem_tra_dung_cuoi=True,
+            gioi_han_so_loi=30,
+        )
+        fw_ok = res_fw.ok
+        if not fw_ok:
+            bad_indices.extend(err.index for err in res_fw.cac_loi)
 
     res_pc = kiem_tra_points_firmware(
         pts_d2,
@@ -553,13 +685,15 @@ def _kiem_tra_d2_va_tim_vi_pham(
         bad_indices.extend(err.index for err in res_pc.cac_loi)
 
     try:
-        for _ in traj_mod.to_segments(pts_d2, scales, max_rate=rates_i, max_accel=accels_i):
+        kwargs_seg = {"allow_above_hardware": True} if pvt_mode else {}
+        for _ in traj_mod.to_segments(pts_d2, scales, max_rate=rates_i, max_accel=accels_i, **kwargs_seg):
             pass
     except Exception:
         if not bad_indices:
             bad_indices.extend([0, max(0, len(pts_d2) - 2)])
 
-    pf = traj_mod.preflight_check_batch(pts_d2, scales, max_rate=rates_i, max_accel=accels_i)
+    kwargs_pf = {"allow_above_hardware": True} if pvt_mode else {}
+    pf = traj_mod.preflight_check_batch(pts_d2, scales, max_rate=rates_i, max_accel=accels_i, **kwargs_pf)
     if not bool(pf.get("is_valid", False)) and not bad_indices:
         p_step = np.rint(np.clip(pts_d2[:, 1:7], q_min, q_max) * scales[None, :]).astype(np.float64)
         dt_arr = np.maximum(np.diff(pts_d2[:, 0]), 1e-6)
@@ -570,7 +704,7 @@ def _kiem_tra_d2_va_tim_vi_pham(
         else:
             bad_indices.append(0)
 
-    return (len(bad_indices) == 0) and res_fw.ok and res_pc.ok and bool(pf.get("is_valid", False)), sorted(set(bad_indices))
+    return (len(bad_indices) == 0) and fw_ok and res_pc.ok and bool(pf.get("is_valid", False)), sorted(set(bad_indices))
 
 
 def _tao_luoi_s_but_xuong(seg_pd: np.ndarray, s_knots: np.ndarray, n_sub: int = 10) -> np.ndarray:
@@ -642,9 +776,11 @@ def lap_lich_d2_khong_deu(
     max_points: int = MAX_POINTS_LIMIT,
     v_giay_max_mm_s: Optional[float] = None,
     t_giat_s: Optional[float] = None,
+    bo_dinh_hinh: Optional[Dict[str, Any]] = None,
     max_vong_cuc_bo: int = 35,
     max_vong_toan_cuc: int = 8,
     mods: Optional[Dict[str, Any]] = None,
+    pvt_mode: bool = False,
 ) -> Tuple[np.ndarray, np.ndarray, Dict[str, Any]]:
     """Lập lịch KHÔNG giãn đều cho pha viết `d2`, giữ nguyên đường đi khớp `q_d2_deg`.
 
@@ -703,6 +839,24 @@ def lap_lich_d2_khong_deu(
     last_dz_pd = 0.0
     last_dxy_pd = 0.0
 
+    shaper_active = bo_dinh_hinh is not None and str(bo_dinh_hinh.get("loai", "khong")).lower() not in ("", "khong", "none")
+    shaper_imps: List[Tuple[float, float]] = [(1.0, 0.0)]
+    shaper_tj = float(t_giat_s or 0.0)
+    split_knots_cur: List[int] = [0, len(ds)]
+    if shaper_active and bo_dinh_hinh is not None:
+        raw_imps = bo_dinh_hinh.get("impulses") or [(1.0, 0.0)]
+        shaper_imps = [(float(a), float(t)) for a, t in raw_imps]
+        shaper_tj = max(shaper_tj, float(bo_dinh_hinh.get("t_giat_s", 0.0) or 0.0))
+        split_knots_cur = _khoi_tao_diem_tach_goc(
+            q_u,
+            seg_pd,
+            u,
+            dh_thuan,
+            corner_cos=float(bo_dinh_hinh.get("corner_cos_init", 0.65)),
+            du_thr=float(bo_dinh_hinh.get("du_init", 0.55)),
+        )
+    split_set = set(split_knots_cur)
+
     for g_iter in range(max_vong_toan_cuc):
         g_scale = 0.88**g_iter
         v_seg_cur = v_seg_base * (0.94**g_iter)
@@ -712,7 +866,12 @@ def lap_lich_d2_khong_deu(
         v_knot_cur[-1] = 0.0
 
         for l_iter in range(max_vong_cuc_bo):
-            if t_giat_s is not None and float(t_giat_s) > 0.0:
+            if shaper_active:
+                split_knots_cur = sorted(split_set)
+                times, s_eval, seg_idx, alpha, s_knots = _quet_tien_lui_va_tich_phan_dinh_hinh(
+                    ds, v_seg_cur, a_seg_cur, v_knot_cur, split_knots_cur, interval_us, shaper_imps, shaper_tj
+                )
+            elif t_giat_s is not None and float(t_giat_s) > 0.0:
                 times, s_eval, seg_idx, alpha, s_knots = _quet_tien_lui_va_tich_phan_scurve(
                     ds, v_seg_cur, a_seg_cur, v_knot_cur, seg_pd, interval_us, float(t_giat_s)
                 )
@@ -740,7 +899,7 @@ def lap_lich_d2_khong_deu(
             pd_out[-1] = bool(pd_arr[-1])
 
             ok_check, bad_idxs = _kiem_tra_d2_va_tim_vi_pham(
-                pts_d2, sc, rates_i, accels_i, q_min, q_max, traj_mod
+                pts_d2, sc, rates_i, accels_i, q_min, q_max, traj_mod, pvt_mode=pvt_mode
             )
             best_pts = pts_d2
             best_pd = pd_out
@@ -751,11 +910,13 @@ def lap_lich_d2_khong_deu(
                 if ok_geom:
                     ok_cuoi = True
                     break
-                # Chưa đạt |dZ| <= 0,02 hoặc |dXY| <= 0,05 trên đoạn bút xuống -> hãm cục bộ tại đúng nút cắt góc
+                # Chưa đạt |dZ| <= 0,02 hoặc |dXY| <= 0,05 trên đoạn bút xuống -> hãm cục bộ & tách góc thích nghi
                 so_vong_cuc_bo += 1
                 for kh in bad_geom_knots:
                     if 0 < kh < m_knots - 1:
                         v_knot_cur[kh] *= 0.55
+                        if shaper_active:
+                            split_set.add(int(kh))
                         # Nếu nút đã gần về 0 mà vẫn cắt góc qua 1 tick dt_s -> hạ gia tốc đoạn kề
                         if kh - 1 >= 0 and kh < len(a_seg_cur):
                             if v_knot_cur[kh] < 0.25 * max(a_seg_cur[kh - 1], a_seg_cur[kh]) * dt_s:
@@ -787,6 +948,8 @@ def lap_lich_d2_khong_deu(
                 for kh in k_hits:
                     if 0 < kh < m_knots - 1:
                         v_knot_cur[kh] *= 0.72
+                        if shaper_active and (l_iter >= 1):
+                            split_set.add(int(kh))
                     if kh - 1 > 0:
                         v_knot_cur[kh - 1] *= 0.86
                     if kh + 1 < m_knots - 1:
@@ -816,7 +979,10 @@ def lap_lich_d2_khong_deu(
         "so_vong_sua_toan_cuc": int(so_vong_toan_cuc),
         "dt_us": int(interval_us),
         "v_giay_max_mm_s": None if v_giay_max_mm_s is None else float(v_giay_max_mm_s),
-        "t_giat_s": None if (t_giat_s is None or float(t_giat_s) <= 0.0) else float(t_giat_s),
+        "t_giat_s": None if shaper_tj <= 0.0 else float(shaper_tj),
+        "bo_dinh_hinh": str(bo_dinh_hinh.get("loai")) if shaper_active and bo_dinh_hinh is not None else None,
+        "so_phan_tach_goc": int(max(1, len(split_knots_cur) - 1)) if shaper_active else None,
+        "tre_shaper_ms": float(bo_dinh_hinh.get("tre_tong_ms", 0.0)) if shaper_active and bo_dinh_hinh is not None else 0.0,
         "max_dz_but_xuong_mm": float(last_dz_pd),
         "max_dxy_but_xuong_mm": float(last_dxy_pd),
     }
@@ -838,10 +1004,14 @@ def lap_ke_hoach_khong_deu(
     max_segments_file: Optional[int] = None,
     v_giay_max_mm_s: Optional[float] = None,
     t_giat_s: Optional[float] = None,
+    bo_dinh_hinh: Optional[Dict[str, Any]] = None,
+    nguon_datn: Optional[str] = None,
+    che_do_xuat: Optional[str] = None,
 ) -> KeHoachChay:
     """Lập lịch KHÔNG giãn đều hoàn chỉnh (`d1 + d2_khong_deu + d3`), trả về `KeHoachChay`.
 
-    Bắt buộc truyền `bat_co=True` (hoặc bật cờ `CHO_PHEP_LAP_LICH_KHONG_DEU`), mặc định TẮT.
+    - Hỗ trợ `nguon_datn` (`'v461'` mặc định hoặc `'datn_v1'`) và `che_do_xuat` (`'pvt_q46'` hoặc `'move'`).
+    - Dùng giới hạn an toàn từng khớp NEMA23 @ 45V khi không truyền override; kiểm đủ Python + Oracle C.
     """
     if not cho_phep_lap_lich_khong_deu(bat_co):
         raise RuntimeError(
@@ -855,26 +1025,55 @@ def lap_ke_hoach_khong_deu(
     if qd_use.q_deg is None:
         raise ValueError("QuyDao chưa có góc khớp q_deg từ IK")
 
-    mods = _load_giao_dien_modules()
+    nguon_eff = chuan_hoa_nguon_datn(
+        nguon_datn if nguon_datn is not None else (qd_use.meta.get("nguon_datn") if isinstance(qd_use.meta, dict) else None)
+    )
+    spec_nguon = lay_thong_so_nguon(nguon_eff)
+    mods = nap_modules_nguon(nguon_eff)
     traj = mods["trajectory"]
     proto = mods["protocol"]
     ts_mod = mods["thong_so_robot"]
+    dh_thuan = mods["dh_thuan"]
+
+    scales_eff = tuple(float(x) for x in spec_nguon.scales_step_per_deg)
+    pulses_eff = float(spec_nguon.pulses_per_rev)
+
+    if che_do_xuat is None:
+        xuat_eff = "pvt_q46" if spec_nguon.ho_tro_pvt_q46 else "move"
+    else:
+        xuat_eff = str(che_do_xuat).strip().lower()
+        if xuat_eff not in ("pvt_q46", "move"):
+            raise ValueError(f"che_do_xuat phải là 'pvt_q46' hoặc 'move', nhận {che_do_xuat!r}")
+        if xuat_eff == "pvt_q46" and not spec_nguon.ho_tro_pvt_q46:
+            xuat_eff = "move"
+    pvt_mode = xuat_eff == "pvt_q46"
+
+    if pvt_mode:
+        def_rate_vec = tuple(min(int(r), int(c)) for r, c in zip(spec_nguon.safe_step_rate_hz, spec_nguon.pvt_fw_cap_hz))
+        def_acc_vec = tuple(int(a) for a in spec_nguon.safe_step_accel_hz_s)
+    else:
+        def_rate_vec = tuple(int(r) for r in spec_nguon.move_step_rate_hz)
+        def_acc_vec = tuple(int(a) for a in spec_nguon.move_step_accel_hz_s)
 
     if max_rate is None:
-        v_rps_eff = float(v_max_rps) if v_max_rps is not None else DEFAULT_VMAX_RPS
-        r_raw, _ = traj.motor_limits_to_steps(v_rps_eff, DEFAULT_AMAX_RPS2)
-        rates = _normalize_axis_limits(r_raw, "V max STEP/s")
+        if v_max_rps is not None:
+            v_req_hz = tuple(int(round(float(v_max_rps) * pulses_eff)) for _ in range(6))
+            rates = tuple(min(v_req_hz[j], def_rate_vec[j]) for j in range(6)) if nguon_eff == "v461" else v_req_hz
+        else:
+            rates = def_rate_vec
     else:
         rates = _normalize_axis_limits(max_rate, "V max STEP/s")
-        v_rps_eff = float(max(rates)) / MOTOR_STEP_PULSES_PER_REV
+    v_rps_eff = float(max(rates)) / pulses_eff
 
     if max_accel is None:
-        a_rps2_eff = float(a_max_rps2) if a_max_rps2 is not None else DEFAULT_AMAX_RPS2
-        _, a_raw = traj.motor_limits_to_steps(DEFAULT_VMAX_RPS, a_rps2_eff)
-        accels = _normalize_axis_limits(a_raw, "A max STEP/s²")
+        if a_max_rps2 is not None:
+            a_req_hz_s = tuple(int(round(float(a_max_rps2) * pulses_eff)) for _ in range(6))
+            accels = tuple(min(a_req_hz_s[j], def_acc_vec[j]) for j in range(6)) if nguon_eff == "v461" else a_req_hz_s
+        else:
+            accels = def_acc_vec
     else:
         accels = _normalize_axis_limits(max_accel, "A max STEP/s²")
-        a_rps2_eff = float(max(accels)) / MOTOR_STEP_PULSES_PER_REV
+    a_rps2_eff = float(max(accels)) / pulses_eff
 
     dt_us_req = int(round(float(dt_s) * 1_000_000.0))
     max_seg_eff = (
@@ -884,39 +1083,71 @@ def lap_ke_hoach_khong_deu(
     )
     info: Dict[str, Any] = {
         "che_do_lap_lich": "lap_lich_khong_deu",
+        "nguon_datn": nguon_eff,
+        "kieu_lenh": "PVT_Q46" if pvt_mode else "MOVE",
         "limits_source": LIMITS_SOURCE,
         "gioi_han_doan_cu": bool(GIOI_HAN_DOAN_CU),
     }
     issues: List[str] = []
     warnings: List[str] = []
 
-    try:
-        traj._check_firmware_caps(rates, accels)
-    except Exception as exc:
-        issues.append(str(exc))
-        return _tao_ke_hoach_loi(
-            issues=issues,
-            warnings=warnings,
-            info=info,
-            bu_truoc=bool(bu_truoc),
-            spacing_mm=float(spacing_mm),
-            dt_s=float(dt_s),
-            dt_us_thuc_te=dt_us_req,
-            che_do_lap_lich="lap_lich_khong_deu",
-            v_max_rps=v_rps_eff,
-            a_max_rps2=a_rps2_eff,
-            rates=rates,
-            accels=accels,
-        )
+    if not pvt_mode:
+        try:
+            traj._check_firmware_caps(rates, accels)
+        except Exception as exc:
+            issues.append(str(exc))
+            return _tao_ke_hoach_loi(
+                issues=issues,
+                warnings=warnings,
+                info=info,
+                bu_truoc=bool(bu_truoc),
+                spacing_mm=float(spacing_mm),
+                dt_s=float(dt_s),
+                dt_us_thuc_te=dt_us_req,
+                che_do_lap_lich="lap_lich_khong_deu",
+                v_max_rps=v_rps_eff,
+                a_max_rps2=a_rps2_eff,
+                rates=rates,
+                accels=accels,
+                nguon_datn=nguon_eff,
+                kieu_lenh="MOVE",
+            )
+    else:
+        for ax in range(6):
+            if rates[ax] > spec_nguon.pvt_fw_cap_hz[ax]:
+                issues.append(
+                    f"Trục J{ax+1}: V={rates[ax]} step/s vượt trần PVT FW {spec_nguon.pvt_fw_cap_hz[ax]} Hz"
+                )
+            if nguon_eff == "v461" and (rates[ax] > spec_nguon.safe_step_rate_hz[ax] or accels[ax] > spec_nguon.safe_step_accel_hz_s[ax]):
+                issues.append(
+                    f"Trục J{ax+1}: vượt giới hạn an toàn NEMA23 45V (V<={spec_nguon.safe_step_rate_hz[ax]}, A<={spec_nguon.safe_step_accel_hz_s[ax]})"
+                )
+        if issues:
+            return _tao_ke_hoach_loi(
+                issues=issues,
+                warnings=warnings,
+                info=info,
+                bu_truoc=bool(bu_truoc),
+                spacing_mm=float(spacing_mm),
+                dt_s=float(dt_s),
+                dt_us_thuc_te=dt_us_req,
+                che_do_lap_lich="lap_lich_khong_deu",
+                v_max_rps=v_rps_eff,
+                a_max_rps2=a_rps2_eff,
+                rates=rates,
+                accels=accels,
+                nguon_datn=nguon_eff,
+                kieu_lenh="PVT_Q46",
+            )
 
     ik_meta = qd_use.meta.get("ik") if isinstance(qd_use.meta, dict) else None
-    if isinstance(ik_meta, dict) and int(ik_meta.get("n_failed", 0) or 0) > 0:
-        issues.append(f"Quỹ đạo có {ik_meta['n_failed']} điểm lỗi IK ngoài tầm với.")
+    if isinstance(ik_meta, dict) and int(ik_meta.get("failed_count", ik_meta.get("n_failed", 0)) or 0) > 0:
+        issues.append(f"Quỹ đạo có {ik_meta.get('failed_count', ik_meta.get('n_failed'))} điểm lỗi IK ngoài tầm với.")
 
     home = np.asarray(ts_mod.Q_HOME_DO, dtype=np.float64)
     q_d2 = np.asarray(qd_use.q_deg, dtype=np.float64)
     pd_raw = np.asarray(qd_use.but_xuong, dtype=bool)
-    sc_arr = np.asarray(SCALES_STEP_PER_DEG, dtype=np.float64)
+    sc_arr = np.asarray(scales_eff, dtype=np.float64)
 
     cand_dt_us = [dt_us_req]
     if auto_nang_dt:
@@ -930,10 +1161,11 @@ def lap_ke_hoach_khong_deu(
     phase_points: Tuple[int, int, int] = (0, 0, 0)
     dt_us_used = dt_us_req
     last_err: Optional[Exception] = None
+    kwargs_qt = {"allow_above_hardware": True} if pvt_mode else {}
 
     for dt_try in cand_dt_us:
         try:
-            d1_pts, _ = traj._quintic_transition(home, q_d2[0], SCALES_STEP_PER_DEG, rates, accels, dt_try)
+            d1_pts, _ = traj._quintic_transition(home, q_d2[0], scales_eff, rates, accels, dt_try, **kwargs_qt)
             max_pts_d2 = MAX_POINTS_LIMIT - len(d1_pts) - 50
             if auto_nang_dt and max_seg_eff > 0 and dt_try != cand_dt_us[-1]:
                 max_pts_d2 = min(max_pts_d2, max(100, max_seg_eff - len(d1_pts) - 40))
@@ -947,9 +1179,11 @@ def lap_ke_hoach_khong_deu(
                 max_points=max_pts_d2,
                 v_giay_max_mm_s=v_giay_max_mm_s,
                 t_giat_s=t_giat_s,
+                bo_dinh_hinh=bo_dinh_hinh,
                 mods=mods,
+                pvt_mode=pvt_mode,
             )
-            d3_pts, _ = traj._quintic_transition(q_d2[-1], home, SCALES_STEP_PER_DEG, rates, accels, dt_try)
+            d3_pts, _ = traj._quintic_transition(q_d2[-1], home, scales_eff, rates, accels, dt_try, **kwargs_qt)
 
             d1_arr = np.asarray(d1_pts, dtype=np.float64)
             d3_arr = np.asarray(d3_pts, dtype=np.float64)
@@ -998,6 +1232,8 @@ def lap_ke_hoach_khong_deu(
             a_max_rps2=a_rps2_eff,
             rates=rates,
             accels=accels,
+            nguon_datn=nguon_eff,
+            kieu_lenh="PVT_Q46" if pvt_mode else "MOVE",
         )
 
     points_goc = np.ascontiguousarray(checked_raw, dtype=np.float64)
@@ -1015,18 +1251,18 @@ def lap_ke_hoach_khong_deu(
         points = points_goc.copy()
         points[:, 1:7] = np.degrees(q_cmd_rad)
 
-        # Kiểm xem q_cmd có vượt giới hạn tốc độ/gia tốc hoặc bộ kiểm 2a không
         kq_bt_pc = kiem_tra_points_firmware(
             points,
-            SCALES_STEP_PER_DEG,
+            scales_eff,
             step_limit_hz=rates,
             accel_limit_hz_s=accels,
             kiem_tra_dung_cuoi=True,
         )
-        pf_bt = traj.preflight_check_batch(points, SCALES_STEP_PER_DEG, max_rate=rates, max_accel=accels)
+        kwargs_pf_bt = {"allow_above_hardware": True} if pvt_mode else {}
+        pf_bt = traj.preflight_check_batch(points, scales_eff, max_rate=rates, max_accel=accels, **kwargs_pf_bt)
         if (not kq_bt_pc.ok) or (not bool(pf_bt.get("is_valid", False))):
             pts_fit, _ = traj.fit_timing(
-                points, SCALES_STEP_PER_DEG, interval_us=max(20000, dt_us_thuc_te), max_rate=rates, max_accel=accels
+                points, scales_eff, interval_us=max(20000, dt_us_thuc_te), max_rate=rates, max_accel=accels, **kwargs_pf_bt
             )
             points = np.asarray(pts_fit, dtype=np.float64)
             t_new = points[:, 0]
@@ -1059,65 +1295,127 @@ def lap_ke_hoach_khong_deu(
     else:
         points = points_goc.copy()
 
-    try:
-        segments = list(traj.to_segments(points, SCALES_STEP_PER_DEG, max_rate=rates, max_accel=accels))
-    except Exception as exc:
-        issues.append(f"Lỗi chuyển đổi segments: {exc}")
-        segments = []
-
-    prepacked = proto.segments_array_to_move_payloads(segments, as_list=True) if segments else []
-    preflight = traj.preflight_check_batch(points, SCALES_STEP_PER_DEG, max_rate=rates, max_accel=accels)
-    if not bool(preflight.get("is_valid", False)):
-        for err in preflight.get("errors", []):
-            issues.append(str(err))
-
-    # Bắt buộc kiểm 2a trên TOÀN CHUỖI (d1 + d2 + d3) cả mức firmware 50k/20k lẫn mức PC
     q_min = np.asarray(ts_mod.Q_MIN_DO, dtype=np.float64)
     q_max = np.asarray(ts_mod.Q_MAX_DO, dtype=np.float64)
-    kq_2a_fw = kiem_tra_points_firmware(
-        points,
-        SCALES_STEP_PER_DEG,
-        q_min_deg=q_min,
-        q_max_deg=q_max,
-        step_limit_hz=FW_STEP_LIMIT_HZ,
-        accel_limit_hz_s=FW_ACCEL_LIMIT_HZ_S,
-        kiem_tra_dung_cuoi=True,
-    )
-    kq_2a_pc = kiem_tra_points_firmware(
-        points,
-        SCALES_STEP_PER_DEG,
-        q_min_deg=q_min,
-        q_max_deg=q_max,
-        step_limit_hz=rates,
-        accel_limit_hz_s=accels,
-        kiem_tra_dung_cuoi=True,
-    )
     nu_meta = info.get("non_uniform") or {}
     dz_s = float(nu_meta.get("max_dz_but_xuong_mm", 0.0) or 0.0)
     dxy_s = float(nu_meta.get("max_dxy_but_xuong_mm", 0.0) or 0.0)
-    info["kiem_2a_fw"] = kq_2a_fw.to_dict()
-    info["kiem_2a_pc"] = kq_2a_pc.to_dict()
     info["so_phan"] = 1
-    info["max_segments_phan"] = int(len(segments))
     info["max_dz_s_mm"] = dz_s
     info["max_dxy_s_mm"] = dxy_s
     info["dat_cung_s"] = bool(dz_s <= PEN_DOWN_DZ_TOL_MM and dxy_s <= PEN_DOWN_DXY_TOL_MM)
-    if GIOI_HAN_DOAN_CU:
-        info["timer4_ok"] = len(segments) <= MAX_SEGMENTS_TIMER4
-        info["vuot_timer4"] = len(segments) > MAX_SEGMENTS_TIMER4
-        info["max_segments_timer4"] = int(MAX_SEGMENTS_TIMER4)
-    else:
+
+    pvt_q46_info: Optional[Dict[str, Any]] = None
+    if pvt_mode:
+        segments = []
+        preflight = traj.preflight_check_batch(
+            points, scales_eff, max_rate=rates, max_accel=accels, allow_above_hardware=True
+        )
+        if not bool(preflight.get("is_valid", False)):
+            for err in preflight.get("errors", []):
+                issues.append(str(err))
+        pvt_res = chuyen_doi_va_kiem_pvt_q46(
+            points,
+            scales_step_per_deg=scales_eff,
+            safe_step_rate_hz=spec_nguon.safe_step_rate_hz,
+            safe_step_accel_hz_s=spec_nguon.safe_step_accel_hz_s,
+            fk_fn=dh_thuan.fk_batch,
+            orig_xyz_mm=np.asarray(qd_use.xyz_mm, dtype=np.float64),
+            orig_but_xuong=np.asarray(qd_use.but_xuong, dtype=bool),
+            but_xuong_planned=np.asarray(but_xuong_planned, dtype=bool),
+            phase_points=phase_points,
+            nguon_datn=nguon_eff,
+            baudrate=spec_nguon.default_baudrate,
+            pvt_fw_cap_hz=spec_nguon.pvt_fw_cap_hz,
+            queue_cap=spec_nguon.queue_cap,
+            dt_target_s=float(dt_us_used) * 1e-6,
+        )
+        prepacked = list(pvt_res["frames"])
+        issues.extend(pvt_res.get("issues") or [])
+        pvt_dz_s = float((pvt_res.get("cung_s") or {}).get("max_dz_s_mm", 0.0) or 0.0)
+        pvt_dxy_s = float((pvt_res.get("cung_s") or {}).get("max_dxy_s_mm", 0.0) or 0.0)
+        info["max_dz_s_mm"] = max(dz_s, pvt_dz_s)
+        info["max_dxy_s_mm"] = max(dxy_s, pvt_dxy_s)
+        info["dat_cung_s"] = bool(
+            info["max_dz_s_mm"] <= PEN_DOWN_DZ_TOL_MM
+            and info["max_dxy_s_mm"] <= PEN_DOWN_DXY_TOL_MM
+            and (pvt_res.get("cung_s") or {}).get("ok", True)
+        )
+        info["kiem_2a_fw"] = pvt_res["kiem_python"]
+        info["kiem_2a_pc"] = pvt_res["kiem_python"]
+        info["oracle_c"] = pvt_res["oracle_c"]
+        info["bang_thong"] = pvt_res["bang_thong"]
+        info["max_segments_phan"] = int(pvt_res["so_doan"])
         info["timer4_ok"] = True
         info["vuot_timer4"] = False
         info["max_segments_timer4"] = 0
+        pvt_q46_info = {
+            "so_doan": pvt_res["so_doan"],
+            "dt_us": pvt_res["dt_us"],
+            "tong_thoi_gian_s": pvt_res["tong_thoi_gian_s"],
+            "max_drift_steps": pvt_res["max_drift_steps"],
+            "kiem_python": pvt_res["kiem_python"],
+            "oracle_c": pvt_res["oracle_c"],
+            "bang_thong": pvt_res["bang_thong"],
+            "cung_s": pvt_res["cung_s"],
+            "q46_dict": pvt_res["q46_dict"],
+        }
+        gate_ok = bool(pvt_res.get("ok", False)) and (len(prepacked) > 0)
+    else:
+        try:
+            segments = list(traj.to_segments(points, scales_eff, max_rate=rates, max_accel=accels))
+        except Exception as exc:
+            issues.append(f"Lỗi chuyển đổi segments: {exc}")
+            segments = []
 
-    if not kq_2a_fw.ok:
-        issues.append(f"Lỗi 2a firmware ({kq_2a_fw.so_loi} lỗi): {kq_2a_fw.loi_dau_tien}")
-    if not kq_2a_pc.ok:
-        issues.append(f"Lỗi 2a PC ({kq_2a_pc.so_loi} lỗi): {kq_2a_pc.loi_dau_tien}")
+        prepacked = proto.segments_array_to_move_payloads(segments, as_list=True) if segments else []
+        preflight = traj.preflight_check_batch(points, scales_eff, max_rate=rates, max_accel=accels)
+        if not bool(preflight.get("is_valid", False)):
+            for err in preflight.get("errors", []):
+                issues.append(str(err))
+
+        kq_2a_fw = kiem_tra_points_firmware(
+            points,
+            scales_eff,
+            q_min_deg=q_min,
+            q_max_deg=q_max,
+            step_limit_hz=FW_STEP_LIMIT_HZ,
+            accel_limit_hz_s=FW_ACCEL_LIMIT_HZ_S,
+            kiem_tra_dung_cuoi=True,
+        )
+        kq_2a_pc = kiem_tra_points_firmware(
+            points,
+            scales_eff,
+            q_min_deg=q_min,
+            q_max_deg=q_max,
+            step_limit_hz=rates,
+            accel_limit_hz_s=accels,
+            kiem_tra_dung_cuoi=True,
+        )
+        orc_mv = kiem_tra_move_oracle_c(points, segments, scales=scales_eff, nguon_datn=nguon_eff)
+        info["kiem_2a_fw"] = kq_2a_fw.to_dict()
+        info["kiem_2a_pc"] = kq_2a_pc.to_dict()
+        info["oracle_c"] = orc_mv
+        info["max_segments_phan"] = int(len(segments))
+        if GIOI_HAN_DOAN_CU:
+            info["timer4_ok"] = len(segments) <= MAX_SEGMENTS_TIMER4
+            info["vuot_timer4"] = len(segments) > MAX_SEGMENTS_TIMER4
+            info["max_segments_timer4"] = int(MAX_SEGMENTS_TIMER4)
+        else:
+            info["timer4_ok"] = True
+            info["vuot_timer4"] = False
+            info["max_segments_timer4"] = 0
+
+        if not kq_2a_fw.ok:
+            issues.append(f"Lỗi 2a firmware ({kq_2a_fw.so_loi} lỗi): {kq_2a_fw.loi_dau_tien}")
+        if not kq_2a_pc.ok:
+            issues.append(f"Lỗi 2a PC ({kq_2a_pc.so_loi} lỗi): {kq_2a_pc.loi_dau_tien}")
+        if not orc_mv.get("ok"):
+            issues.append(f"Oracle C MOVE phát hiện {orc_mv.get('so_loi')} lỗi (idx={orc_mv.get('loi_dau_tien_idx')}, reason={orc_mv.get('first_reason')})")
+        gate_ok = kq_2a_fw.ok and kq_2a_pc.ok and bool(orc_mv.get("ok", True)) and (len(segments) > 0)
 
     adv_issues, adv_warnings = _kiem_tra_an_toan_nang_cao(
-        mods, points, SCALES_STEP_PER_DEG, rates, accels, interval_us=dt_us_thuc_te
+        mods, points, scales_eff, rates, accels, interval_us=dt_us_thuc_te
     )
     issues.extend(adv_issues)
     warnings.extend(adv_warnings)
@@ -1129,13 +1427,7 @@ def lap_ke_hoach_khong_deu(
     )
     thoi_gian_nhac_but_s = max(0.0, float(phase_durations_s[1]) - thoi_gian_viet_s)
     thoi_gian_di_chuyen_s = thoi_gian_nhac_but_s + thoi_gian_noi_home_s
-    ok = (
-        bool(preflight.get("is_valid", False))
-        and kq_2a_fw.ok
-        and kq_2a_pc.ok
-        and (len(issues) == 0)
-        and (len(segments) > 0)
-    )
+    ok = bool(preflight.get("is_valid", False)) and gate_ok and (len(issues) == 0)
 
     return KeHoachChay(
         ok=ok,
@@ -1152,7 +1444,7 @@ def lap_ke_hoach_khong_deu(
         info=info,
         bu_truoc=bool(bu_truoc),
         du_bu_truoc_rad=du_rad,
-        scales=SCALES_STEP_PER_DEG,
+        scales=scales_eff,
         spacing_mm=float(spacing_mm),
         dt_s=float(dt_us_used) * 1e-6,
         dt_us_thuc_te=int(dt_us_used),
@@ -1165,6 +1457,9 @@ def lap_ke_hoach_khong_deu(
         thoi_gian_nhac_but_s=thoi_gian_nhac_but_s,
         thoi_gian_noi_home_s=thoi_gian_noi_home_s,
         thoi_gian_di_chuyen_s=thoi_gian_di_chuyen_s,
+        nguon_datn=nguon_eff,
+        kieu_lenh="PVT_Q46" if pvt_mode else "MOVE",
+        pvt_q46_info=pvt_q46_info,
     )
 
 
@@ -1271,9 +1566,12 @@ def do_sai_so_hinh_hoc_quy_dao(
     *,
     but_xuong_goc: Optional[np.ndarray] = None,
     but_xuong_moi: Optional[np.ndarray] = None,
+    dh_thuan: Any = None,
+    nguon_datn: Optional[str] = None,
 ) -> Dict[str, float]:
     """Đo sai số hình học giữa đường đi Q cũ và Q sau lập lịch không giãn đều (XYZ mm, Q độ, Z mm, nghiêng độ)."""
-    dh_thuan = _load_giao_dien_modules()["dh_thuan"]
+    if dh_thuan is None:
+        dh_thuan = nap_modules_nguon(nguon_datn)["dh_thuan"]
     q_old = np.asarray(q_goc_deg, dtype=np.float64)
     q_new = np.asarray(q_moi_deg, dtype=np.float64)
 
@@ -1354,7 +1652,7 @@ def do_toc_do_dau_but_tren_giay(
             "tong_thoi_gian_but_xuong_s": 0.0,
         }
 
-    dh = dh_thuan if dh_thuan is not None else _load_giao_dien_modules()["dh_thuan"]
+    dh = dh_thuan if dh_thuan is not None else nap_modules_nguon(None)["dh_thuan"]
     n = len(pts)
     xyz = np.empty((n, 3), dtype=np.float64)
     for start in range(0, n, chunk):
@@ -1436,7 +1734,7 @@ def do_sai_so_but_xuong_theo_s(
     """
     if qd.q_deg is None:
         raise ValueError("QuyDao chưa có q_deg")
-    dh = dh_thuan if dh_thuan is not None else _load_giao_dien_modules()["dh_thuan"]
+    dh = dh_thuan if dh_thuan is not None else nap_modules_nguon(None)["dh_thuan"]
     sc = np.asarray(scales, dtype=np.float64)
     q_u, _, seg_pd, ds, _ = _loc_nut_trung(np.asarray(qd.q_deg, dtype=np.float64), np.asarray(qd.but_xuong, dtype=bool), sc)
     if len(q_u) < 2 or len(ds) == 0 or not np.any(seg_pd):

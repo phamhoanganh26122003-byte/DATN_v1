@@ -1431,12 +1431,18 @@ def kiem_tra_tam_voi_va_ik_ti_le(
         "q_range_deg": q_range_deg,
         "q_min_margin_deg": q_min_margin_deg,
         "dh": {
-            "source": "giao_dien_dieu_khien_stm32/modules/thong_so_robot.py",
+            "nguon_datn": ("v461" if abs(float(ts_mod.D_MM[5]) - 258.0) < 1e-6 else "datn_v1"),
+            "source": (
+                "TOOL_TICH_HOP/nguon_v461/python/modules/thong_so_robot.py"
+                if abs(float(ts_mod.D_MM[5]) - 258.0) < 1e-6
+                else "giao_dien_dieu_khien_stm32/modules/thong_so_robot.py"
+            ),
             "a_mm": list(ts_mod.A_MM),
             "d_mm": list(ts_mod.D_MM),
             "alpha_deg": list(ts_mod.ALPHA_DO),
             "q_min_deg": list(ts_mod.Q_MIN_DO),
             "q_max_deg": list(ts_mod.Q_MAX_DO),
+            "pulses_per_rev": float(getattr(ts_mod, "MOTOR_PULSES_PER_REV", 400.0)),
         },
     }
     return {
@@ -1690,18 +1696,27 @@ def tao_quy_dao_ti_le_chu_viet(
 ) -> QuyDao:
     """Tạo `QuyDao` đầy đủ theo chuẩn chiều cao chữ viết tiếng Việt + lưới ô li `0,5u`."""
     from . import ghep_chu as gc_mod
+    from .nguon_dong_hoc import chuan_hoa_nguon_datn, lay_thong_so_nguon
 
     t0 = time.perf_counter()
+    nguon_datn = chuan_hoa_nguon_datn((cfg or {}).get("nguon_datn"))
+    spec_nguon = lay_thong_so_nguon(nguon_datn)
     phien_ban = gc_mod._chuan_hoa_phien_ban((cfg or {}).get("phien_ban_xu_ly_anh"))
     mods = gc_mod._load_xu_ly_anh_modules(phien_ban)
     rde = mods["robot_d1_export"]
     rc = mods["robot_compose"]
-    ik_mod, ts_mod = gc_mod._load_giao_dien_ik()
+    ik_mod, ts_mod = gc_mod._load_giao_dien_ik(nguon_datn)
 
     cfg_eff: Dict[str, Any] = dict(rde.DEFAULTS)
     cfg_eff.update(gc_mod._doc_tool_config_v424(phien_ban))
+    cfg_eff["letter_center_robot_mm"] = [
+        float(spec_nguon.default_paper_center_xyz[0]),
+        float(spec_nguon.default_paper_center_xyz[1]),
+    ]
+    cfg_eff["paper_z_robot_mm"] = float(spec_nguon.default_paper_center_xyz[2])
     if cfg:
         cfg_eff.update(cfg)
+    cfg_eff.pop("nguon_datn", None)
     lay_eff: Dict[str, Any] = dict(rc.LAYOUT_DEFAULTS)
     for k in ("sheet", "sheet_orientation", "margin_mm"):
         if k in cfg_eff:
@@ -1828,8 +1843,10 @@ def tao_quy_dao_ti_le_chu_viet(
     kc_u_eff = float(bc_def["khe_ho_ky_tu_u"]) if k_chu_u is None else float(k_chu_u)
     kt_u_eff = float(bc_def["khoang_cach_tu_u"]) if k_tu_u is None else float(k_tu_u)
     kd_u_eff = float(bc_def["khoang_cach_dong_u"]) if k_dong_u is None else float(k_dong_u)
+    chk["ik_info"]["dh"]["canh_bao_lech_nhan_dh"] = spec_nguon.canh_bao_lech_nhan_dh
     meta = {
         "chuoi": chuoi,
+        "nguon_datn": nguon_datn,
         "co_chu_mm": float(co_chu_mm),
         "khoang_chu_mm": round(kc_u_eff * float(co_chu_mm), 4),
         "khoang_tu_mm": round(kt_u_eff * float(co_chu_mm), 4),
@@ -1939,10 +1956,13 @@ def tao_quy_dao_dau_thanh_doc_lap(
     paper_z_robot_mm: float = 0.0,
     paper_yaw_deg: float = 0.0,
     z_offset_mm: float = 0.0,
+    nguon_datn: Optional[str] = None,
 ) -> Tuple[QuyDao, Dict[str, Any]]:
     """Tạo `QuyDao` cho dấu thanh độc lập (`DAU_HOI/HUYEN/NANG/NGA/SAC`) giữ trọn điểm mượt + B1/IK."""
     from . import ghep_chu as gc_mod
+    from .nguon_dong_hoc import chuan_hoa_nguon_datn
 
+    nguon_eff = chuan_hoa_nguon_datn(nguon_datn)
     t_key = str(tone_key).strip().upper()
     ver = gc_mod._chuan_hoa_phien_ban(phien_ban)
     cfg_tbl = doc_cau_hinh_ti_le_chu_viet()
@@ -1955,7 +1975,7 @@ def tao_quy_dao_dau_thanh_doc_lap(
     mods = gc_mod._load_xu_ly_anh_modules(ver)
     rc = mods["robot_compose"]
     rde = mods["robot_d1_export"]
-    ik_mod, ts_mod = gc_mod._load_giao_dien_ik()
+    ik_mod, ts_mod = gc_mod._load_giao_dien_ik(nguon_eff)
     xla_root = gc_mod._root_cho_phien_ban(ver)
 
     rd, _ = rc.resolve_letter_run(xla_root, t_key, data_root=gc_mod.XU_LY_ANH_V424_ROOT)
@@ -2037,8 +2057,11 @@ def tao_quy_dao_dau_thanh_doc_lap(
     pd_pts_out = xy_k[pd_k]
     w_out = float(np.max(pd_pts_out[:, 0]) - np.min(pd_pts_out[:, 0]))
     h_out = float(np.max(pd_pts_out[:, 1]) - np.min(pd_pts_out[:, 1]))
+    spec_dt = __import__("tich_hop.nguon_dong_hoc", fromlist=["lay_thong_so_nguon"]).lay_thong_so_nguon(nguon_eff)
+    chk["ik_info"]["dh"]["canh_bao_lech_nhan_dh"] = spec_dt.canh_bao_lech_nhan_dh
     meta = {
         "chuoi": t_key,
+        "nguon_datn": nguon_eff,
         "co_chu_mm": u,
         "phien_ban_xu_ly_anh": ver,
         "sha1_xu_ly_anh": gc_mod._tinh_sha1_xu_ly_anh(ver),

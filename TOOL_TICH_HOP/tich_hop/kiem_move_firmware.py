@@ -320,3 +320,90 @@ def kiem_tra_points_firmware(
         kiem_tra_dung_cuoi=kiem_tra_dung_cuoi,
         gioi_han_so_loi=gioi_han_so_loi,
     )
+
+
+def kiem_tra_move_oracle_c(
+    points: np.ndarray,
+    segments: Sequence[Tuple[int, Sequence[int]]],
+    *,
+    scales: Sequence[float],
+    nguon_datn: str = "v461",
+) -> Dict[str, Any]:
+    """Kiểm chuỗi MOVE qua oracle C (`v461_oracle.dll` cho v461 hoặc `move_oracle.dll` cho datn_v1)."""
+    import ctypes
+    from .pvt_q46 import _get_v461_oracle_dll
+
+    if len(points) == 0 or len(segments) == 0:
+        return {"available": False, "so_loi": 0, "loi_dau_tien_idx": None, "first_reason": 0, "ok": True}
+
+    sc = np.asarray(scales, dtype=np.float64)
+    init_t = np.rint(points[0, 1:7] * sc).astype(np.int32)
+    us_arr = np.array([int(us) for us, _ in segments], dtype=np.uint32)
+    tgt_arr = np.array([list(tgt) for _, tgt in segments], dtype=np.int32)
+
+    if str(nguon_datn).strip().lower() == "v461":
+        dll = _get_v461_oracle_dll()
+        if dll is None:
+            return {"available": False, "so_loi": 0, "loi_dau_tien_idx": None, "first_reason": 0, "ok": True}
+        first_idx = ctypes.c_int32(-1)
+        first_reason = ctypes.c_int32(0)
+        errs = int(
+            dll.v461_move_oracle_batch(
+                int(len(segments)),
+                us_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_uint32)),
+                init_t.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
+                tgt_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
+                ctypes.byref(first_idx),
+                ctypes.byref(first_reason),
+            )
+        )
+        return {
+            "available": True,
+            "oracle": "v461_oracle.dll",
+            "so_loi": int(errs),
+            "loi_dau_tien_idx": None if first_idx.value < 0 else int(first_idx.value),
+            "first_reason": int(first_reason.value),
+            "ok": bool(errs == 0),
+        }
+
+    # Nguồn cũ datn_v1 -> move_oracle.dll
+    from pathlib import Path
+    legacy_dll = Path(__file__).resolve().parents[1] / "results" / "codex_tang_toc_20261215" / "move_oracle.dll"
+    if not legacy_dll.is_file():
+        return {"available": False, "so_loi": 0, "loi_dau_tien_idx": None, "first_reason": 0, "ok": True}
+    dll_leg = ctypes.CDLL(str(legacy_dll))
+    ptr = ctypes.POINTER(ctypes.c_int32)
+    dll_leg.move_oracle.argtypes = [ctypes.c_uint32, ptr, ptr, ptr, ctypes.c_int, ptr]
+    dll_leg.move_oracle.restype = ctypes.c_int
+    base = init_t.copy()
+    rates = np.zeros(6, dtype=np.int32)
+    out = np.zeros(6, dtype=np.int32)
+    errs = 0
+    first_bad: Optional[int] = None
+    first_reason_leg = 0
+    for idx in range(len(segments)):
+        r = int(
+            dll_leg.move_oracle(
+                int(us_arr[idx]),
+                base.ctypes.data_as(ptr),
+                rates.ctypes.data_as(ptr),
+                tgt_arr[idx].ctypes.data_as(ptr),
+                1 if idx > 0 else 0,
+                out.ctypes.data_as(ptr),
+            )
+        )
+        if r != 0:
+            errs += 1
+            if first_bad is None:
+                first_bad = int(idx)
+                first_reason_leg = r
+        base = tgt_arr[idx]
+        rates[:] = out
+    return {
+        "available": True,
+        "oracle": "move_oracle.dll",
+        "so_loi": int(errs),
+        "loi_dau_tien_idx": first_bad,
+        "first_reason": int(first_reason_leg),
+        "ok": bool(errs == 0),
+    }
