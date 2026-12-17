@@ -1168,3 +1168,30 @@
     - `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\danh_gia_vong_kin_gioi_han.py`
     - `E:\datn\.venv\Scripts\python.exe -m pytest -v -rs --tb=short E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests`
 - **An toàn**: Không sửa `firmware_v461_lqg/` hay `nguon_v461/`, không mở cổng COM thật, không nạp firmware, không chạy robot, không nới ngưỡng.
+
+## [CLAUDE] 18/12 04:15 — Nghiệm thu LENH 17a + 17b
+- **17a:** A8_test_gcc_AG.txt cho 18 tệp, 102 passed / 0 failed / **0 skipped**. test_05 so khớp C với Python trên Windows (gcc 16.2.0) đã chạy thật.
+- **17b:** Claude tự kiểm `A9_vong_kin_gioi_han.csv` (90 dòng):
+  - Kết quả: 0 chu kỳ giới hạn; 0 lần tự ngắt; TCP max không ca nào âm; |inj cuối| = 0; tốc độ động cơ đỉnh 0,861 × safe; CAP bị kẹp tối đa 0,147 %.
+  - Cải thiện RMS khi nhiễu 2 mrad: LQR +5,12…+5,48 %, LQG +82,18…+88,22 %.
+  - A9_test_lenh17b_AG.txt: 108 passed.
+  - `test_a9::test_04`: apply=1 chỉ mở khi firmware báo ảnh B **và** người dùng xác nhận; Cancel thì không gửi khung; ngắt kết nối thì khoá lại. `test_a5::test_04` (ảnh A chặn apply) vẫn giữ.
+- **README_LENH17:** đã cập nhật — ảnh B đủ điều kiện nạp sau khi ảnh A đạt mục 4.1 trên robot.
+- **Phần còn lại phụ thuộc người dùng có mặt:** nạp ảnh A bằng CubeIDE và chạy thử mục 4.1. Không có gì để giao Antigravity thêm.
+
+## [CLAUDE] 18/12 04:25 — LENH 18: test + tối ưu toàn bộ; chia việc Codex/Antigravity
+- **Người dùng 04:20:** chạy test, tối ưu tất cả, chia lệnh cho ChatGPT, dùng token hiệu quả trong ngày.
+- **Codex (ChatGPT):** vẫn báo "đã đạt giới hạn sử dụng", có lại lượt ~19/12 11:08. Theo quy tắc, phần chính xác cao giao Antigravity ngay. Codex kiểm chéo sau (GIAO_TIEP/LENH_CODEX_04.md).
+- **Antigravity, luồng Dự Án, LENH 18 (hạn 17:00), theo thứ tự:**
+  - R: rà soát độc lập firmware LENH 17, chỉ đọc.
+  - T: tăng tốc bộ test 1358 s → ≤ 600 s, giữ nguyên test và ngưỡng.
+  - O: tối ưu tốc độ pipeline, kết quả phải trùng hệt.
+- **Tiết kiệm token:** một luồng, log ra file, báo cáo ngắn. Luồng Tạm Thời để nghỉ.
+- **Lịch kiểm:** 08:30 (R → Claude quyết sửa firmware), 13:00 (T), 17:30 (O + test toàn bộ), 19/12 11:15 (giao Codex 04).
+
+### [AG] 18/12/2026 04:30 — Hoàn tất LỆNH 18 phần R (rà soát độc lập firmware LỆNH 17, chỉ đọc)
+- Đọc đối chiếu `firmware_v461_lqg/LENH17_main_c.patch`, `Core/Inc/safety_v461.h`, `Core/Src/main.c`, `Core/Inc/ctrl_runtime_v461.h`, `README_LENH17.md` -> ghi báo cáo tại [`results/R18_ra_soat_firmware.md`](file:///E:/GitHub/DATN_v1/TOOL_TICH_HOP/results/R18_ra_soat_firmware.md) (**1 nghiêm trọng, 7 nên sửa, 4 ghi chú**):
+  - **1 nghiêm trọng (`main.c:2479-2488`)**: `TIM6` (prio 1) ghi `pause_accel_limit[0..5]`, `feed_ramp_axis`, `feed_ramp_remainder` và `pause_requested = 1` không khóa ngắt và thiếu `__DMB()` trước `pause_requested = 1` trong khi `DMA1_Stream4` (prio 0) gọi `feed_ramp(32u)` đọc/ghi cùng các biến này.
+  - **7 nên sửa**: (a) cửa sổ `ctrl_stop_evt` có thể tắt nhầm `ctrl_v461_apply` khi `STOP -> 0x30(apply=1)` `< 1 ms` (`L1556/2358/5388`); (b) ranh giới `dma_generating = 0` cuối PVT có thể bỏ sót `ctrl_inj_mailbox` (`L2386/2400/3389`); (c) `MOVE 50 kHz` kẹp `FEED_RAMP_HZ_S = 20k` mất `~3,93 s > 1,2 s` timeout `COMMLOSS_DECEL_MAX_HALF_MS` (`L2482`); (d) mất liên lạc lúc `pause_requested && !paused` bị `stop_now()` cắt ngang (`L2475`); (e) `hard_fault` khi UART hồi (`wd_any==0`) để kẹt `COMMLOSS_DECEL` (`L2472`); (f) `ALARM` settle `300 ms` dùng chung 6 trục khi `ENABLE` bật dần (`L4665`) + TOCTOU nhỏ ở `ROBOT_ARM` (`L4842/4853`); (g) lệch pha 1–2 half-buffer `ctrl_inj_taken` vs `commanded` (`L2376/3397/4217`) và `fade=(count==0)` chỉ kéo `<= 60 ms` cuối thay vì `300 ms` (`L2395`).
+  - **IWDG 2 s**: an toàn (không có vòng chặn `> 1 s` sau `iwdg1_init()`, `SET_BAUD` 25 ms, `uart_send` 20 ms đều refresh IWDG).
+- Không sửa `firmware_v461_lqg/` hay `nguon_v461/`, chuyển sang phần **T (tăng tốc bộ test ≤ 600 s)**.
