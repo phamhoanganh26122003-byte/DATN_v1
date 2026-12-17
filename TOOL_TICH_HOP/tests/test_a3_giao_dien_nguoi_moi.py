@@ -249,19 +249,21 @@ class TestLenh09AppNguoiMoi(unittest.TestCase):
             self.assertIn("5 bước", win_help.title())
             win_help.destroy()
 
-            # 4) Nút nguy hiểm phải hỏi xác nhận
-            # 4a) Người dùng chọn Không (False) -> chặn Gửi & chạy và chặn SET_CTRL_MODE áp dụng=1
+            # 4) Nút nguy hiểm phải hỏi xác nhận & chặn cứng apply=1 theo LENH 15b
+            # 4a) Người dùng chọn Không (False) -> chặn Gửi & chạy; apply=1 bị chặn cứng ở GUI
             with patch("app.messagebox.askyesno", return_value=False) as m_ask:
                 res_cancel = ui.on_gui_va_chay()
                 self.assertIsNone(res_cancel)
                 self.assertEqual(m_ask.call_count, 1)
 
-                ui.var_ctrl_mode.set(2)
-                ui.var_ctrl_ap_dung.set(1)
-                frame_cancel = ui.on_gui_ctrl_mode()
-                self.assertIsNone(frame_cancel)
-                self.assertEqual(m_ask.call_count, 2)
-                self.assertEqual(ui.ctl.ctrl_ap_dung, 0)
+            ui.var_ctrl_mode.set(2)
+            ui.var_ctrl_ap_dung.set(1)
+            with patch("app.messagebox.showerror") as m_err:
+                frame_block = ui.on_gui_ctrl_mode()
+                self.assertIsNone(frame_block)
+                self.assertEqual(m_err.call_count, 1)
+            self.assertEqual(ui.var_ctrl_ap_dung.get(), 0)
+            self.assertEqual(ui.ctl.ctrl_ap_dung, 0)
 
             # 4b) Quan sát (ap_dung=0) không cần hộp thoại nguy hiểm
             with patch("app.messagebox.askyesno", return_value=False) as m_ask0:
@@ -272,20 +274,20 @@ class TestLenh09AppNguoiMoi(unittest.TestCase):
                 self.assertIsNotNone(f0)
                 self.assertEqual(m_ask0.call_count, 0)
 
-            # 4c) Người dùng xác nhận Có (True) -> cho phép chạy giả lập & bật ap_dung=1
+            # 4c) Người dùng xác nhận Có (True) -> cho phép Gửi & chạy ở chế độ quan sát (apply=0)
             ui.var_ctrl_mode.set(2)
-            ui.var_ctrl_ap_dung.set(1)
+            ui.var_ctrl_ap_dung.set(0)
+            f2 = ui.on_gui_ctrl_mode()
+            self.assertIsNotNone(f2)
+            self.assertEqual(ui.ctl.ctrl_ap_dung, 0)
             with patch("app.messagebox.askyesno", return_value=True) as m_ask_yes:
-                f1 = ui.on_gui_ctrl_mode()
-                self.assertIsNotNone(f1)
-                self.assertEqual(ui.ctl.ctrl_ap_dung, 1)
                 with tempfile.TemporaryDirectory() as td2:
                     ui.ctl.bat_dong_co(True)
                     ui.ctl.ve_home()
                     res_run = ui.on_gui_va_chay(log_path=Path(td2) / "run_ok.jsonl")
                     self.assertIsNotNone(res_run)
                     self.assertTrue(res_run["ok"])
-                self.assertEqual(m_ask_yes.call_count, 2)
+                self.assertEqual(m_ask_yes.call_count, 1)
 
             # 5) Ca KHÔNG ĐẠT tầm với -> đèn Bước 2 đỏ, Kết luận nêu rõ lý do + cách sửa
             ui.var_chuoi.set("HOA QUẢ")

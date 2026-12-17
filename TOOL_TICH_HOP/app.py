@@ -1403,22 +1403,50 @@ class AppTichHop:
         top = ttk.Frame(self.tab_lqr)
         top.pack(fill=tk.X, pady=(0, 4))
 
-        grp_mode = ttk.LabelFrame(top, text="Chế độ STM32 (SET_CTRL_MODE = 22)", padding=6)
+        self.var_lqg_fw_status = tk.StringVar(value="Trạng thái 0x96: chưa đọc (GIẢ LẬP)")
+        self.last_lqg_status: Optional[Dict[str, Any]] = None
+
+        grp_mode = ttk.LabelFrame(top, text="Chế độ STM32 (0x30 / 0x31 — v461+LENH15)", padding=6)
         grp_mode.pack(side=tk.LEFT, fill=tk.Y, padx=(0, 6))
 
         for m, txt in [(0, "0 KHÔNG"), (1, "1 LQR"), (2, "2 LQG")]:
             ttk.Radiobutton(grp_mode, text=txt, value=m, variable=self.var_ctrl_mode).grid(row=0, column=m, padx=4, sticky=tk.W)
         ttk.Radiobutton(grp_mode, text="0 Quan sát", value=0, variable=self.var_ctrl_ap_dung).grid(row=1, column=0, padx=4, sticky=tk.W)
-        ttk.Radiobutton(grp_mode, text="1 Áp dụng", value=1, variable=self.var_ctrl_ap_dung).grid(row=1, column=1, columnspan=2, padx=4, sticky=tk.W)
-        ttk.Button(grp_mode, text="Gửi SET_CTRL_MODE (=22)", command=self.on_gui_ctrl_mode).grid(
-            row=2, column=0, columnspan=3, sticky=tk.EW, pady=(4, 0)
-        )
-        ttk.Label(
+        self.rb_ctrl_ap_dung_1 = ttk.Radiobutton(
             grp_mode,
-            text="(Lưu ý: mô phỏng luôn kiểm ap_dung=1)",
-            foreground="#555555",
-            font=("Segoe UI", 8),
-        ).grid(row=3, column=0, columnspan=3, sticky=tk.W, pady=(2, 0))
+            text="1 Áp dụng (khóa)",
+            value=1,
+            variable=self.var_ctrl_ap_dung,
+            state="disabled",
+        )
+        self.rb_ctrl_ap_dung_1.grid(row=1, column=1, columnspan=2, padx=4, sticky=tk.W)
+        ttk.Button(grp_mode, text="Gửi chế độ (0x30)", command=self.on_gui_ctrl_mode).grid(
+            row=2, column=0, columnspan=1, sticky=tk.EW, pady=(4, 0), padx=(0, 3)
+        )
+        self.btn_doc_trang_thai_lqg = ttk.Button(
+            grp_mode,
+            text="Đọc trạng thái LQG",
+            command=self.on_doc_trang_thai_lqg,
+        )
+        self.btn_doc_trang_thai_lqg.grid(
+            row=2, column=1, columnspan=2, sticky=tk.EW, pady=(4, 0)
+        )
+        self.lbl_fw_lenh15_mode = ttk.Label(
+            grp_mode,
+            text="Firmware v461+LENH15: chỉ quan sát",
+            foreground="#9A3412",
+            font=("Segoe UI", 8, "bold"),
+        )
+        self.lbl_fw_lenh15_mode.grid(row=3, column=0, columnspan=3, sticky=tk.W, pady=(3, 0))
+        self.lbl_lqg_fw_status = ttk.Label(
+            grp_mode,
+            textvariable=self.var_lqg_fw_status,
+            foreground="#1F4E79",
+            font=("Consolas", 8),
+            wraplength=260,
+            justify=tk.LEFT,
+        )
+        self.lbl_lqg_fw_status.grid(row=4, column=0, columnspan=3, sticky=tk.W, pady=(2, 0))
 
         grp_sim = ttk.LabelFrame(top, text="Mô phỏng 3 chế độ (tich_hop.lqg.mo_phong — khớp C4_so_sanh.csv)", padding=6)
         grp_sim.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
@@ -2576,25 +2604,47 @@ class AppTichHop:
             self._show_error("Lỗi STOP", exc)
 
     def on_gui_ctrl_mode(self, *, confirm: bool = True) -> Optional[bytes]:
+        del confirm
         try:
             mode_i = int(self.var_ctrl_mode.get())
             ap_i = int(self.var_ctrl_ap_dung.get())
-            if confirm and ap_i == 1:
-                mode_env = "GIẢ LẬP" if self.ctl.gia_lap else f"COM THẬT ({self.var_com_port.get() or self.ctl.port_name})"
-                msg = (
-                    f"CẢNH BÁO: Bạn đang bật '1 Áp dụng' cho SET_CTRL_MODE ({mode_i} {CHE_DO.get(mode_i, '')})!\n\n"
-                    f"- Môi trường: {mode_env}\n"
-                    "- Khi ap_dung = 1, STM32 sẽ CỘNG XUNG BÙ trực tiếp vào động cơ khi chạy.\n"
-                    "- Khuyến nghị chỉ bật Áp dụng sau khi đã chạy khô an toàn ở '0 Quan sát'.\n\n"
-                    "Bạn có chắc chắn muốn gửi lệnh SET_CTRL_MODE (ap_dung=1)?"
+            if ap_i != 0:
+                self.var_ctrl_ap_dung.set(0)
+                raise ValueError(
+                    "Firmware v461+LENH15 chỉ cho phép chế độ quan sát (apply=0). Vòng kín (apply=1) bị chặn ở giao diện."
                 )
-                if not self._confirm_dangerous_action("Xác nhận bật Áp dụng SET_CTRL_MODE", msg):
-                    return None
-            frame = self.ctl.dat_che_do_dieu_khien(mode_i, ap_i)
+            if self._selected_nguon_datn() == "v461":
+                frame = self.ctl.dat_che_do_dieu_khien_v461(mode_i, 0)
+            else:
+                frame = self.ctl.dat_che_do_dieu_khien(mode_i, 0)
             self._refresh_status_views()
             return frame
         except Exception as exc:
             self._show_error("Bị chặn đổi chế độ", exc)
+            return None
+
+    def on_doc_trang_thai_lqg(self) -> Optional[Dict[str, Any]]:
+        try:
+            if self.ctl.gia_lap:
+                self.ctl.ctrl_mode = int(self.var_ctrl_mode.get())
+                self.ctl.ctrl_ap_dung = 0
+            st = self.ctl.doc_trang_thai_lqg_v461(
+                sim_plot_results=self.sim_plot_results,
+                sim_metrics=self.sim_metrics,
+            )
+            self.last_lqg_status = st
+            max_u_mrad = max(abs(float(x)) for x in st["u"]) * 1000.0
+            max_eq_mrad = max(abs(float(x)) for x in st["e_q"]) * 1000.0
+            sum_hold = sum(abs(int(x)) for x in st["hold"])
+            tag_sim = "GIẢ LẬP" if st.get("gia_lap") else "COM"
+            self.var_lqg_fw_status.set(
+                f"0x96 [{tag_sim}]: {st['mode_name']} (apply={st['apply']}) | tick={st['tick']} | "
+                f"cyc={st['max_cycles']} | max|u|={max_u_mrad:.2f}mrad | |hold|={sum_hold} | max|e_q|={max_eq_mrad:.2f}mrad"
+            )
+            self._refresh_status_views()
+            return st
+        except Exception as exc:
+            self._show_error("Lỗi đọc trạng thái LQG (0x31/0x96)", exc)
             return None
 
     def on_mo_thu_muc_ket_qua(self) -> Path:

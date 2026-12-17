@@ -38,12 +38,22 @@ from .nguon_dong_hoc import (
 from .quy_dao import QuyDao
 from .stm32_link import (
     CHE_DO,
+    ROBOT_CTRL_MODE,
+    ROBOT_CTRL_STATUS,
+    ROBOT_CTRL_STATUS_LEN,
+    ROBOT_CTRL_STATUS_REPLY,
     SET_CTRL_MODE,
     TELEM_CTRL,
     TelemetryDecoder,
     TelemetryLog,
+    ctrl_mode_v461_frame,
+    ctrl_status_reply_v461_frame,
+    ctrl_status_v461_frame,
+    decode_ctrl_status_v461,
+    decode_ctrl_status_v461_frame,
     decode_telem20,
     decode_telem21,
+    encode_ctrl_status_v461_payload,
     set_ctrl_mode_frame,
 )
 
@@ -1611,6 +1621,121 @@ class DieuKhienSTM32:
         nhan_ad = "Áp dụng" if self.ctrl_ap_dung else "Quan sát"
         self._ghi_log(f"SET_CTRL_MODE(=22): {self.ctrl_mode} {ten_che_do} | {nhan_ad}")
         return frame
+
+    def dat_che_do_dieu_khien_v461(self, mode: int, ap_dung: int = 0) -> bytes:
+        """Gửi ROBOT_CTRL_MODE (0x30) cho firmware v461+LENH15 — chỉ quan sát (chặn apply=1)."""
+        if self.co_dang_chay():
+            raise RuntimeError(
+                "Không được đổi chế độ LQR/LQG khi robot đang chạy hoặc còn lệnh trong hàng đợi"
+            )
+        if int(ap_dung) != 0:
+            raise ValueError("Firmware v461+LENH15 chỉ cho phép chế độ quan sát (apply=0); apply=1 bị chặn")
+        frame = ctrl_mode_v461_frame(int(mode), 0, seq=self._next_seq())
+        if self.connected:
+            self._gui_khung(frame)
+        self.ctrl_mode = int(mode)
+        self.ctrl_ap_dung = 0
+        ten_che_do = CHE_DO.get(self.ctrl_mode, str(self.ctrl_mode))
+        self._ghi_log(f"ROBOT_CTRL_MODE(0x30): {self.ctrl_mode} {ten_che_do} | Chỉ quan sát (apply=0)")
+        return frame
+
+    def doc_trang_thai_lqg_v461(
+        self,
+        *,
+        sim_plot_results: Optional[Dict[str, Any]] = None,
+        sim_metrics: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Gửi ROBOT_CTRL_STATUS (0x31) và giải mã khung 0x96 (70 byte LE); chế độ GIẢ LẬP dùng dữ liệu mô phỏng."""
+        req_seq = self._next_seq()
+        req = ctrl_status_v461_frame(seq=req_seq)
+        if self.connected:
+            self._gui_khung(req)
+
+        if not self.gia_lap:
+            if not self.connected or self._serial is None:
+                raise RuntimeError("Chưa kết nối cổng COM thật")
+            dec = TelemetryDecoder()
+            t_deadline = time.monotonic() + 0.35
+            while time.monotonic() < t_deadline:
+                n_wait = int(getattr(self._serial, "in_waiting", 0) or 0)
+                chunk = self._serial.read(max(1, n_wait))
+                if chunk:
+                    for item in dec.feed(chunk):
+                        if item.get("type") == ROBOT_CTRL_STATUS_REPLY:
+                            item["gia_lap"] = False
+                            item["nguon_du_lieu"] = f"com:{self.port_name}"
+                            item["req_frame_hex"] = req.hex()
+                            self._ghi_log(
+                                f"ROBOT_CTRL_STATUS(0x31)->0x96: mode={item['mode']} tick={item['tick']} max_cyc={item['max_cycles']}"
+                            )
+                            return item
+            raise RuntimeError("Hết thời gian chờ phản hồi khung 0x96 từ firmware qua COM")
+
+        mode_i = int(self.ctrl_mode) if int(self.ctrl_mode) in CHE_DO else 0
+        mode_name = CHE_DO.get(mode_i, "KHONG")
+        if sim_plot_results and mode_name in sim_plot_results:
+            ent = sim_plot_results[mode_name]
+            t_arr = np.asarray(ent.get("t_s", []), dtype=np.float64)
+            u_arr = np.asarray(ent.get("u", []), dtype=np.float32)
+            xb_arr = np.asarray(ent.get("xung_bu", []), dtype=np.int32)
+            eq_arr = np.asarray(ent.get("e_q", []), dtype=np.float32)
+            tick = int(len(t_arr))
+            u_vec = u_arr[-1] if len(u_arr) else np.zeros(6, dtype=np.float32)
+            hold_vec = xb_arr[-1] if len(xb_arr) else np.zeros(6, dtype=np.int32)
+            eq_vec = eq_arr[-1] if len(eq_arr) else np.zeros(6, dtype=np.float32)
+            max_cycles = 0 if mode_i == 0 else 420
+            nguon_du_lieu = "mo_phong_tab3"
+        else:
+            from .lqg.bo_dieu_khien import BoDieuKhien
+            from .lqg.gains import (
+                DEFAULT_LQG_V2_HEADER,
+                DEFAULT_LQG_V461_HEADER,
+                DEFAULT_LQR_HEADER,
+                DEFAULT_LQR_V461_HEADER,
+                doc_he_so,
+                doc_he_so_lqr,
+            )
+
+            g_path = DEFAULT_LQG_V461_HEADER if DEFAULT_LQG_V461_HEADER.is_file() else DEFAULT_LQG_V2_HEADER
+            lqr_path = DEFAULT_LQR_V461_HEADER if DEFAULT_LQR_V461_HEADER.is_file() else DEFAULT_LQR_HEADER
+            g_sel = doc_he_so(g_path)
+            lqr_sel = doc_he_so_lqr(lqr_path) if lqr_path.is_file() else None
+            ctrl_sim = BoDieuKhien(mode=mode_i, ap_dung=0, gains=g_sel, lqr_gains=lqr_sel)
+            yq = np.full(6, 1.5e-3, dtype=np.float32)
+            yw = np.full(6, 1.5e-2, dtype=np.float32)
+            res_step: Dict[str, Any] = {}
+            n_steps = 20
+            for _ in range(n_steps):
+                res_step = ctrl_sim.step(yq, yw, apply=0)
+            tick = 0 if mode_i == 0 else n_steps
+            max_cycles = 0 if mode_i == 0 else 420
+            u_vec = np.asarray(res_step.get("u", np.zeros(6)), dtype=np.float32)
+            hold_vec = np.asarray(res_step.get("xung_bu", np.zeros(6)), dtype=np.int32)
+            eq_vec = np.asarray(res_step.get("innovation_q", np.zeros(6)), dtype=np.float32)
+            nguon_du_lieu = "bo_dieu_khien_v461_mo_phong"
+
+        reply_wire = ctrl_status_reply_v461_frame(
+            mode_i,
+            0,
+            tick,
+            max_cycles,
+            u_vec.tolist(),
+            hold_vec.tolist(),
+            eq_vec.tolist(),
+            seq=req_seq,
+        )
+        decoded = decode_ctrl_status_v461_frame(reply_wire)
+        decoded["gia_lap"] = True
+        decoded["nguon_du_lieu"] = nguon_du_lieu
+        decoded["req_frame_hex"] = req.hex()
+        decoded["reply_frame_hex"] = reply_wire.hex()
+        if sim_metrics and mode_name in sim_metrics:
+            decoded["tcp_rms_mm"] = sim_metrics[mode_name].get("metrics", {}).get("TCP_RMS_mm")
+        self._ghi_log(
+            f"GIẢ LẬP 0x31->0x96: mode={decoded['mode']} ({decoded['mode_name']}) apply={decoded['apply']} "
+            f"tick={decoded['tick']} max|u|={max(abs(x) for x in decoded['u']) * 1000.0:.3f}mrad"
+        )
+        return decoded
 
     def _chuan_hoa_nguon_theo_ke_hoach(self, ke_hoach: KeHoachChay) -> None:
         kh_nguon = chuan_hoa_nguon_datn(getattr(ke_hoach, "nguon_datn", None))

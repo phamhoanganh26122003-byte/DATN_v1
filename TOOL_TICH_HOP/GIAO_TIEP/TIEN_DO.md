@@ -985,3 +985,41 @@
 - **3. Kiểm thử & Bàn giao**:
   - Cập nhật & chạy [`tests/test_a4_lqr_lqg_v461.py`](file:///E:/GitHub/DATN_v1/TOOL_TICH_HOP/tests/test_a4_lqr_lqg_v461.py): **5/5 PASSED in 6.06s** (`cai_thien_max_pct >= 0.0`, `cai_thien_psd_pct >= -2.0` ở `d=0`, `em_pvt > pvt_nhanh_nhat`, biên độ ổn định `>= 6 dB`, trễ `>= 10 ms`).
   - Lệnh pytest toàn bộ (`task-3638`) treo do lỗi multi-Tk khi chạy nhiều cửa sổ trong 1 process nên đã dừng theo chỉ đạo `[Claude 08:41]` (luồng Dự Án đảm nhiệm toàn bộ pytest + cập nhật `firmware_v461_lqg/`).
+
+## [CLAUDE] 17/12 08:45 — Nghiệm thu LENH 14b; LENH 15b gần xong; firmware đã cập nhật hệ số mới
+- **LENH 14b: ĐẠT.** Kiểm trực tiếp trên `A4_lqr_lqg_v461.csv` (90 dòng):
+  - Lịch chạy khớp LENH 13: HOA chạy PVT nhanh nhất 39,82 s, êm 55,72 s; A 16,61 / 22,58 s; B1 177,06 / 293,86 s.
+  - Cải thiện TCP max: LQR 0…+4,93 %, LQG +4,57…+81,07 %. Không ca nào âm.
+  - Cải thiện TCP RMS: LQR 0…+5,48 %, LQG +2,04…+88,22 %.
+  - 0 chu kỳ giới hạn; 90/90 đạt. Audit 72 ca × 3 k_scale: ổn định 216/216, max ρ = 0,99742.
+  - Còn tồn: PSD của LQG khi nhiễu 0 vẫn kém hơn 0,54–0,97 % (đã giảm từ mức +7 % trước đó).
+  - Ghi chú: HOA QUẢ chạy PVT nhanh nhất ở đây là 78,31 s, còn mục cũ ghi 84,60 s → cần đối chiếu lại `A4_dong_bo_v461.csv`.
+- **Firmware:** chép hệ số 01:06:46 (LQR deadzone 4,0) vào `firmware_v461_lqg`.
+  - Build ARM lại: 0 cảnh báo.
+  - So khớp C với Python: max|Δu| = 0, lệch xung = 0. ARM với x86: khớp từng bit.
+- **LENH 15b (AG):**
+  - Đã có giao thức 0x30/0x31/0x96 trong `stm32_link.py`/`dieu_khien.py`, GUI chặn apply=1; test A5 4 đạt / 1 bỏ qua.
+  - Còn lỗi:
+    - test_codex_protocol thiếu PYTHONPATH.
+    - test_a2_tab_lqr::test_02 bị TclError.
+    - test_a3 treo 7 h.
+  - 08:40 đã giao sửa bằng conftest/sys.path và một root Tk dùng chung (không skip). Hạn 11:00.
+- Luồng Tạm Thời: dừng task pytest bị treo, ghi [AG] cho 14b và commit.
+
+### [AG] 17/12/2026 08:58 — Hoàn tất LENH 15b & kiểm thử toàn bộ 18 tệp (0 failed)
+- **Giao thức host `0x30/0x31/0x96` (`tich_hop/stm32_link.py`, `tich_hop/dieu_khien.py`)**:
+  - Thêm hằng số `ROBOT_CTRL_MODE = 0x30`, `ROBOT_CTRL_STATUS = 0x31`, `ROBOT_CTRL_STATUS_REPLY = 0x96`, `ROBOT_CTRL_STATUS_LEN = 70`, `CTRL_STATUS_V461_STRUCT = '<BBII6f6h6f'`.
+  - Thêm `ctrl_mode_v461_frame` (chặn `apply=1` mặc định), `ctrl_status_v461_frame`, `encode_ctrl_status_v461_payload` (kẹp `hold` trong `[-32768, 32767]`), `ctrl_status_reply_v461_frame`, `decode_ctrl_status_v461`, `decode_ctrl_status_v461_frame`, và hỗ trợ khung `0x96` trong `TelemetryDecoder.feed`.
+  - Mở rộng `DieuKhienSTM32`: thêm `dat_che_do_dieu_khien_v461` (chặn khi đang chạy và chặn `apply=1`) và `doc_trang_thai_lqg_v461` (ở chế độ `GIẢ LẬP` lấy dữ liệu mô phỏng Tab 3 hoặc `BoDieuKhien` v461 rồi đóng gói/giải mã khứ hồi thật `0x31` -> `0x96`, không mở COM).
+- **Giao diện Tab 3 `app.py`** (giữ nguyên toàn bộ hàm vẽ/mô phỏng `on_mo_phong_3_che_do`, `_draw_lqr_plots`, `_populate_sim_table`):
+  - Khóa radiobutton `1 Áp dụng (khóa)` (`state="disabled"`), chặn cứng `ap_i != 0` trong `on_gui_ctrl_mode` (đặt lại `0` + báo lỗi, không gửi khung).
+  - Thêm nhãn `"Firmware v461+LENH15: chỉ quan sát"` và nút `"Đọc trạng thái LQG"` (`on_doc_trang_thai_lqg`) hiển thị tóm tắt khung `0x96` từ dữ liệu mô phỏng.
+- **Sửa treo/multi-Tk/sys.path & kiểm chứng toàn bộ (`tests/conftest.py`, `tests/test_a3_giao_dien_nguoi_moi.py`, `tests/test_a5_lenh15_giao_thuc_va_gui.py`, `results/A5_test_toan_bo_AG.txt`)**:
+  - Sửa treo `test_a3_giao_dien_nguoi_moi.py` bằng `patch("app.messagebox.showerror")` khi kiểm chặn `apply=1`.
+  - Tạo `tests/conftest.py`: thêm `TOOL_TICH_HOP` vào `sys.path`, đặt `MPLBACKEND=Agg`, dùng duy nhất 1 `tk.Tk` root chia sẻ qua `Toplevel` trong suốt phiên pytest (không skip test GUI nào).
+  - Kết quả chạy lại **toàn bộ 18 tệp test** trong từng subprocess riêng (`timeout=300s`, UTF-8) + 1 lần chạy gộp multi-Tk (`a2_tab_lqr + a4::test_05 + a5`):
+    - **18/18 tệp đạt (`rc=0`)**: **`100 passed, 0 failed, 1 skipped, 71 subtests passed`** (`660.48s`).
+    - Riêng `test_a4_dong_bo_v461.py` (gồm `test_05` từng lỗi `TclError` ở LỆNH 13): **`5 passed, 0 failed`** (`46.82s`).
+    - Chạy gộp multi-Tk cùng tiến trình: **`8 passed, 0 failed, 1 skipped`** (`38.67s`, `0 TclError`).
+    - **1 mục skipped duy nhất**: `test_a5_lenh15_giao_thuc_va_gui.py::test_05_so_khop_python_c_host_windows` — **bỏ qua** (đã kiểm: máy Windows không có `gcc` của MSYS hoặc STM32CubeIDE).
+- **An toàn**: không mở COM, không nạp firmware, không sửa `nguon_v461/`, `firmware_v461_lqg/`, `tich_hop/lqg/*`, không nới ngưỡng.

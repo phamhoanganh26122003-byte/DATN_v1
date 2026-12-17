@@ -4,10 +4,41 @@ import importlib.util,json,struct
 _PROTO=Path(__file__).resolve().parents[2]/'giao_dien_dieu_khien_stm32/modules/protocol.py'
 spec=importlib.util.spec_from_file_location('_datn_protocol_readonly',_PROTO);protocol=importlib.util.module_from_spec(spec);spec.loader.exec_module(protocol)
 SET_CTRL_MODE=22;TELEM_CTRL=21;APP_VERSION_MIN=462
+ROBOT_CTRL_MODE=0x30
+ROBOT_CTRL_STATUS=0x31
+ROBOT_CTRL_STATUS_REPLY=0x96
+ROBOT_CTRL_STATUS_LEN=70
+CTRL_STATUS_V461_STRUCT=struct.Struct('<BBII6f6h6f')
 CHE_DO={0:'KHONG',1:'LQR',2:'LQG'}
 def set_ctrl_mode_frame(mode=0,ap_dung=0,seq=0):
  if mode not in CHE_DO or ap_dung not in (0,1):raise ValueError('Invalid mode/apply')
  return protocol.frame(SET_CTRL_MODE,seq,bytes([mode,ap_dung]))
+def ctrl_mode_v461_frame(mode=0,ap_dung=0,seq=0,*,cho_phep_ap_dung=False):
+ if mode not in CHE_DO or ap_dung not in (0,1):raise ValueError('Invalid mode/apply')
+ if not cho_phep_ap_dung and int(ap_dung)!=0:
+  raise ValueError('Firmware v461+LENH15 chi cho phep che do quan sat (apply=0); apply=1 bi chan')
+ return protocol.frame(ROBOT_CTRL_MODE,int(seq)&0xFF,bytes([int(mode),int(ap_dung)]))
+def ctrl_status_v461_frame(seq=0):
+ return protocol.frame(ROBOT_CTRL_STATUS,int(seq)&0xFF,b'')
+def encode_ctrl_status_v461_payload(mode,ap_dung,tick,max_cycles,u,hold,e_q):
+ if mode not in CHE_DO or ap_dung not in (0,1):raise ValueError('Invalid mode/apply')
+ u_f=[float(x) for x in u];h_i=[max(-32768,min(32767,int(x))) for x in hold];e_f=[float(x) for x in e_q]
+ if len(u_f)!=6 or len(h_i)!=6 or len(e_f)!=6:raise ValueError('u/hold/e_q phai du 6 phan tu')
+ return CTRL_STATUS_V461_STRUCT.pack(int(mode),int(ap_dung),int(tick)&0xFFFFFFFF,int(max_cycles)&0xFFFFFFFF,*u_f,*h_i,*e_f)
+def ctrl_status_reply_v461_frame(mode,ap_dung,tick,max_cycles,u,hold,e_q,seq=0):
+ return protocol.frame(ROBOT_CTRL_STATUS_REPLY,int(seq)&0xFF,encode_ctrl_status_v461_payload(mode,ap_dung,tick,max_cycles,u,hold,e_q))
+def decode_ctrl_status_v461(payload):
+ if len(payload)!=ROBOT_CTRL_STATUS_LEN:raise ValueError('Invalid 0x96 payload length')
+ vals=CTRL_STATUS_V461_STRUCT.unpack_from(payload,0)
+ mode,apply,tick,max_cycles=int(vals[0]),int(vals[1]),int(vals[2]),int(vals[3])
+ if mode not in CHE_DO or apply not in (0,1):raise ValueError('Unsupported 0x96 mode/apply')
+ u=list(vals[4:10]);hold=list(vals[10:16]);e_q=list(vals[16:22])
+ return {'type':ROBOT_CTRL_STATUS_REPLY,'mode':mode,'mode_name':CHE_DO[mode],'apply':apply,'ap_dung':apply,'tick':tick,'max_cycles':max_cycles,'u':u,'hold':hold,'e_q':e_q}
+def decode_ctrl_status_v461_frame(raw):
+ dec=protocol.Decoder();frames=dec.feed(raw,final=True)
+ if dec.crc_errors!=0 or len(frames)!=1 or frames[0][0]!=ROBOT_CTRL_STATUS_REPLY:
+  raise ValueError('Khong giai ma duoc khung 0x96 hop le')
+ kind,seq,payload=frames[0];out=decode_ctrl_status_v461(payload);out['wire_seq']=seq;return out
 def decode_telem21(payload,gains=None):
  if len(payload) not in (92,116):raise ValueError('Invalid type21 payload length')
  page,schema,seq,t_us,mode,apply,imu_ok,flags,imu_t_us,isr_cycles=struct.unpack_from('<BBHIBBBBII',payload)
@@ -37,6 +68,7 @@ class TelemetryDecoder:
   for kind,seq,payload in self.decoder.feed(data):
    if kind==21:item=decode_telem21(payload,self.gains)
    elif kind==20:item=decode_telem20(payload)
+   elif kind==ROBOT_CTRL_STATUS_REPLY:item=decode_ctrl_status_v461(payload)
    else:item={'type':kind,'wire_seq':seq,'payload_hex':payload.hex()}
    item['wire_seq']=seq;item['raw_payload_hex']=payload.hex();out.append(item)
   return out
