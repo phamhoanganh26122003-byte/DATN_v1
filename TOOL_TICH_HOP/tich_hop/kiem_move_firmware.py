@@ -144,7 +144,62 @@ def kiem_tra_chuoi_move(
         if len(cac_loi) < gioi_han_so_loi:
             cac_loi.append(LoiMove(index=idx, reason=reason, axis=axis, us=us_val, chi_tiet=msg))
 
-    for idx, seg in enumerate(segments):
+    seg_list = list(segments) if not isinstance(segments, (list, tuple)) else segments
+    if len(seg_list) >= 32:
+        try:
+            us_arr = np.array([int(s[0]) for s in seg_list], dtype=np.int64)
+            tgts_arr = np.array([s[1] for s in seg_list], dtype=np.int64)
+            if (
+                tgts_arr.ndim == 2
+                and tgts_arr.shape == (len(seg_list), AXES)
+                and np.all((us_arr >= DT_MIN_US) & (us_arr <= DT_MAX_US) & ((us_arr % TICK_US) == 0))
+                and np.all((tgts_arr >= INT32_MIN) & (tgts_arr <= INT32_MAX))
+            ):
+                all_tgts = np.vstack([np.asarray(init_t, dtype=np.int64)[None, :], tgts_arr])
+                signed_d = np.diff(all_tgts, axis=0)
+                d = np.abs(signed_d)
+                us_col = us_arr[:, None]
+                step_a = np.asarray(step_lim, dtype=np.int64)[None, :]
+                acc_a = np.asarray(acc_lim, dtype=np.int64)[None, :]
+                max_d = (step_a * us_col) // 1_000_000
+                if not np.any(d > max_d):
+                    allowance = (acc_a * us_col) // 1_000_000 + (1_000_000 // us_col)
+                    rate_mag = (d * 1_000_000) // us_col
+                    new_rate = np.where(signed_d < 0, -rate_mag, rate_mag)
+                    prev_rate = np.vstack([np.zeros((1, AXES), dtype=np.int64), new_rate[:-1]])
+                    change = np.abs(new_rate - prev_rate)
+                    if not np.any(change > allowance):
+                        end_ok = True
+                        if kiem_tra_dung_cuoi:
+                            last_us_v = int(us_arr[-1])
+                            allow_end = (acc_a[0] * last_us_v) // 1_000_000 + (1_000_000 // last_us_v)
+                            end_ok = not np.any(np.abs(new_rate[-1]) > allow_end)
+                        if end_ok:
+                            max_rate_truc_hz_np = np.max(rate_mag, axis=0)
+                            r_ratios = rate_mag / step_a.astype(np.float64)
+                            dr_ratios = change / np.maximum(allowance, 1).astype(np.float64)
+                            max_rate_truc_hz_l = [int(x) for x in max_rate_truc_hz_np.tolist()]
+                            max_rate_hz_v = max(max_rate_truc_hz_l)
+                            max_rate_truc_v = (max_rate_truc_hz_l.index(max_rate_hz_v) + 1) if max_rate_hz_v > 0 else 0
+                            return KetQuaKiemMove(
+                                ok=True,
+                                so_doan=len(seg_list),
+                                so_loi=0,
+                                loi_dau_tien=None,
+                                cac_loi=[],
+                                tong_thoi_gian_s=int(us_arr.sum()) * 1e-6,
+                                max_rate_hz=max_rate_hz_v,
+                                max_rate_ratio=float(np.max(r_ratios)),
+                                max_delta_rate_ratio=float(np.max(dr_ratios)),
+                                max_rate_truc=max_rate_truc_v,
+                                max_rate_truc_hz=tuple(max_rate_truc_hz_l),
+                                max_delta_rate_truc_ratio=tuple(float(x) for x in np.max(dr_ratios, axis=0).tolist()),
+                                final_rates_hz=tuple(int(x) for x in new_rate[-1].tolist()),
+                            )
+        except (TypeError, ValueError):
+            pass
+
+    for idx, seg in enumerate(seg_list):
         so_doan += 1
         us_raw, tgt_raw = seg
         us = int(us_raw)
@@ -292,9 +347,9 @@ def chuyen_points_sang_move(
     targets = targets_f.astype(np.int64)
     intervals = np.rint(np.diff(pts[:, 0]) * 1_000_000.0).astype(np.int64)
 
-    target_ban_dau = tuple(int(x) for x in targets[0].tolist())
+    target_ban_dau = tuple(targets[0].tolist())
     segments: List[Tuple[int, Tuple[int, ...]]] = [
-        (int(intervals[i]), tuple(int(x) for x in targets[i + 1].tolist())) for i in range(len(intervals))
+        (us_v, tuple(row)) for us_v, row in zip(intervals.tolist(), targets[1:].tolist())
     ]
     return target_ban_dau, segments
 

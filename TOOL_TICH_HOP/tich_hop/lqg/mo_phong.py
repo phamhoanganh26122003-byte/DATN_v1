@@ -5,6 +5,7 @@ Sensor model: encoder-only (no IMU). Vibration metric uses PSD of e_v in 1-100 H
 """
 import ctypes
 import hashlib
+import math
 from pathlib import Path
 import numpy as np
 from scipy.signal import welch
@@ -109,32 +110,36 @@ def _get_sim_dll(g: dict, lqr_gains):
 
 
 def _quantize_hyst(u_cont: np.ndarray, dqstep: np.ndarray, hyst: float = 0.75) -> np.ndarray:
- hold = np.zeros(6, dtype=np.int32)
- uq = np.zeros_like(u_cont, dtype=float)
- for k in range(len(u_cont)):
-  tgt = u_cont[k] / dqstep
-  ch = np.abs(tgt - hold) > hyst
-  if ch.any():
-   hold[ch] = np.where(tgt[ch] >= 0.0, np.floor(tgt[ch] + 0.5), np.ceil(tgt[ch] - 0.5)).astype(np.int32)
-  uq[k] = hold * dqstep
- return uq
+ dq_l = np.asarray(dqstep, dtype=np.float64).tolist()
+ tgts = (np.asarray(u_cont, dtype=np.float64) / np.asarray(dqstep, dtype=np.float64)[None, :]).tolist()
+ h0 = h1 = h2 = h3 = h4 = h5 = 0
+ d0, d1, d2, d3, d4, d5 = dq_l
+ fl, ce = math.floor, math.ceil
+ out = []
+ for t0, t1, t2, t3, t4, t5 in tgts:
+  if abs(t0 - h0) > hyst: h0 = int(fl(t0 + 0.5) if t0 >= 0.0 else ce(t0 - 0.5))
+  if abs(t1 - h1) > hyst: h1 = int(fl(t1 + 0.5) if t1 >= 0.0 else ce(t1 - 0.5))
+  if abs(t2 - h2) > hyst: h2 = int(fl(t2 + 0.5) if t2 >= 0.0 else ce(t2 - 0.5))
+  if abs(t3 - h3) > hyst: h3 = int(fl(t3 + 0.5) if t3 >= 0.0 else ce(t3 - 0.5))
+  if abs(t4 - h4) > hyst: h4 = int(fl(t4 + 0.5) if t4 >= 0.0 else ce(t4 - 0.5))
+  if abs(t5 - h5) > hyst: h5 = int(fl(t5 + 0.5) if t5 >= 0.0 else ce(t5 - 0.5))
+  out.append((h0 * d0, h1 * d1, h2 * d2, h3 * d3, h4 * d4, h5 * d5))
+ return np.asarray(out, dtype=np.float64)
 
 
 def _psd_ev_metrics(e_v_pd: np.ndarray, fs: float = 1000.0):
  if len(e_v_pd) < 16:
   return np.zeros(6).tolist(), np.zeros(6).tolist()
  nperseg = min(512, len(e_v_pd))
- peaks = np.zeros(6, dtype=float)
- band_rms = np.zeros(6, dtype=float)
- for j in range(6):
-  freqs, pxx = welch(e_v_pd[:, j], fs=fs, nperseg=nperseg, detrend='constant')
-  mask = (freqs >= 1.0) & (freqs <= 100.0)
-  if mask.any():
-   fm = freqs[mask]
-   pm = pxx[mask]
-   peaks[j] = float(fm[int(np.argmax(pm))])
-   df = float(freqs[1] - freqs[0]) if len(freqs) > 1 else 1.0
-   band_rms[j] = float(np.sqrt(np.sum(pm) * df))
+ freqs, pxx = welch(e_v_pd, fs=fs, nperseg=nperseg, detrend='constant', axis=0)
+ mask = (freqs >= 1.0) & (freqs <= 100.0)
+ if not mask.any():
+  return np.zeros(6).tolist(), np.zeros(6).tolist()
+ fm = freqs[mask]
+ pm = pxx[mask, :]
+ df = float(freqs[1] - freqs[0]) if len(freqs) > 1 else 1.0
+ peaks = fm[np.argmax(pm, axis=0)].astype(float)
+ band_rms = np.sqrt(np.sum(pm, axis=0) * df).astype(float)
  return peaks.tolist(), band_rms.tolist()
 
 

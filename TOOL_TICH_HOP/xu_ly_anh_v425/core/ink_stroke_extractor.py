@@ -40,7 +40,16 @@ def _is_skin_bgr(bgr: np.ndarray) -> np.ndarray:
 
 def zhang_suen_thinning(binary_mask: np.ndarray) -> np.ndarray:
     """Pure-NumPy vectorized Zhang-Suen topological thinning -> 0/255 uint8 1px skeleton."""
-    img = (binary_mask > 0).astype(np.uint8)
+    full = (binary_mask > 0).astype(np.uint8)
+    nz_y, nz_x = np.nonzero(full)
+    if len(nz_y) == 0:
+        return np.zeros_like(full, dtype=np.uint8)
+    H_full, W_full = full.shape
+    r0 = max(0, int(nz_y.min()) - 1)
+    r1 = min(H_full, int(nz_y.max()) + 2)
+    c0 = max(0, int(nz_x.min()) - 1)
+    c1 = min(W_full, int(nz_x.max()) + 2)
+    img = full[r0:r1, c0:c1].copy()
     prev = np.zeros_like(img)
     while True:
         changed = False
@@ -103,7 +112,9 @@ def zhang_suen_thinning(binary_mask: np.ndarray) -> np.ndarray:
         n_cc, _ = cv2.connectedComponents(patch, connectivity=8)
         if n_cc == 2:  # 1 foreground component + background
             sk[py, px] = 0
-    return (sk * 255).astype(np.uint8)
+    out_full = np.zeros((H_full, W_full), dtype=np.uint8)
+    out_full[r0:r1, c0:c1] = sk * 255
+    return out_full
 
 
 def _prune_spurs(skel_u8: np.ndarray, dist_map: np.ndarray, max_spur_px: int = 26) -> np.ndarray:

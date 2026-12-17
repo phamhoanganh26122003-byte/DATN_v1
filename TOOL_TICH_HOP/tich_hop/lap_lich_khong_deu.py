@@ -216,70 +216,63 @@ def _giai_hinh_thang_topp(
     m = len(v_knot_cap)
     n_seg = m - 1
 
-    v = v_knot_cap.copy()
-    v[0] = 0.0
-    v[-1] = 0.0
+    v_l = v_knot_cap.astype(np.float64).tolist()
+    ds_l = ds.astype(np.float64).tolist()
+    a_l = a_seg_cap.astype(np.float64).tolist()
+    v_l[0] = 0.0
+    v_l[-1] = 0.0
+    sqrt = math.sqrt
     for k in range(n_seg):
-        v_reach = math.sqrt(max(0.0, float(v[k]) * float(v[k]) + 2.0 * float(a_seg_cap[k]) * float(ds[k])))
-        if v_reach < v[k + 1]:
-            v[k + 1] = v_reach
+        val = v_l[k] * v_l[k] + 2.0 * a_l[k] * ds_l[k]
+        v_reach = sqrt(val) if val > 0.0 else 0.0
+        if v_reach < v_l[k + 1]:
+            v_l[k + 1] = v_reach
     for k in range(n_seg - 1, -1, -1):
-        v_reach = math.sqrt(max(0.0, float(v[k + 1]) * float(v[k + 1]) + 2.0 * float(a_seg_cap[k]) * float(ds[k])))
-        if v_reach < v[k]:
-            v[k] = v_reach
+        val = v_l[k + 1] * v_l[k + 1] + 2.0 * a_l[k] * ds_l[k]
+        v_reach = sqrt(val) if val > 0.0 else 0.0
+        if v_reach < v_l[k]:
+            v_l[k] = v_reach
+    v = np.asarray(v_l, dtype=np.float64)
 
-    t_acc = np.zeros(n_seg, dtype=np.float64)
-    t_flat = np.zeros(n_seg, dtype=np.float64)
-    t_dec = np.zeros(n_seg, dtype=np.float64)
-    v_peak = np.zeros(n_seg, dtype=np.float64)
-    l_acc = np.zeros(n_seg, dtype=np.float64)
-    l_flat = np.zeros(n_seg, dtype=np.float64)
-    t_seg = np.zeros(n_seg, dtype=np.float64)
+    a = np.maximum(a_seg_cap, 1e-6)
+    vmax = np.maximum(v_seg_cap, 1e-6)
+    v0 = v[:-1]
+    v1 = v[1:]
+    v_tri = np.sqrt(np.maximum(0.0, 0.5 * (v0 * v0 + v1 * v1) + a * ds))
+    vp = np.maximum(np.minimum(vmax, v_tri), np.maximum(np.maximum(v0, v1), 1e-6))
 
-    for k in range(n_seg):
-        l_seg = float(ds[k])
-        a = max(float(a_seg_cap[k]), 1e-6)
-        vmax = max(float(v_seg_cap[k]), 1e-6)
-        v0 = float(v[k])
-        v1 = float(v[k + 1])
+    la = np.maximum(0.0, (vp * vp - v0 * v0) / (2.0 * a))
+    ld = np.maximum(0.0, (vp * vp - v1 * v1) / (2.0 * a))
+    la_ld = la + ld
+    over = (la_ld > ds) & (la_ld > 0.0)
+    if np.any(over):
+        ratio = np.where(over, ds / np.where(over, la_ld, 1.0), 1.0)
+        la = np.where(over, la * ratio, la)
+        ld = np.where(over, ld * ratio, ld)
+        vp = np.where(over, v_tri, vp)
+        l_flat = np.where(over, 0.0, np.maximum(0.0, ds - la - ld))
+    else:
+        l_flat = np.maximum(0.0, ds - la - ld)
 
-        v_tri = math.sqrt(max(0.0, 0.5 * (v0 * v0 + v1 * v1) + a * l_seg))
-        vp = min(vmax, v_tri)
-        vp = max(vp, v0, v1, 1e-6)
+    t_acc = np.maximum(0.0, (vp - v0) / a)
+    t_dec = np.maximum(0.0, (vp - v1) / a)
+    t_flat = np.where(vp > 1e-9, l_flat / np.where(vp > 1e-9, vp, 1.0), 0.0)
+    t_seg = t_acc + t_flat + t_dec
 
-        la = max(0.0, (vp * vp - v0 * v0) / (2.0 * a))
-        ld = max(0.0, (vp * vp - v1 * v1) / (2.0 * a))
-        if la + ld > l_seg and la + ld > 0.0:
-            ratio = l_seg / (la + ld)
-            la *= ratio
-            ld *= ratio
-            lf = 0.0
-            vp = math.sqrt(max(0.0, 0.5 * (v0 * v0 + v1 * v1) + a * l_seg))
-        else:
-            lf = max(0.0, l_seg - la - ld)
+    bad_dt = t_seg <= 0.0
+    if np.any(bad_dt):
+        v_mid = np.maximum(0.5 * (v0 + v1), 1e-6)
+        dt_fix = ds / v_mid
+        t_seg = np.where(bad_dt, dt_fix, t_seg)
+        t_acc = np.where(bad_dt, 0.0, t_acc)
+        t_dec = np.where(bad_dt, 0.0, t_dec)
+        t_flat = np.where(bad_dt, dt_fix, t_flat)
+        la = np.where(bad_dt, 0.0, la)
+        l_flat = np.where(bad_dt, ds, l_flat)
+        vp = np.where(bad_dt, v_mid, vp)
 
-        ta = max(0.0, (vp - v0) / a)
-        td = max(0.0, (vp - v1) / a)
-        tf = (lf / vp) if vp > 1e-9 else 0.0
-        dt_k = ta + tf + td
-        if dt_k <= 0.0:
-            v_mid = max(0.5 * (v0 + v1), 1e-6)
-            dt_k = l_seg / v_mid
-            ta = 0.0
-            td = 0.0
-            tf = dt_k
-            la = 0.0
-            lf = l_seg
-            vp = v_mid
-
-        v_peak[k] = vp
-        l_acc[k] = la
-        l_flat[k] = lf
-        t_acc[k] = ta
-        t_flat[k] = tf
-        t_dec[k] = td
-        t_seg[k] = dt_k
-
+    v_peak = vp
+    l_acc = la
     t_knots = np.concatenate(([0.0], np.cumsum(t_seg)))
     s_knots = np.concatenate(([0.0], np.cumsum(ds)))
     return t_knots, s_knots, v, v_peak, l_acc, l_flat, t_acc, t_flat, t_dec

@@ -18,6 +18,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 from scipy.ndimage import distance_transform_edt, gaussian_filter1d
+from scipy.sparse import csr_matrix
+from scipy.sparse.csgraph import dijkstra as _csgraph_dijkstra
 from scipy.spatial import cKDTree
 
 from .skeleton_path import center_in_section, optimize_widths_knots
@@ -76,43 +78,62 @@ def _shortest_path_in_ink(
         sh, sw = sub_ink.shape
         sx, sy = x0 - bx0, y0 - by0
         gx, gy = x1 - bx0, y1 - by0
-        cost_px = 1.0 / np.power(np.maximum(sub_d, 0.5), 0.60)
-        INF = 1e30
-        gcost = np.full((sh, sw), INF, dtype=np.float64)
-        parent = np.full((sh, sw), -1, dtype=np.int32)
-        gcost[sy, sx] = 0.0
-        pq: List[Tuple[float, int, int]] = [(0.0, sy, sx)]
-        nbrs = ((-1, 0, 1.0), (1, 0, 1.0), (0, -1, 1.0), (0, 1, 1.0),
-                (-1, -1, 1.4142), (-1, 1, 1.4142), (1, -1, 1.4142), (1, 1, 1.4142))
-        found = False
-        while pq:
-            d_cur, cy, cx = heapq.heappop(pq)
-            if cy == gy and cx == gx:
-                found = True
-                break
-            if d_cur > gcost[cy, cx] + 1e-9:
-                continue
-            p_idx = cy * sw + cx
-            for dy, dx, step_w in nbrs:
-                ny, nx = cy + dy, cx + dx
-                if 0 <= ny < sh and 0 <= nx < sw and sub_ink[ny, nx]:
-                    nd = d_cur + step_w * float(cost_px[ny, nx])
-                    if nd < gcost[ny, nx]:
-                        gcost[ny, nx] = nd
-                        parent[ny, nx] = p_idx
-                        heapq.heappush(pq, (nd, ny, nx))
-        if not found:
+        ink_ys, ink_xs = np.nonzero(sub_ink)
+        n_ink = len(ink_ys)
+        if n_ink == 0:
             return None
+        ink_id = np.full((sh, sw), -1, dtype=np.int32)
+        ink_id[ink_ys, ink_xs] = np.arange(n_ink, dtype=np.int32)
+        src_node = int(ink_id[sy, sx])
+        dst_node = int(ink_id[gy, gx])
+        if src_node < 0 or dst_node < 0:
+            return None
+
+        cost_px = 1.0 / np.power(np.maximum(sub_d, 0.5), 0.60)
+        nbrs = (
+            (-1, 0, 1.0), (1, 0, 1.0), (0, -1, 1.0), (0, 1, 1.0),
+            (-1, -1, 1.4142), (-1, 1, 1.4142), (1, -1, 1.4142), (1, 1, 1.4142),
+        )
+        rows_l = []
+        cols_l = []
+        w_l = []
+        for dy, dx, step_w in nbrs:
+            r0 = 0 if dy >= 0 else -dy
+            r1 = sh - dy if dy > 0 else sh
+            c0 = 0 if dx >= 0 else -dx
+            c1 = sw - dx if dx > 0 else sw
+            if r1 <= r0 or c1 <= c0:
+                continue
+            u = ink_id[r0:r1, c0:c1]
+            v = ink_id[r0 + dy:r1 + dy, c0 + dx:c1 + dx]
+            m = (u >= 0) & (v >= 0)
+            if np.any(m):
+                rows_l.append(u[m])
+                cols_l.append(v[m])
+                w_l.append(step_w * cost_px[r0 + dy:r1 + dy, c0 + dx:c1 + dx][m])
+        if not rows_l:
+            return None
+        graph = csr_matrix(
+            (np.concatenate(w_l), (np.concatenate(rows_l), np.concatenate(cols_l))),
+            shape=(n_ink, n_ink),
+        )
+        dist_arr, pred = _csgraph_dijkstra(graph, directed=True, indices=src_node, return_predecessors=True)
+        if not np.isfinite(dist_arr[dst_node]) or pred[dst_node] < 0:
+            return None
+
         pts = []
-        cy, cx = gy, gx
+        cur = dst_node
+        xs_l = ink_xs.tolist()
+        ys_l = ink_ys.tolist()
+        pred_l = pred.tolist()
+        inv_ppm = 1.0 / ppm
         while True:
-            pts.append(((cx + bx0) / ppm, (cy + by0) / ppm))
-            if cy == sy and cx == sx:
+            pts.append(((xs_l[cur] + bx0) * inv_ppm, (ys_l[cur] + by0) * inv_ppm))
+            if cur == src_node:
                 break
-            pi = int(parent[cy, cx])
-            if pi < 0:
+            cur = pred_l[cur]
+            if cur < 0:
                 return None
-            cy, cx = divmod(pi, sw)
         pts.reverse()
         arr = np.asarray(pts, float)
         arr[0] = p0_mm
@@ -1112,22 +1133,29 @@ def count_tiny_loops_exact(P: np.ndarray, W: np.ndarray, ref_pts: Optional[np.nd
     dang = (np.diff(ang) + np.pi) % (2.0 * np.pi) - np.pi
     su = np.r_[0.0, np.cumsum(np.linalg.norm(vu, axis=1))]
     n = len(dang)
+    rad150 = math.radians(150.0)
+    rad260 = math.radians(260.0)
+    rad220 = math.radians(220.0)
+    dang_l = dang.tolist()
+    su_l = su.tolist()
     loops = 0
     i = 0
     while i < n - 3:
         cum = 0.0
         found_j = -1
+        su_i = su_l[i]
         for j in range(i, n):
-            if su[j + 1] - su[i] > 28.0:
+            if su_l[j + 1] - su_i > 28.0:
                 break
-            if abs(dang[j]) > math.radians(150.0):
+            dj = dang_l[j]
+            if dj > rad150 or dj < -rad150:
                 break
-            cum += dang[j]
-            if abs(cum) >= math.radians(260.0):
+            cum += dj
+            if cum >= rad260 or cum <= -rad260:
                 pts_w = Pu[i:j + 2]
                 w_loc = float(np.median(Wu[i:j + 2]))
                 span = float(np.linalg.norm(pts_w.max(0) - pts_w.min(0)))
-                arc_l = float(su[j + 1] - su[i])
+                arc_l = su_l[j + 1] - su_i
                 r_eff = arc_l / max(abs(cum), 1e-6)
                 if r_eff < max(0.5 * w_loc, 3.0) and span < max(1.3 * w_loc, 10.0):
                     in_ref = False
@@ -1140,7 +1168,7 @@ def count_tiny_loops_exact(P: np.ndarray, W: np.ndarray, ref_pts: Optional[np.nd
                             if len(vr) >= 4:
                                 ar = np.arctan2(vr[:, 1], vr[:, 0])
                                 dar = (np.diff(ar) + np.pi) % (2.0 * np.pi) - np.pi
-                                if abs(float(dar.sum())) >= math.radians(220.0):
+                                if abs(float(dar.sum())) >= rad220:
                                     in_ref = True
                     if not in_ref:
                         found_j = j

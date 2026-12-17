@@ -290,19 +290,36 @@ def _collapse_loops(seg, max_loop_mm: float = 20.0, count_only: bool = False, on
     if n < 6:
         return seg
     s = _cum(H); newH = H.copy(); cuts = []
+    hx = H[:, 0].tolist(); hy = H[:, 1].tolist(); sl = s.tolist()
+    n_seg = n - 1
+    x0 = [hx[k] if hx[k] < hx[k + 1] else hx[k + 1] for k in range(n_seg)]
+    x1 = [hx[k + 1] if hx[k] < hx[k + 1] else hx[k] for k in range(n_seg)]
+    y0 = [hy[k] if hy[k] < hy[k + 1] else hy[k + 1] for k in range(n_seg)]
+    y1 = [hy[k + 1] if hy[k] < hy[k + 1] else hy[k] for k in range(n_seg)]
     i = 0
     while i < n - 3:
         hit = None
         j = i + 2
-        while j < n - 1 and s[j] - s[i] <= max_loop_mm:
-            x = _seg_x(H[i], H[i + 1], H[j], H[j + 1])
-            if x is not None:
-                # V42.4: chỉ tính vòng có "bề rộng" thật (diện tích / chu vi >= 0,15 mm); 2 đường đi-về trùng nhau
-                # (sau khi gộp song song) cắt nhau số học nhưng không tạo vòng nhìn thấy
-                poly = np.vstack([x, H[i + 1:j + 1], x])
-                area = 0.5 * abs(float(np.dot(poly[:-1, 0], poly[1:, 1]) - np.dot(poly[1:, 0], poly[:-1, 1])))
-                if area >= min_width * max(float(s[j] - s[i]), 1e-6):
-                    hit = (j, x)
+        si = sl[i]
+        ix0, ix1, iy0, iy1 = x0[i], x1[i], y0[i], y1[i]
+        px1, py1, px2, py2 = hx[i], hy[i], hx[i + 1], hy[i + 1]
+        d1x, d1y = px2 - px1, py2 - py1
+        while j < n_seg and sl[j] - si <= max_loop_mm:
+            if not (x1[j] < ix0 or x0[j] > ix1 or y1[j] < iy0 or y0[j] > iy1):
+                px3, py3, px4, py4 = hx[j], hy[j], hx[j + 1], hy[j + 1]
+                d2x, d2y = px4 - px3, py4 - py3
+                den = d1x * d2y - d1y * d2x
+                if abs(den) >= 1e-12:
+                    wx, wy = px3 - px1, py3 - py1
+                    t = (wx * d2y - wy * d2x) / den
+                    if 0.0 < t < 1.0:
+                        u = (wx * d1y - wy * d1x) / den
+                        if 0.0 < u < 1.0:
+                            x = H[i] + t * (H[i + 1] - H[i])
+                            poly = np.vstack([x, H[i + 1:j + 1], x])
+                            area = 0.5 * abs(float(np.dot(poly[:-1, 0], poly[1:, 1]) - np.dot(poly[1:, 0], poly[:-1, 1])))
+                            if area >= min_width * max(sl[j] - si, 1e-6):
+                                hit = (j, x)
             j += 1
         if hit is not None:
             j, x = hit

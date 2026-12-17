@@ -10,22 +10,67 @@ def vec(x):return np.asarray(x,dtype=float).reshape(-1)
 p['ratios']=doc_he_so()['N'].astype(float);p['jm']=vec(p['jr_plus_gb'])*p['ratios']**2
 q0=vec(p['q_dh_cad0_rad']);Ts=.001
 jm=vec(p['jm']);kk=vec(p['k_nom']);cc=vec(p['c_nom']);bl=vec(p['b_load']);wn=vec(p['driver_wn']);zz=vec(p['driver_zeta'])
+_M2026_PT0=np.asarray(p['joint_points_cad0'],dtype=float)
+_M2026_AX0=np.asarray(p['joint_axes_cad0'],dtype=float)
+_M2026_COM0=np.stack([vec(p['links'][f'Link{j+1}']['com_world0_m']) for j in range(6)])
+_M2026_I0=np.stack([np.asarray(p['links'][f'Link{j+1}']['inertia_world0_kgm2'],dtype=float) for j in range(6)])
+_M2026_MASS=np.array([float(p['links'][f'Link{j+1}']['mass_kg']) for j in range(6)],dtype=float)
+_M2026_TCP0=vec(p['p_tcp_cad0'])
+_M2026_GW=vec(p['g_world'])
+def _cross3(a,b):
+ return np.array([a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dtype=float)
+def _cross3_batch(a,b):
+ out=np.empty_like(b,dtype=float)
+ out[...,0]=a[...,1]*b[...,2]-a[...,2]*b[...,1]
+ out[...,1]=a[...,2]*b[...,0]-a[...,0]*b[...,2]
+ out[...,2]=a[...,0]*b[...,1]-a[...,1]*b[...,0]
+ return out
 def rot(u,t):
- u=vec(u);u=u/np.linalg.norm(u);a,b,c=u;K=np.array([[0,-c,b],[c,0,-a],[-b,a,0]]);return np.eye(3)+np.sin(t)*K+(1-np.cos(t))*(K@K)
+ u=vec(u);u=u/np.linalg.norm(u);a,b,c=u;K=np.array([[0.,-c,b],[c,0.,-a],[-b,a,0.]],dtype=float);return np.eye(3)+np.sin(t)*K+(1.-np.cos(t))*(K@K)
 def geo(q):
  R=np.eye(3);t=np.zeros(3);pts=[];axes=[];com=[];Is=[]
  for j in range(6):
-  pj=R@p['joint_points_cad0'][j]+t;aj=R@p['joint_axes_cad0'][j];aj/=np.linalg.norm(aj);pts.append(pj);axes.append(aj)
-  dr=rot(aj,q[j]-q0[j]);R=dr@R;t=pj+dr@(t-pj);ld=p['links'][f'Link{j+1}'];com.append(R@vec(ld['com_world0_m'])+t);Is.append(R@ld['inertia_world0_kgm2']@R.T)
- tcp=R@vec(p['p_tcp_cad0'])+t;J=np.column_stack([np.cross(axes[j],tcp-pts[j]) for j in range(6)])
+  pj=R@_M2026_PT0[j]+t;aj=R@_M2026_AX0[j];aj=aj/np.linalg.norm(aj);pts.append(pj);axes.append(aj)
+  dr=rot(aj,q[j]-q0[j]);R=dr@R;t=pj+dr@(t-pj);com.append(R@_M2026_COM0[j]+t);Is.append(R@_M2026_I0[j]@R.T)
+ tcp_pt=R@_M2026_TCP0+t;J=np.column_stack([_cross3(axes[j],tcp_pt-pts[j]) for j in range(6)])
  return np.array(pts),np.array(axes),com,Is,J
 def mg(q):
- pts,ax,com,Is,J=geo(q);M=np.zeros((6,6));G=np.zeros(6)
+ pts,ax,com,Is,_=geo(q);M=np.zeros((6,6));G=np.zeros(6)
  for i in range(6):
-  mass=p['links'][f'Link{i+1}']['mass_kg'];jv=np.zeros((3,6));jw=jv.copy()
-  for j in range(i+1):jv[:,j]=np.cross(ax[j],com[i]-pts[j]);jw[:,j]=ax[j]
-  M+=mass*jv.T@jv+jw.T@Is[i]@jw;G-=mass*jv.T@vec(p['g_world'])
+  mass=_M2026_MASS[i];jv=np.zeros((3,6));jw=np.zeros((3,6))
+  for j in range(i+1):jv[:,j]=_cross3(ax[j],com[i]-pts[j]);jw[:,j]=ax[j]
+  M+=mass*(jv.T@jv)+jw.T@Is[i]@jw;G-=mass*(jv.T@_M2026_GW)
  return (M+M.T)/2,G
+def mg_batch(Q):
+ """Vectorized rigid-body M(q) (N,6,6) and G(q) (N,6) matching mg(q) for Q shape (N,6)."""
+ Q=np.asarray(Q,dtype=float);n=len(Q)
+ if n==0:return np.zeros((0,6,6),dtype=float),np.zeros((0,6),dtype=float)
+ R=np.broadcast_to(np.eye(3),(n,3,3)).copy();t=np.zeros((n,3),dtype=float)
+ eye=np.eye(3)[None,:,:]
+ pts_all=np.empty((n,6,3),dtype=float);ax_all=np.empty((n,6,3),dtype=float)
+ com_all=np.empty((n,6,3),dtype=float);Is_all=np.empty((n,6,3,3),dtype=float)
+ for j in range(6):
+  pj=np.einsum('nij,j->ni',R,_M2026_PT0[j])+t
+  aj=np.einsum('nij,j->ni',R,_M2026_AX0[j])
+  aj=aj/np.linalg.norm(aj,axis=1,keepdims=True)
+  pts_all[:,j]=pj;ax_all[:,j]=aj
+  ang=Q[:,j]-q0[j];s=np.sin(ang)[:,None,None];c=(1.-np.cos(ang))[:,None,None]
+  a,b,d=aj[:,0],aj[:,1],aj[:,2]
+  K=np.zeros((n,3,3),dtype=float);K[:,0,1]=-d;K[:,0,2]=b;K[:,1,0]=d;K[:,1,2]=-a;K[:,2,0]=-b;K[:,2,1]=a
+  dr=eye+s*K+c*(K@K);R=dr@R;t=pj+np.einsum('nij,nj->ni',dr,t-pj)
+  com_all[:,j]=np.einsum('nij,j->ni',R,_M2026_COM0[j])+t
+  RI=np.einsum('nij,jk->nik',R,_M2026_I0[j])
+  Is_all[:,j]=np.einsum('nik,njk->nij',RI,R)
+ M=np.zeros((n,6,6),dtype=float);G=np.zeros((n,6),dtype=float)
+ for i in range(6):
+  mass=_M2026_MASS[i]
+  k=i+1
+  jv=_cross3_batch(ax_all[:,:k,:],com_all[:,i:i+1,:]-pts_all[:,:k,:])  # (n,k,3)
+  jw=ax_all[:,:k,:]  # (n,k,3)
+  Ijw=np.einsum('nab,nkb->nka',Is_all[:,i],jw)
+  M[:,:k,:k]+=mass*np.einsum('nia,nja->nij',jv,jv)+np.einsum('nia,nja->nij',jw,Ijw)
+  G[:,:k]-=mass*np.einsum('nia,a->ni',jv,_M2026_GW)
+ return 0.5*(M+np.swapaxes(M,1,2)),G
 
 def continuous(q,mass=1.,k_scale=1.):
  M,_=mg(q);M*=mass;G=np.column_stack([(mg(q+np.eye(6)[j]*1e-5)[1]-mg(q-np.eye(6)[j]*1e-5)[1])*mass/2e-5 for j in range(6)])
@@ -205,18 +250,21 @@ def tcp_batch_v461(Q):
     Q = np.asarray(Q, dtype=float); n = len(Q)
     if n == 0:
         return np.zeros((0, 3), dtype=float)
-    T = np.broadcast_to(np.eye(4), (n, 4, 4)).copy()
+    R = np.broadcast_to(np.eye(3), (n, 3, 3)).copy()
+    t = np.zeros((n, 3), dtype=float)
     for j in range(6):
         c = np.cos(Q[:, j]); s = np.sin(Q[:, j])
         ca = float(V461_ALPHA_COS[j]); sa = float(V461_ALPHA_SIN[j])
         a_v = float(V461_A_M[j]); d_v = float(V461_D_M[j])
-        A = np.zeros((n, 4, 4), dtype=float)
-        A[:, 0, 0] = c; A[:, 0, 1] = -s * ca; A[:, 0, 2] = s * sa; A[:, 0, 3] = a_v * c
-        A[:, 1, 0] = s; A[:, 1, 1] = c * ca;  A[:, 1, 2] = -c * sa; A[:, 1, 3] = a_v * s
-        A[:, 2, 1] = sa; A[:, 2, 2] = ca; A[:, 2, 3] = d_v
-        A[:, 3, 3] = 1.0
-        T = T @ A
-    return np.ascontiguousarray(T[:, :3, 3], dtype=float)
+        t = t + d_v * R[:, :, 2]
+        if a_v != 0.0:
+            t = t + a_v * (R[:, :, 0] * c[:, None] + R[:, :, 1] * s[:, None])
+        Aj = np.empty((n, 3, 3), dtype=float)
+        Aj[:, 0, 0] = c; Aj[:, 0, 1] = -s * ca; Aj[:, 0, 2] = s * sa
+        Aj[:, 1, 0] = s; Aj[:, 1, 1] = c * ca;  Aj[:, 1, 2] = -c * sa
+        Aj[:, 2, 0] = 0.0; Aj[:, 2, 1] = sa;    Aj[:, 2, 2] = ca
+        R = R @ Aj
+    return np.ascontiguousarray(t, dtype=float)
 
 def so_sanh_mo_hinh_v461_va_m2026():
     """Bang so sanh vat ly giua physics_M2026.mat va nguon_v461 tai HOME va 3 tu the viet."""
