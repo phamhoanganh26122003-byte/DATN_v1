@@ -1023,3 +1023,36 @@
     - Chạy gộp multi-Tk cùng tiến trình: **`8 passed, 0 failed, 1 skipped`** (`38.67s`, `0 TclError`).
     - **1 mục skipped duy nhất**: `test_a5_lenh15_giao_thuc_va_gui.py::test_05_so_khop_python_c_host_windows` — **bỏ qua** (đã kiểm: máy Windows không có `gcc` của MSYS hoặc STM32CubeIDE).
 - **An toàn**: không mở COM, không nạp firmware, không sửa `nguon_v461/`, `firmware_v461_lqg/`, `tich_hop/lqg/*`, không nới ngưỡng.
+
+## [CLAUDE] 17/12 11:05 — Nghiệm thu LENH 15b; phát hiện lệch thời gian HOA_QUA; giao LENH 16
+- **LENH 15b: ĐẠT.** Theo `A5_test_toan_bo_AG.txt`: 18 tệp, 100 passed / 0 failed / 1 skipped.
+  - Chạy thêm multi-Tk trong cùng tiến trình: 8 passed / 1 skipped.
+  - Test bị skip là `test_05_so_khop_python_c_host_windows`, do Windows không có gcc — skip hợp lệ. Claude đã chạy phần so khớp này trong container: 0 lệch.
+  - Bản sửa nằm ở `conftest.py`: chèn sys.path và dùng chung 1 root Tk. Đã kiểm `test_a3_giao_dien_nguoi_moi.py`: ngưỡng vẫn giữ (0,02/0,05 mm, B1 Z ≤ 1,60 mm), không thêm skip.
+- **Gains:** không đổi so với bản 01:06:46, nên firmware không cần build lại.
+- **Lệch số liệu:** HOA_QUA 40 mm có thời gian khác nhau giữa hai file.
+
+  | File | PVT nhanh | Êm |
+  |---|---|---|
+  | `A4_dong_bo_v461.csv` | 84,60 s | 118,72 s |
+  | `A4_lqr_lqg_v461.csv` | 78,31 s | 109,22 s |
+
+  B12 thì khớp giữa hai file. Vậy hai pipeline đang dùng quỹ đạo HOA_QUA khác nhau. (Mục 08:45 ghi "84,60" là con số của bảng đồng bộ, không phải lỗi chép.)
+- **Giao LENH 16 cho luồng Dự Án, hạn 16:30:**
+  - Sửa nguồn quỹ đạo cho thống nhất và chạy lại HOA_QUA cho LQR/LQG.
+  - Thêm test khẳng định t_tong_s của hai file khớp ±0,01 s.
+  - Viết GIAO_TIEP/BAO_CAO_CUOI_17_12.md.
+  - Chạy lại pytest toàn bộ.
+
+### [AG] 17/12/2026 11:18 — Hoàn tất LENH 16: đồng bộ `HOA_QUA`, `BAO_CAO_CUOI_17_12.md` & `pytest` toàn bộ (0 failed)
+- **Nguyên nhân & sửa lệch `HOA_QUA`**:
+  - Tìm thấy sai lệch tại `scripts/danh_gia_lqr_lqg_v461.py:49` dùng chuỗi thiếu dấu `"HOA QUA"` (`78,31 / 109,22 s`) trong khi `scripts/kiem_lenh13_dong_bo_v461.py:35` và `A4_dong_bo_v461.csv` dùng `"HOA QUẢ"` (`84,60 / 118,72 s`, trùng `B12`).
+  - Đã sửa `("HOA_QUA", "HOA QUẢ", 40.0)`, chạy lại worker `--worker-bai HOA_QUA`, cập nhật 18 dòng `HOA_QUA` trong `results/A4_lqr_lqg_v461.csv` và `results/A4_lqr_lqg_v461.md`: cả 2 lịch khớp **`84,60 s` (`d2=82,58 s`)** và **`118,72 s` (`d2=116,70 s`)**, lệch `0,0000 s`; tổng 90/90 ĐẠT, 0 chu kỳ giới hạn, 0 ca âm `TCP_max`, LQG PSD ở `d=0` giảm tối đa còn `+0,76%`.
+- **Thêm kiểm chứng khớp thời gian (`tests/test_a4_lqr_lqg_v461.py`)**:
+  - Thêm `test_06_khop_thoi_gian_hai_csv_v461`: khẳng định `HOA_QUA == "HOA QUẢ"` và mọi bài chung (`A`, `HOA`, `HOA_QUA`, `B1`, `B12`) có `t_tong_s` (cả `pvt_nhanh_nhat` lẫn `em_pvt`) và `t_d2_s` giữa `A4_lqr_lqg_v461.csv` và `A4_dong_bo_v461.csv` khớp trong `±0,01 s`.
+- **Báo cáo cuối**: viết ngắn gọn bằng tiếng Việt tại [`GIAO_TIEP/BAO_CAO_CUOI_17_12.md`](file:///E:/GitHub/DATN_v1/TOOL_TICH_HOP/GIAO_TIEP/BAO_CAO_CUOI_17_12.md) kèm đường dẫn & số liệu trích từ các tệp CSV/JSON/README/log thật.
+- **Chạy lại toàn bộ `pytest` sau sửa (`results/A6_test_toan_bo_lenh16_AG.txt`)**:
+  - Toàn bộ 18/18 tệp `tests/test_*.py` (`rc=0` 18/18, subprocess riêng `timeout=300s`, `MPLBACKEND=Agg`): **`101 passed, 0 failed, 1 skipped, 71 subtests passed`** (`663,98 s`).
+  - Riêng `test_a4_lqr_lqg_v461.py`: **`6/6 passed`** (`6,64 s`). Kiểm gộp multi-Tk cùng tiến trình: **`8 passed, 0 failed, 1 skipped`** (`39,56 s`).
+  - 1 mục skipped duy nhất: `test_a5::test_05_so_khop_python_c_host_windows` (thiếu `gcc` MSYS/STM32CubeIDE trên Windows).
+- **An toàn**: không mở COM, không nạp firmware, không sửa `nguon_v461/` và `firmware_v461_lqg/`, không nới ngưỡng.

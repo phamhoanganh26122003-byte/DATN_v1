@@ -46,7 +46,7 @@ from tich_hop.nguon_dong_hoc import lay_thong_so_nguon  # noqa: E402
 BAI_5_V461: List[Tuple[str, str, float]] = [
     ("A", "A", 40.0),
     ("HOA", "HOA", 40.0),
-    ("HOA_QUA", "HOA QUA", 40.0),
+    ("HOA_QUA", "HOA QUẢ", 40.0),
     ("B1", "ABCDE GYIKL MNOPR", 32.0),
     ("B12", "HOA QUẢ", 40.0),
 ]

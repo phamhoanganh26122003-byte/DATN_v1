@@ -162,6 +162,52 @@ class TestA4LqrLqgV461(unittest.TestCase):
         self.assertGreaterEqual(int(margins["lqr_v461"]["worst_delay_margin_ms"]), 10)
         self.assertGreaterEqual(int(margins["lqg_v461"]["worst_delay_margin_ms"]), 10)
 
+    def test_06_khop_thoi_gian_hai_csv_v461(self) -> None:
+        res_dir = TOOL_ROOT / "results"
+        lqr_p = res_dir / "A4_lqr_lqg_v461.csv"
+        db_p = res_dir / "A4_dong_bo_v461.csv"
+        self.assertTrue(lqr_p.is_file(), f"Thiếu {lqr_p}")
+        self.assertTrue(db_p.is_file(), f"Thiếu {db_p}")
+
+        with lqr_p.open("r", encoding="utf-8-sig", newline="") as fh:
+            lqr_rows = list(csv.DictReader(fh))
+        with db_p.open("r", encoding="utf-8-sig", newline="") as fh:
+            db_by_bai = {r["ten"]: r for r in csv.DictReader(fh) if r["nhom"] == "BAI_15"}
+
+        chuoi_hoa_qua = {r["chuoi"] for r in lqr_rows if r["bai"] == "HOA_QUA"}
+        self.assertEqual(chuoi_hoa_qua, {"HOA QUẢ"})
+
+        bai_chung = sorted({r["bai"] for r in lqr_rows})
+        self.assertEqual(bai_chung, ["A", "B1", "B12", "HOA", "HOA_QUA"])
+        for bai in bai_chung:
+            self.assertIn(bai, db_by_bai)
+            db_row = db_by_bai[bai]
+            for lich_lqr, col_tong_db, col_d2_db in (
+                ("pvt_nhanh_nhat", "pvt_thoi_gian_tong_s", "pvt_thoi_gian_d2_s"),
+                ("em_pvt", "em_pvt_tong_s", None),
+            ):
+                sub = [r for r in lqr_rows if r["bai"] == bai and r["lich"] == lich_lqr]
+                self.assertEqual(len(sub), 9, f"{bai}/{lich_lqr} phải có đúng 9 dòng")
+                t_lqr_set = {float(r["t_tong_s"]) for r in sub}
+                self.assertEqual(len(t_lqr_set), 1)
+                t_lqr = next(iter(t_lqr_set))
+                t_db = float(db_row[col_tong_db])
+                self.assertAlmostEqual(
+                    t_lqr,
+                    t_db,
+                    delta=0.01,
+                    msg=f"Lệch t_tong_s tại {bai}/{lich_lqr}: LQR={t_lqr}s vs DongBo={t_db}s",
+                )
+                if col_d2_db is not None:
+                    t_d2_lqr = float(sub[0]["t_d2_s"])
+                    t_d2_db = float(db_row[col_d2_db])
+                    self.assertAlmostEqual(
+                        t_d2_lqr,
+                        t_d2_db,
+                        delta=0.01,
+                        msg=f"Lệch t_d2_s tại {bai}/{lich_lqr}: LQR={t_d2_lqr}s vs DongBo={t_d2_db}s",
+                    )
+
 
 if __name__ == "__main__":
     unittest.main()
