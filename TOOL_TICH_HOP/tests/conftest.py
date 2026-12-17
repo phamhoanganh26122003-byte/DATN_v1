@@ -21,6 +21,13 @@ if str(TOOL_ROOT) not in sys.path:
 import pytest  # noqa: E402
 
 
+def pytest_configure(config) -> None:  # noqa: ARG001
+    """Kích hoạt cache kiểm thử (.cache_test/) tự vô hiệu theo SHA-256 trước khi import các test."""
+    from tests._test_cache import install as _install_test_cache
+
+    _install_test_cache()
+
+
 @pytest.fixture(scope="session", autouse=True)
 def _shared_tk_root():
     """Giữ duy nhất 1 Tcl/Tk interpreter trong suốt phiên pytest (tránh lỗi multi-Tk trên Python 3.14 Windows)."""

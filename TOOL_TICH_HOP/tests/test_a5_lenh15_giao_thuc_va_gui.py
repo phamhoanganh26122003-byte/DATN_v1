@@ -246,33 +246,55 @@ def test_05_so_khop_python_c_host_windows(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     exe_path = tmp_path / "ctrl_host.exe"
-    env_run = os.environ.copy()
-    env_run["PATH"] = f"{gcc_path.parent};{env_run.get('PATH', '')}"
+    json_path = tmp_path / "ket_qua_so_khop.json"
 
-    subprocess.run(
-        [
-            str(gcc_path),
-            "-O2",
-            "-ffp-contract=off",
-            f"-I{inc_dir}",
-            str(host_dir / "ctrl_host.c"),
-            str(shim_c),
-            "-lm",
-            "-o",
-            str(exe_path),
-        ],
-        env=env_run,
-        check=True,
-    )
-    proc = subprocess.run(
-        [sys.executable, str(script_tmp), str(TOOL_ROOT)],
-        env=env_run,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    assert "OK" in proc.stdout
-    ket_qua = json.loads((tmp_path / "ket_qua_so_khop.json").read_text(encoding="utf-8"))
+    use_cache = os.environ.get("DATN_DISABLE_TEST_CACHE") != "1"
+    cache_dir = None
+    cached_exe = None
+    cached_json = None
+    if use_cache:
+        from tests._test_cache import get_active_cache_dir, host_match_signature
+
+        hsig = host_match_signature(gcc_path)[:24]
+        cache_dir = get_active_cache_dir()
+        cached_exe = cache_dir / f"ctrl_host_{hsig}.exe"
+        cached_json = cache_dir / f"host_match_{hsig}.json"
+
+    if use_cache and cached_exe is not None and cached_json is not None and cached_exe.is_file() and cached_json.is_file():
+        shutil.copy2(cached_exe, exe_path)
+        shutil.copy2(cached_json, json_path)
+    else:
+        env_run = os.environ.copy()
+        env_run["PATH"] = f"{gcc_path.parent};{env_run.get('PATH', '')}"
+
+        subprocess.run(
+            [
+                str(gcc_path),
+                "-O2",
+                "-ffp-contract=off",
+                f"-I{inc_dir}",
+                str(host_dir / "ctrl_host.c"),
+                str(shim_c),
+                "-lm",
+                "-o",
+                str(exe_path),
+            ],
+            env=env_run,
+            check=True,
+        )
+        proc = subprocess.run(
+            [sys.executable, str(script_tmp), str(TOOL_ROOT)],
+            env=env_run,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        assert "OK" in proc.stdout
+        if use_cache and cached_exe is not None and cached_json is not None and json_path.is_file():
+            shutil.copy2(exe_path, cached_exe)
+            shutil.copy2(json_path, cached_json)
+
+    ket_qua = json.loads(json_path.read_text(encoding="utf-8"))
     assert ket_qua["ok"] is True
     assert len(ket_qua["ca"]) == 18
     assert all(c["max_du"] <= 1e-5 and c["hold_mismatch"] == 0 for c in ket_qua["ca"])
