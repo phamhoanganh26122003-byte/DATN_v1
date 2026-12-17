@@ -8,32 +8,74 @@ ROBOT_CTRL_MODE=0x30
 ROBOT_CTRL_STATUS=0x31
 ROBOT_CTRL_STATUS_REPLY=0x96
 ROBOT_CTRL_STATUS_LEN=70
+ROBOT_CTRL_STATUS_LEN_V17=86
+ROBOT_CTRL_STATUS_LENS=(ROBOT_CTRL_STATUS_LEN,ROBOT_CTRL_STATUS_LEN_V17)
 CTRL_STATUS_V461_STRUCT=struct.Struct('<BBII6f6h6f')
+CTRL_STATUS_V461_EXT_STRUCT=struct.Struct('<BB6hBB')
+CTRL_FLAG_COMMLOSS_DECEL_ACTIVE=0x01
+CTRL_FLAG_CLOSED_LOOP_TRIPPED=0x02
+CTRL_FLAG_RESIDUAL_COMP=0x04
+CTRL_FLAG_IWDG_ENABLED=0x08
+CTRL_FLAG_IMAGE_B=0x10
+CTRL_FLAG_ALARM_STOP_ENABLED=0x20
+CTRL_FLAG_COMMLOSS_DECEL_ENABLED=0x40
+CTRL_DWT_MHZ=550.0
 CHE_DO={0:'KHONG',1:'LQR',2:'LQG'}
 def set_ctrl_mode_frame(mode=0,ap_dung=0,seq=0):
  if mode not in CHE_DO or ap_dung not in (0,1):raise ValueError('Invalid mode/apply')
  return protocol.frame(SET_CTRL_MODE,seq,bytes([mode,ap_dung]))
 def ctrl_mode_v461_frame(mode=0,ap_dung=0,seq=0,*,cho_phep_ap_dung=False):
  if mode not in CHE_DO or ap_dung not in (0,1):raise ValueError('Invalid mode/apply')
- if not cho_phep_ap_dung and int(ap_dung)!=0:
-  raise ValueError('Firmware v461+LENH15 chi cho phep che do quan sat (apply=0); apply=1 bi chan')
+ if int(ap_dung)!=0:
+  if not cho_phep_ap_dung:
+   raise ValueError('Firmware chi cho phep che do quan sat (apply=0); apply=1 bi chan cho den khi firmware bao anh B')
+  if int(mode)==0:
+   raise ValueError('Khong the bat apply=1 voi mode=0 (KHONG)')
  return protocol.frame(ROBOT_CTRL_MODE,int(seq)&0xFF,bytes([int(mode),int(ap_dung)]))
 def ctrl_status_v461_frame(seq=0):
  return protocol.frame(ROBOT_CTRL_STATUS,int(seq)&0xFF,b'')
-def encode_ctrl_status_v461_payload(mode,ap_dung,tick,max_cycles,u,hold,e_q):
+def encode_ctrl_status_v461_payload(mode,ap_dung,tick,max_cycles,u,hold,e_q,*,alarm_trip_mask=None,flags=None,bu_da_phat=None,commloss_events=None,ext86=False):
  if mode not in CHE_DO or ap_dung not in (0,1):raise ValueError('Invalid mode/apply')
  u_f=[float(x) for x in u];h_i=[max(-32768,min(32767,int(x))) for x in hold];e_f=[float(x) for x in e_q]
  if len(u_f)!=6 or len(h_i)!=6 or len(e_f)!=6:raise ValueError('u/hold/e_q phai du 6 phan tu')
- return CTRL_STATUS_V461_STRUCT.pack(int(mode),int(ap_dung),int(tick)&0xFFFFFFFF,int(max_cycles)&0xFFFFFFFF,*u_f,*h_i,*e_f)
-def ctrl_status_reply_v461_frame(mode,ap_dung,tick,max_cycles,u,hold,e_q,seq=0):
- return protocol.frame(ROBOT_CTRL_STATUS_REPLY,int(seq)&0xFF,encode_ctrl_status_v461_payload(mode,ap_dung,tick,max_cycles,u,hold,e_q))
+ base=CTRL_STATUS_V461_STRUCT.pack(int(mode),int(ap_dung),int(tick)&0xFFFFFFFF,int(max_cycles)&0xFFFFFFFF,*u_f,*h_i,*e_f)
+ if not ext86 and alarm_trip_mask is None and flags is None and bu_da_phat is None and commloss_events is None:
+  return base
+ taken=[0]*6 if bu_da_phat is None else [max(-32768,min(32767,int(x))) for x in bu_da_phat]
+ if len(taken)!=6:raise ValueError('bu_da_phat phai du 6 phan tu')
+ atm=0 if alarm_trip_mask is None else (int(alarm_trip_mask)&0xFF)
+ flg=0 if flags is None else (int(flags)&0xFF)
+ cle=0 if commloss_events is None else (int(commloss_events)&0xFF)
+ return base+CTRL_STATUS_V461_EXT_STRUCT.pack(atm,flg,*taken,cle,0)
+def ctrl_status_reply_v461_frame(mode,ap_dung,tick,max_cycles,u,hold,e_q,seq=0,*,alarm_trip_mask=None,flags=None,bu_da_phat=None,commloss_events=None,ext86=False):
+ return protocol.frame(ROBOT_CTRL_STATUS_REPLY,int(seq)&0xFF,encode_ctrl_status_v461_payload(mode,ap_dung,tick,max_cycles,u,hold,e_q,alarm_trip_mask=alarm_trip_mask,flags=flags,bu_da_phat=bu_da_phat,commloss_events=commloss_events,ext86=ext86))
 def decode_ctrl_status_v461(payload):
- if len(payload)!=ROBOT_CTRL_STATUS_LEN:raise ValueError('Invalid 0x96 payload length')
+ plen=len(payload)
+ if plen not in ROBOT_CTRL_STATUS_LENS:raise ValueError('Invalid 0x96 payload length')
  vals=CTRL_STATUS_V461_STRUCT.unpack_from(payload,0)
  mode,apply,tick,max_cycles=int(vals[0]),int(vals[1]),int(vals[2]),int(vals[3])
  if mode not in CHE_DO or apply not in (0,1):raise ValueError('Unsupported 0x96 mode/apply')
  u=list(vals[4:10]);hold=list(vals[10:16]);e_q=list(vals[16:22])
- return {'type':ROBOT_CTRL_STATUS_REPLY,'mode':mode,'mode_name':CHE_DO[mode],'apply':apply,'ap_dung':apply,'tick':tick,'max_cycles':max_cycles,'u':u,'hold':hold,'e_q':e_q}
+ has_ext=plen==ROBOT_CTRL_STATUS_LEN_V17
+ if has_ext:
+  ev=CTRL_STATUS_V461_EXT_STRUCT.unpack_from(payload,ROBOT_CTRL_STATUS_LEN)
+  alarm_trip_mask=int(ev[0]);flags=int(ev[1]);bu_da_phat=list(ev[2:8]);commloss_events=int(ev[8])
+ else:
+  alarm_trip_mask=0;flags=0;bu_da_phat=[0]*6;commloss_events=0
+ return {
+  'type':ROBOT_CTRL_STATUS_REPLY,'payload_len':plen,'has_safety_ext':has_ext,
+  'mode':mode,'mode_name':CHE_DO[mode],'apply':apply,'ap_dung':apply,
+  'tick':tick,'max_cycles':max_cycles,'max_us':float(max_cycles)/CTRL_DWT_MHZ,
+  'u':u,'hold':hold,'e_q':e_q,
+  'alarm_trip_mask':alarm_trip_mask,'flags':flags,'bu_da_phat':bu_da_phat,'commloss_events':commloss_events,
+  'commloss_decel_active':bool(flags&CTRL_FLAG_COMMLOSS_DECEL_ACTIVE),
+  'closed_loop_tripped':bool(flags&CTRL_FLAG_CLOSED_LOOP_TRIPPED),
+  'residual_comp':bool(flags&CTRL_FLAG_RESIDUAL_COMP),
+  'iwdg_enabled':bool(flags&CTRL_FLAG_IWDG_ENABLED),
+  'image_b':bool(flags&CTRL_FLAG_IMAGE_B),
+  'alarm_stop_enabled':bool(flags&CTRL_FLAG_ALARM_STOP_ENABLED),
+  'commloss_decel_enabled':bool(flags&CTRL_FLAG_COMMLOSS_DECEL_ENABLED),
+ }
 def decode_ctrl_status_v461_frame(raw):
  dec=protocol.Decoder();frames=dec.feed(raw,final=True)
  if dec.crc_errors!=0 or len(frames)!=1 or frames[0][0]!=ROBOT_CTRL_STATUS_REPLY:

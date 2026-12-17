@@ -1140,3 +1140,31 @@
   - Riêng `test_a5_lenh15_giao_thuc_va_gui.py`: **`5 passed, 0 failed, 0 skipped`** (`149,93 s` standalone; `115,16 s` trong lô).
   - Kiểm gộp multi-Tk cùng tiến trình (`a2_tab_lqr + a4::test_05 + a5`): **`9 passed, 0 failed, 0 skipped`** (`203,09 s`, `0 TclError`).
 - **An toàn**: không mở COM, không nạp firmware, không sửa `firmware_v461_lqg/` hay `nguon_v461/`, không nới ngưỡng.
+
+
+### [AG] 17/12/2026 22:20 — Hoàn tất LỆNH 17b: mô phỏng vòng kín giới hạn Ảnh B (`90/90 ĐẠT`), `0x96` `70/86 B`, GUI mở khóa có điều kiện, `300 ms` cuối & `doc_trang_thai_lqg.py`
+- **1. Mô phỏng vòng kín có giới hạn Ảnh B (`tich_hop/lqg/_sim_fast.c`, `tich_hop/lqg/mo_phong.py`, `results/host_build/sim_fast_v461.dll`)**:
+  - Thêm hàm C `sim_run_mode_anh_b` và tham số tùy chọn mặc định TẮT `gioi_han_anh_b=False` trong `mo_phong_3_che_do` (giữ nguyên 100% kết quả cũ khi TẮT):
+    - Kẹp tốc độ bù mỗi ms `CAP = (2, 4, 5, 4, 4, 1)` bước/ms (`inj += clamp(target - inj, ±CAP)`, áp `ufb = inj * dqstep`).
+    - Kéo `target = 0` trong đoạn đứng yên `300 ms` cuối (`dwell_cuoi_s = 0.3`).
+    - Tự ngắt (`so_lan_tu_ngat`) khi `|lỗi bám| > (325, 941, 1323, 554, 371, 65)` bước hoặc `|inj| > (140, 448, 640, 255, 163, 10)` bước → chốt ngắt, kéo `target -> 0`, và ngưng Kalman giả định `apply = 1` (`u_kf = 0`).
+  - Biên dịch tĩnh `sim_fast_v461.dll` qua `E:\tools\mingw64\bin\gcc.exe -shared -O2 -static -DCTRL_USE_V461`. Kiểm đối chiếu Python fallback vs C DLL trên các mức nhiễu `0 / 2 / 250 mrad`: sai khác `<= 2,84e-13`, khớp tuyệt đối `inj_cuoi`, `so_lan_tu_ngat`, `pct_bi_kep_cap`, `v_motor_max_rps`, `osc_flip_s`.
+- **2. Đánh giá 90 ca (`scripts/danh_gia_vong_kin_gioi_han.py` -> `results/A9_vong_kin_gioi_han.csv` & `.md`, chạy `subprocess` + `MPLBACKEND=Agg`, 107,3 s)**:
+  - Trên `5` bài (`A, HOA, HOA_QUA, B1, B12`) × `2` lịch LỆNH 13 (`pvt_nhanh_nhat`, `em_pvt`) × `3` nhiễu (`0 / 1 / 2 mrad`) × `3` chế độ (`KHONG / LQR / LQG`): **ĐẠT `90/90` đủ 5 tiêu chí (không nới ngưỡng)**:
+    1. Chu kỳ giới hạn (`chu_ky_gioi_han == 0`): **`90/90`** (`0` ca vi phạm).
+    2. Tự ngắt ở nhiễu `<= 2 mrad` (`so_lan_tu_ngat == 0`): **`90/90`** (`0` lần tự ngắt).
+    3. Cải thiện `TCP max >= 0%` mọi ca `LQR/LQG`: **`60/60`** (`LQR: +0,00%..+4,93%`, `LQG: +4,57%..+81,07%`; RMS `LQR: +0,00%..+5,48%`, `LQG: +2,04%..+88,22%`).
+    4. Phần bù dư ở cuối quỹ đạo (`inj_cuoi_abs_max == 0`): **`90/90`** (`0` bước dư ở mọi trục).
+    5. Tốc độ động cơ đỉnh `<= 1,15 × SAFE_MOTOR_RPS_45V`: **`90/90`** (đỉnh toàn bộ `0,8610×` tại `B1 pvt_nhanh_nhat`, phần trăm thời gian kẹp `CAP` tối đa `0,147%` tại `A pvt_nhanh_nhat 2 mrad`).
+  - Ghi chú giao thức: `main.c` giới hạn `PVT_DT_SLOTS_MAX = 24000` (`60 ms/đoạn`) và chỉ bật `fade = 1` khi `count == 0` (đoạn cuối trong hàng đợi); host nối **5 đoạn PVT_Q46 đứng yên `60 ms` (`dp = 0`, tổng `300 ms`)**, đủ xả hết phần bù về `0`.
+- **3. Host, GUI & Script `0x31` (`stm32_link.py`, `dieu_khien.py`, `app.py`, `scripts/doc_trang_thai_lqg.py`)**:
+  - `stm32_link.py`: `decode_ctrl_status_v461` chấp nhận cả **70 B** (tương thích ngược) lẫn **86 B** (giải mã bytes `[70..85]`: `alarm_trip_mask`, `flags` b0..b6, `bu_da_phat[6]`, `commloss_events`, `max_us = max_cycles / 550.0`); `ctrl_mode_v461_frame` giữ mặc định chặn `apply=1` trừ khi mở khóa hợp lệ và `mode != 0`.
+  - `app.py` (Tab 3) & `dieu_khien.py`: hiển thị đủ 7 mục trạng thái an toàn `0x96`, mặc định khóa cứng `apply=1` (`disabled`), chỉ mở khóa khi firmware báo Ảnh B (`0x96[71]` bit 4 = 1) và bắt buộc xác nhận qua hộp thoại `askyesno`, tự động khóa lại khi ngắt kết nối; khi `apply == 1`, `DieuKhienSTM32.gui_va_chay` tự động nối 5 khung `PVT_Q46` đứng yên `60 ms` (`300 ms`, `dp = 0`) ở cuối quỹ đạo (`tao_khung_dung_yen_pvt_q46`).
+  - `scripts/doc_trang_thai_lqg.py`: chỉ chạy khi gọi rõ `--cong COMx`, hỏi `0x31` mỗi `100 ms`, ghi CSV (`tick, max_cycles, max_us, dat_100us, u, hold, e_q, bu_da_phat, cờ`) và in kết luận **`ĐẠT` / `KHÔNG ĐẠT`** theo ngưỡng `max_cycles / 550 <= 100 µs`.
+- **4. Kiểm thử & Tái tạo (`results/A9_test_lenh17b_AG.txt`)**:
+  - Bổ sung `tests/test_a9_lenh17b.py` (`6/6 PASSED`); bảo toàn `tests/test_a5_lenh15_giao_thuc_va_gui.py` (`5/5 PASSED`).
+  - Toàn bộ `pytest -v -rs --tb=short E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests` (`MPLBACKEND=Agg`, `OPENBLAS/OMP/MKL_NUM_THREADS=1`): **`108 passed, 71 subtests passed in 843.72s` (`0 failed, 0 skipped`, `EXIT=0`)**.
+  - **Lệnh tái tạo**:
+    - `E:\datn\.venv\Scripts\python.exe E:\GitHub\DATN_v1\TOOL_TICH_HOP\scripts\danh_gia_vong_kin_gioi_han.py`
+    - `E:\datn\.venv\Scripts\python.exe -m pytest -v -rs --tb=short E:\GitHub\DATN_v1\TOOL_TICH_HOP\tests`
+- **An toàn**: Không sửa `firmware_v461_lqg/` hay `nguon_v461/`, không mở cổng COM thật, không nạp firmware, không chạy robot, không nới ngưỡng.

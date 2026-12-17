@@ -34,6 +34,18 @@ _HOST_DIR = Path(__file__).resolve().parents[2] / 'results' / 'host_build'
 _SRC_C_PATH = Path(__file__).resolve().with_name('_sim_fast.c')
 _SIM_DLL_CACHE = {}
 
+ANH_B_CAP_BUOC_MS = (2, 4, 5, 4, 4, 1)
+ANH_B_ERR_TRIP_BUOC = (325, 941, 1323, 554, 371, 65)
+ANH_B_TOTAL_MAX_BUOC = (140, 448, 640, 255, 163, 10)
+ANH_B_DWELL_CUOI_S = 0.3
+V461_SAFE_MOTOR_RPS_45V = (4.5, 11.7, 13.9, 11.9, 11.7, 1.5)
+
+
+def _llround_c(val: float) -> int:
+ if val >= 0.0:
+  return int(np.floor(val + 0.5))
+ return int(np.ceil(val - 0.5))
+
 
 def _get_sim_dll(g: dict, lqr_gains):
  if lqr_gains is False:
@@ -87,6 +99,11 @@ def _get_sim_dll(g: dict, lqr_gains):
   if hasattr(d, 'sim_run_mode_vibuoc'):
    d.sim_run_mode_vibuoc.argtypes = d.sim_run_mode.argtypes + [cp]
    d.sim_run_mode_vibuoc.restype = None
+  if hasattr(d, 'sim_run_mode_anh_b'):
+   d.sim_run_mode_anh_b.argtypes = d.sim_run_mode.argtypes + [
+    cp, ci, cd, cp, cp, cp, cp, cp, cp, cp, cp, cp,
+   ]
+   d.sim_run_mode_anh_b.restype = None
   _SIM_DLL_CACHE[key] = d
  return _SIM_DLL_CACHE[key]
 
@@ -151,6 +168,11 @@ def mo_phong_3_che_do(
  use_c_fast=True,
  vi_buoc=None,
  model='auto',
+ gioi_han_anh_b=False,
+ cap_bu_buoc_ms=None,
+ dwell_cuoi_s=ANH_B_DWELL_CUOI_S,
+ err_trip_buoc=None,
+ total_max_buoc=None,
 ):
  g = gains or doc_he_so()
  base_vb = float(g.get('PPR', 400)) / 200.0
@@ -186,6 +208,27 @@ def mo_phong_3_che_do(
  vr = np.ascontiguousarray(np.gradient(qr, ts, axis=0), dtype=np.float64)
  ar = np.gradient(vr, ts, axis=0)
  A, Bnew, Bold, E, M, G = discrete_fn(qr[len(qr) // 2], delay_s, mass_scale, ts, k_scale=k_scale)
+ pd = np.ones(len(grid), bool) if but_xuong is None else np.interp(grid, tt, np.asarray(but_xuong, float)) > .5
+
+ anh_b_on = bool(gioi_han_anh_b)
+ fade_start_k = len(grid)
+ dwell_s_eff = float(dwell_cuoi_s) if anh_b_on else 0.0
+ cap_arr = np.ascontiguousarray(ANH_B_CAP_BUOC_MS if cap_bu_buoc_ms is None else cap_bu_buoc_ms, dtype=np.int32)
+ err_trip_arr = np.ascontiguousarray(ANH_B_ERR_TRIP_BUOC if err_trip_buoc is None else err_trip_buoc, dtype=np.int32)
+ total_max_arr = np.ascontiguousarray(ANH_B_TOTAL_MAX_BUOC if total_max_buoc is None else total_max_buoc, dtype=np.int32)
+ if cap_arr.shape != (6,) or err_trip_arr.shape != (6,) or total_max_arr.shape != (6,):
+  raise ValueError('cap_bu_buoc_ms, err_trip_buoc, total_max_buoc phai co 6 phan tu')
+ ppr_eff = float(200 * vi_buoc_i)
+ n_dwell = 0
+ if anh_b_on and dwell_s_eff > 0.0:
+  n_dwell = max(0, int(round(dwell_s_eff / ts)))
+  if n_dwell > 0:
+   grid = np.concatenate([grid, grid[-1] + np.arange(1, n_dwell + 1) * ts])
+   qr = np.ascontiguousarray(np.vstack([qr, np.repeat(qr[-1:], n_dwell, axis=0)]), dtype=np.float64)
+   vr = np.ascontiguousarray(np.vstack([vr, np.zeros((n_dwell, 6), dtype=np.float64)]), dtype=np.float64)
+   ar = np.vstack([ar, np.zeros((n_dwell, 6), dtype=np.float64)])
+   pd = np.concatenate([pd, np.zeros(n_dwell, dtype=bool)])
+
  n = len(grid)
  qinit = np.ascontiguousarray(qr[0], dtype=np.float64)
  rel = np.ascontiguousarray(qr - qinit, dtype=np.float64)
@@ -210,7 +253,13 @@ def mo_phong_3_che_do(
   if dist.shape == (6,):
    dist = np.tile(dist, (n, 1))
   elif dist.shape == (len(tt), 6):
-   dist = np.column_stack([np.interp(grid, tt, dist[:, j]) for j in range(6)])
+   dist_orig = np.column_stack([np.interp(grid[:fade_start_k], tt, dist[:, j]) for j in range(6)])
+   if n > fade_start_k:
+    dist = np.vstack([dist_orig, np.repeat(dist_orig[-1:], n - fade_start_k, axis=0)])
+   else:
+    dist = dist_orig
+  elif dist.shape == (fade_start_k, 6) and n > fade_start_k:
+   dist = np.vstack([dist, np.repeat(dist[-1:], n - fade_start_k, axis=0)])
   elif dist.shape != (n, 6):
    raise ValueError('motor_disturb_rad must be (6,) or match grid/t length')
   dist = np.ascontiguousarray(dist, dtype=np.float64)
@@ -226,7 +275,6 @@ def mo_phong_3_che_do(
    f_part = f_part + fric_vec * np.tanh(vr[_s0:_s1] / 0.02)
   forcing[_s0:_s1] = -f_part
  del ar
- pd = np.ones(n, bool) if but_xuong is None else np.interp(grid, tt, np.asarray(but_xuong, float)) > .5
  pd_u8 = np.ascontiguousarray(pd, dtype=np.uint8)
  pd_count = int(pd.sum())
  pref = tcp_batch_fn(qr) if luu_lich_su else None
@@ -244,6 +292,8 @@ def mo_phong_3_che_do(
  zero6 = np.zeros(6, dtype=float)
  chunk_ef = 8192
  null_p = ctypes.c_void_p(0)
+ max_win_lc = max(1, int(round(0.025 / ts)))
+ safe_rps_arr = np.asarray(V461_SAFE_MOTOR_RPS_45V, dtype=np.float64)
 
  for mode, name in CHE_DO.items():
   c = BoDieuKhien(mode, 1 if mode else 0, g_ctrl, lqr_gains=lqr_gains)
@@ -251,6 +301,12 @@ def mo_phong_3_che_do(
   hyst_mode = float(c.lqr_g['HYST']) if (mode == 1 and c.lqr_g is not None) else float(g['HYST'])
   thr_mode = hyst_mode * dqstep
   u_over_thr_sum = np.zeros(6, dtype=np.int64)
+  trip_count_arr = np.zeros(1, dtype=np.int32)
+  inj_end_arr = np.zeros(6, dtype=np.int32)
+  cap_clamp_ticks = np.zeros(6, dtype=np.int64)
+  cap_clamp_any = np.zeros(1, dtype=np.int64)
+  v_motor_max_rps = np.zeros(6, dtype=np.float64)
+  lc_flips = np.zeros(6, dtype=np.int64)
 
   if luu_lich_su:
    enc = np.zeros((n, 6), dtype=np.float64)
@@ -269,7 +325,10 @@ def mo_phong_3_che_do(
    u_sq_sum = np.zeros(6, dtype=np.float64)
    extra_step_sum = np.zeros(6, dtype=np.int64)
 
-  use_dll_here = (sim_dll is not None) and (hasattr(sim_dll, 'sim_run_mode_vibuoc') or vi_buoc_i == 2)
+  if anh_b_on:
+   use_dll_here = (sim_dll is not None) and hasattr(sim_dll, 'sim_run_mode_anh_b')
+  else:
+   use_dll_here = (sim_dll is not None) and (hasattr(sim_dll, 'sim_run_mode_vibuoc') or vi_buoc_i == 2)
   if use_dll_here:
    common_args = (
     int(n), int(mode), 1 if mode else 0, 1 if quantize else 0, 1 if use_tau else 0,
@@ -296,7 +355,23 @@ def mo_phong_3_che_do(
     u_sq_sum.ctypes.data if not luu_lich_su else null_p,
     extra_step_sum.ctypes.data if not luu_lich_su else null_p,
    )
-   if hasattr(sim_dll, 'sim_run_mode_vibuoc'):
+   if anh_b_on:
+    sim_dll.sim_run_mode_anh_b(
+     *common_args,
+     u_over_thr_sum.ctypes.data,
+     int(fade_start_k),
+     float(ppr_eff),
+     cap_arr.ctypes.data,
+     err_trip_arr.ctypes.data,
+     total_max_arr.ctypes.data,
+     trip_count_arr.ctypes.data,
+     inj_end_arr.ctypes.data,
+     cap_clamp_ticks.ctypes.data,
+     cap_clamp_any.ctypes.data,
+     v_motor_max_rps.ctypes.data,
+     lc_flips.ctypes.data,
+    )
+   elif hasattr(sim_dll, 'sim_run_mode_vibuoc'):
     sim_dll.sim_run_mode_vibuoc(*common_args, u_over_thr_sum.ctypes.data)
    else:
     sim_dll.sim_run_mode(*common_args)
@@ -311,6 +386,11 @@ def mo_phong_3_che_do(
    counts0 = prev.copy()
    hold_zero = np.zeros(6, dtype=np.int32)
    hold_prev = np.zeros(6, dtype=np.int32)
+   inj = np.zeros(6, dtype=np.int32)
+   tripped = False
+   has_nz = [False] * 6
+   last_nz_k = [0] * 6
+   last_nz_d = [0] * 6
    pd_i = 0
 
    for s0 in range(0, n, chunk_ef):
@@ -330,17 +410,61 @@ def mo_phong_3_che_do(
       u_fb = zero6
       u_sig = zero6
       hold_k = hold_zero
+      d_step_k = hold_zero
      else:
       eq_in = (yq - rel[k]) - uf
       ew_in = (yw - vr[k]) - vf
       tau_k = tau_ff[k] if use_tau else None
-      c._step_fast_inplace(eq_in, ew_in, vr[k] + vf, tau=tau_k)
+      apply_eff = 1 if (not anh_b_on or not tripped) else 0
+      c._step_fast_inplace(eq_in, ew_in, vr[k] + vf, apply=apply_eff, tau=tau_k)
       u_sig = c.u
-      hold_k = c.hold
-      u_fb = hold_k * dqstep if quantize else u_sig.astype(float)
+      if anh_b_on:
+       for j in range(6):
+        err_st = _llround_c(float(eq_in[j] / dqstep[j]))
+        if abs(err_st) > int(err_trip_arr[j]) or abs(int(inj[j])) > int(total_max_arr[j]):
+         if not tripped:
+          tripped = True
+          trip_count_arr[0] = 1
+       if tripped:
+        c.u_kf.fill(0.0)
+       fade = (k >= fade_start_k) or tripped
+       any_c = False
+       d_step_k = np.zeros(6, dtype=np.int32)
+       for j in range(6):
+        tgt = 0 if fade else int(c.hold[j])
+        d_val = tgt - int(inj[j])
+        cap_j = int(cap_arr[j])
+        if d_val > cap_j:
+         d_val = cap_j
+         cap_clamp_ticks[j] += 1
+         any_c = True
+        elif d_val < -cap_j:
+         d_val = -cap_j
+         cap_clamp_ticks[j] += 1
+         any_c = True
+        inj[j] += d_val
+        d_step_k[j] = d_val
+        if d_val != 0:
+         if has_nz[j] and (k - last_nz_k[j]) <= max_win_lc and abs(d_val) == 1 and abs(last_nz_d[j]) == 1 and d_val == -last_nz_d[j]:
+          lc_flips[j] += 1
+         has_nz[j] = True
+         last_nz_k[j] = k
+         last_nz_d[j] = d_val
+       if any_c:
+        cap_clamp_any[0] += 1
+       hold_k = inj
+       u_fb = inj * dqstep if quantize else u_sig.astype(float)
+      else:
+       hold_k = c.hold
+       d_step_k = hold_zero
+       u_fb = hold_k * dqstep if quantize else u_sig.astype(float)
       u_over_thr_sum += (np.abs(u_sig.astype(float)) > thr_mode).astype(np.int64)
 
      u_tot_view[:] = uf + u_fb + dk
+     if anh_b_on:
+      v_comp = (d_step_k * dqstep / ts) if mode != 0 else zero6
+      v_rps = np.abs(vr[k] + v_comp) / (dqstep * ppr_eff)
+      v_motor_max_rps = np.maximum(v_motor_max_rps, v_rps)
      load_k = qr[k] + x[6:12]
 
      if luu_lich_su:
@@ -354,9 +478,12 @@ def mo_phong_3_che_do(
      else:
       if mode != 0:
        u_sq_sum += u_sig.astype(float) ** 2
-       if k > 0:
-        extra_step_sum += np.abs(hold_k - hold_prev)
-       hold_prev[:] = hold_k
+       if anh_b_on:
+        extra_step_sum += np.abs(d_step_k)
+       else:
+        if k > 0:
+         extra_step_sum += np.abs(hold_k - hold_prev)
+        hold_prev[:] = hold_k
       if pd[k]:
        eq_k = (rel[k] + uf) - yq
        ev_k = (vr[k] + vf) - yw
@@ -371,6 +498,8 @@ def mo_phong_3_che_do(
      x_next = M_sys @ xup + ef_chunk[idx_c]
      up_view[:] = u_tot_view
      x[:] = x_next
+   if anh_b_on:
+    inj_end_arr[:] = inj
 
   dur = float(grid[-1] - grid[0])
   if luu_lich_su:
@@ -460,6 +589,20 @@ def mo_phong_3_che_do(
    entry = {}
 
   metrics['u_over_thr_pct'] = (100.0 * u_over_thr_sum / max(1, n)).tolist()
+  if anh_b_on:
+   osc_rate_anh_b = float(np.sum(lc_flips)) / max(dur, 1e-6)
+   v_ratio = v_motor_max_rps / safe_rps_arr
+   metrics['so_lan_tu_ngat'] = int(trip_count_arr[0])
+   metrics['inj_cuoi'] = [int(x) for x in inj_end_arr]
+   metrics['inj_cuoi_abs_max'] = int(np.max(np.abs(inj_end_arr))) if len(inj_end_arr) else 0
+   metrics['pct_bi_kep_cap'] = float(100.0 * float(cap_clamp_any[0]) / max(1, n))
+   metrics['pct_bi_kep_cap_khop'] = (100.0 * cap_clamp_ticks / max(1, n)).tolist()
+   metrics['v_motor_max_rps'] = v_motor_max_rps.tolist()
+   metrics['v_motor_ratio_safe'] = v_ratio.tolist()
+   metrics['v_motor_ratio_safe_max'] = float(np.max(v_ratio))
+   metrics['v_motor_khop_max'] = int(np.argmax(v_ratio)) + 1
+   metrics['osc_flip_s'] = osc_rate_anh_b
+   metrics['chu_ky_gioi_han'] = bool(osc_rate_anh_b > 5.0)
   entry.update({
    'mode': mode,
    'ap_dung': int(bool(mode)),
@@ -476,6 +619,11 @@ def mo_phong_3_che_do(
     'quantize': bool(quantize),
     'vi_buoc': vi_buoc_i,
     'step_per_rev_sim': 200 * vi_buoc_i,
+    'gioi_han_anh_b': anh_b_on,
+    'cap_bu_buoc_ms': [int(x) for x in cap_arr] if anh_b_on else None,
+    'dwell_cuoi_s': dwell_s_eff if anh_b_on else 0.0,
+    'err_trip_buoc': [int(x) for x in err_trip_arr] if anh_b_on else None,
+    'total_max_buoc': [int(x) for x in total_max_arr] if anh_b_on else None,
     'c_fast_used': bool(use_dll_here),
     'gains_sha256': g['sha256'],
     'lqr_sha256': c.lqr_g['sha256'] if c.lqr_g is not None else None,

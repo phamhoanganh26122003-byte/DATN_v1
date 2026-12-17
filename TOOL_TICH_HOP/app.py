@@ -1404,6 +1404,9 @@ class AppTichHop:
         top.pack(fill=tk.X, pady=(0, 4))
 
         self.var_lqg_fw_status = tk.StringVar(value="Trạng thái 0x96: chưa đọc (GIẢ LẬP)")
+        self.var_lqg_safety_status = tk.StringVar(
+            value="An toàn 0x96: chưa đọc (ALARM=0x00 | IWDG=? | Giảm tốc mất LL=? | Ảnh=? | Tự ngắt=? | Dư bù=? | Mất LL=0)"
+        )
         self.last_lqg_status: Optional[Dict[str, Any]] = None
 
         grp_mode = ttk.LabelFrame(top, text="Chế độ STM32 (0x30 / 0x31 — v461+LENH15)", padding=6)
@@ -1447,6 +1450,15 @@ class AppTichHop:
             justify=tk.LEFT,
         )
         self.lbl_lqg_fw_status.grid(row=4, column=0, columnspan=3, sticky=tk.W, pady=(2, 0))
+        self.lbl_lqg_safety_status = ttk.Label(
+            grp_mode,
+            textvariable=self.var_lqg_safety_status,
+            foreground="#334155",
+            font=("Consolas", 8),
+            wraplength=260,
+            justify=tk.LEFT,
+        )
+        self.lbl_lqg_safety_status.grid(row=5, column=0, columnspan=3, sticky=tk.W, pady=(2, 0))
 
         grp_sim = ttk.LabelFrame(top, text="Mô phỏng 3 chế độ (tich_hop.lqg.mo_phong — khớp C4_so_sanh.csv)", padding=6)
         grp_sim.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
@@ -2566,6 +2578,17 @@ class AppTichHop:
 
     def on_ngat_ket_noi(self) -> None:
         self.ctl.ngat_ket_noi()
+        self.last_lqg_status = None
+        if hasattr(self, "var_ctrl_ap_dung"):
+            self.var_ctrl_ap_dung.set(0)
+        if hasattr(self, "rb_ctrl_ap_dung_1"):
+            self.rb_ctrl_ap_dung_1.configure(state="disabled", text="1 Áp dụng (khóa)")
+        if hasattr(self, "lbl_fw_lenh15_mode"):
+            self.lbl_fw_lenh15_mode.configure(text="Firmware v461+LENH15: chỉ quan sát", foreground="#9A3412")
+        if hasattr(self, "var_lqg_safety_status"):
+            self.var_lqg_safety_status.set(
+                "An toàn 0x96: đã ngắt (ALARM=0x00 | IWDG=? | Giảm tốc mất LL=? | Ảnh=? | Tự ngắt=? | Dư bù=? | Mất LL=0)"
+            )
         self._refresh_status_views()
 
     def on_enable(self, enable: bool) -> None:
@@ -2603,20 +2626,73 @@ class AppTichHop:
         except Exception as exc:
             self._show_error("Lỗi STOP", exc)
 
+    def _cap_nhat_trang_thai_an_toan_0x96(self, st: Dict[str, Any]) -> None:
+        has_ext = bool(st.get("has_safety_ext", False))
+        is_img_b = bool(st.get("image_b", False))
+        alm = int(st.get("alarm_trip_mask", 0))
+        iwdg_txt = ("BẬT" if st.get("iwdg_enabled") else "TẮT") if has_ext else "?(70B)"
+        cl_en = bool(st.get("commloss_decel_enabled", False))
+        cl_act = bool(st.get("commloss_decel_active", False))
+        cl_txt = ("ĐANG GIẢM TỐC" if cl_act else ("BẬT" if cl_en else "TẮT")) if has_ext else "?(70B)"
+        img_txt = "Ảnh B" if is_img_b else ("Ảnh A" if has_ext else "70B cũ")
+        trip_txt = "ĐÃ NGẮT" if st.get("closed_loop_tripped") else "KHÔNG"
+        res_txt = "CÒN DƯ BÙ" if st.get("residual_comp") else "0"
+        cl_cnt = int(st.get("commloss_events", 0))
+        self.var_lqg_safety_status.set(
+            f"An toàn 0x96: ALARM=0x{alm:02X} | IWDG={iwdg_txt} | Giảm tốc mất LL={cl_txt} | "
+            f"{img_txt} | Tự ngắt={trip_txt} | Dư bù={res_txt} | Mất LL={cl_cnt}"
+        )
+        if is_img_b:
+            self.rb_ctrl_ap_dung_1.configure(state="normal", text="1 Áp dụng (Ảnh B)")
+            self.lbl_fw_lenh15_mode.configure(
+                text="Firmware Ảnh B: cho phép vòng kín (cần xác nhận)",
+                foreground="#166534",
+            )
+        else:
+            self.var_ctrl_ap_dung.set(0)
+            self.rb_ctrl_ap_dung_1.configure(state="disabled", text="1 Áp dụng (khóa)")
+            self.lbl_fw_lenh15_mode.configure(
+                text="Firmware v461+LENH15: chỉ quan sát",
+                foreground="#9A3412",
+            )
+
     def on_gui_ctrl_mode(self, *, confirm: bool = True) -> Optional[bytes]:
-        del confirm
         try:
             mode_i = int(self.var_ctrl_mode.get())
             ap_i = int(self.var_ctrl_ap_dung.get())
             if ap_i != 0:
-                self.var_ctrl_ap_dung.set(0)
-                raise ValueError(
-                    "Firmware v461+LENH15 chỉ cho phép chế độ quan sát (apply=0). Vòng kín (apply=1) bị chặn ở giao diện."
+                is_img_b = bool((self.last_lqg_status or {}).get("image_b", False)) and bool(
+                    getattr(self.ctl, "fw_cho_phep_ap_dung", False)
                 )
+                if not is_img_b:
+                    self.var_ctrl_ap_dung.set(0)
+                    raise ValueError(
+                        "Firmware v461+LENH15 chỉ cho phép chế độ quan sát (apply=0). "
+                        "Chỉ mở khóa apply=1 khi firmware báo Ảnh B qua 0x96[71] bit 4."
+                    )
+                if mode_i not in (1, 2):
+                    self.var_ctrl_ap_dung.set(0)
+                    raise ValueError("Không thể bật apply=1 với mode=0 (KHÔNG). Hãy chọn LQR hoặc LQG.")
+                if confirm:
+                    ok = messagebox.askyesno(
+                        "Xác nhận bật vòng kín LQR/LQG (Ảnh B)",
+                        "CẢNH BÁO AN TOÀN VÒNG KÍN:\n"
+                        f"• Sẽ gửi lệnh 0x30 [mode={mode_i}, apply=1] cho phép firmware bù xung thực tế (CAP=2,4,5,4,4,1 bước/ms).\n"
+                        "• Mọi lần chạy PVT khi apply=1 sẽ tự động nối 300 ms đứng yên ở cuối để kéo bù về 0.\n"
+                        "• Chỉ tiếp tục nếu đang giám sát robot thật (hoặc GIẢ LẬP) và sẵn sàng STOP khẩn cấp.\n\n"
+                        "Bạn có chắc chắn muốn bật apply=1?",
+                    )
+                    if not ok:
+                        self.var_ctrl_ap_dung.set(0)
+                        return None
             if self._selected_nguon_datn() == "v461":
-                frame = self.ctl.dat_che_do_dieu_khien_v461(mode_i, 0)
+                frame = self.ctl.dat_che_do_dieu_khien_v461(
+                    mode_i,
+                    ap_i,
+                    cho_phep_ap_dung=(ap_i == 1),
+                )
             else:
-                frame = self.ctl.dat_che_do_dieu_khien(mode_i, 0)
+                frame = self.ctl.dat_che_do_dieu_khien(mode_i, ap_i)
             self._refresh_status_views()
             return frame
         except Exception as exc:
@@ -2627,20 +2703,24 @@ class AppTichHop:
         try:
             if self.ctl.gia_lap:
                 self.ctl.ctrl_mode = int(self.var_ctrl_mode.get())
-                self.ctl.ctrl_ap_dung = 0
+                if not bool((self.last_lqg_status or {}).get("image_b", False)):
+                    self.ctl.ctrl_ap_dung = 0
             st = self.ctl.doc_trang_thai_lqg_v461(
                 sim_plot_results=self.sim_plot_results,
                 sim_metrics=self.sim_metrics,
+                gia_lap_anh_b=bool(getattr(self, "_gia_lap_anh_b", False)),
             )
             self.last_lqg_status = st
             max_u_mrad = max(abs(float(x)) for x in st["u"]) * 1000.0
             max_eq_mrad = max(abs(float(x)) for x in st["e_q"]) * 1000.0
             sum_hold = sum(abs(int(x)) for x in st["hold"])
             tag_sim = "GIẢ LẬP" if st.get("gia_lap") else "COM"
+            max_us = float(st.get("max_us", float(st["max_cycles"]) / 550.0))
             self.var_lqg_fw_status.set(
                 f"0x96 [{tag_sim}]: {st['mode_name']} (apply={st['apply']}) | tick={st['tick']} | "
-                f"cyc={st['max_cycles']} | max|u|={max_u_mrad:.2f}mrad | |hold|={sum_hold} | max|e_q|={max_eq_mrad:.2f}mrad"
+                f"cyc={st['max_cycles']} ({max_us:.1f}us) | max|u|={max_u_mrad:.2f}mrad | |hold|={sum_hold} | max|e_q|={max_eq_mrad:.2f}mrad"
             )
+            self._cap_nhat_trang_thai_an_toan_0x96(st)
             self._refresh_status_views()
             return st
         except Exception as exc:

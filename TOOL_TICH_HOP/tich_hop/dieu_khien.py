@@ -38,9 +38,11 @@ from .nguon_dong_hoc import (
 from .quy_dao import QuyDao
 from .stm32_link import (
     CHE_DO,
+    CTRL_FLAG_IMAGE_B,
     ROBOT_CTRL_MODE,
     ROBOT_CTRL_STATUS,
     ROBOT_CTRL_STATUS_LEN,
+    ROBOT_CTRL_STATUS_LEN_V17,
     ROBOT_CTRL_STATUS_REPLY,
     SET_CTRL_MODE,
     TELEM_CTRL,
@@ -1369,7 +1371,45 @@ def kiem_tra_quy_dao(
     )
 
 
-def dong_goi_khung_move(ke_hoach: KeHoachChay, *, start_seq: int = 0) -> List[bytes]:
+def tao_khung_dung_yen_pvt_q46(
+    nguon_datn: str = "v461",
+    dwell_ms: int = 300,
+    *,
+    start_seq: int = 0,
+) -> List[bytes]:
+    """Tạo chuỗi khung PVT_Q46 đứng yên (dp=0, v=0) tổng thời gian dwell_ms để firmware kéo bù về 0."""
+    ms_i = int(dwell_ms)
+    if ms_i <= 0:
+        return []
+    mods = _load_giao_dien_modules(nguon_datn)
+    proto = mods["protocol"]
+    total_slots = int(round(float(ms_i) * 400.0))  # 1 ms = 400 slot (2.5 us/slot)
+    segs: List[Tuple[int, Tuple[int, ...], Tuple[int, ...], Tuple[int, ...]]] = []
+    zero6 = (0, 0, 0, 0, 0, 0)
+    while total_slots > 0:
+        chunk = min(24000, total_slots)
+        if chunk < 800:
+            chunk = 800
+        segs.append((chunk, zero6, zero6, zero6))
+        total_slots -= chunk
+    if hasattr(proto, "pack_pvt_q46_frames"):
+        return list(proto.pack_pvt_q46_frames(segs, start_seq=int(start_seq) & 0xFF, as_bytes=False))
+    # Fallback nếu nguồn không có pack_pvt_q46_frames
+    frames: List[bytes] = []
+    seq = int(start_seq) & 0xFF
+    for chunk, *_ in segs:
+        dt_us = max(2000, int(round(chunk * 2.5)))
+        frames.append(proto.frame(proto.MOVE, seq, struct.pack("<I6i", dt_us, 0, 0, 0, 0, 0, 0)))
+        seq = (seq + 1) & 0xFF
+    return frames
+
+
+def dong_goi_khung_move(
+    ke_hoach: KeHoachChay,
+    *,
+    start_seq: int = 0,
+    them_dung_yen_cuoi_ms: int = 0,
+) -> List[bytes]:
     """Đóng gói toàn bộ chuỗi lệnh thành khung UART hoàn chỉnh (MOVE 36 B hoặc PVT Q46 132 B)."""
     mods = _load_giao_dien_modules(getattr(ke_hoach, "nguon_datn", None))
     proto = mods["protocol"]
@@ -1381,10 +1421,27 @@ def dong_goi_khung_move(ke_hoach: KeHoachChay, *, start_seq: int = 0) -> List[by
             payload124 = raw[6:130] if len(raw) == 132 else raw
             frames.append(proto.frame(cmd_id, seq, payload124))
             seq = (seq + 1) & 0xFF
+        if int(them_dung_yen_cuoi_ms) > 0:
+            frames.extend(
+                tao_khung_dung_yen_pvt_q46(
+                    getattr(ke_hoach, "nguon_datn", "v461"),
+                    int(them_dung_yen_cuoi_ms),
+                    start_seq=seq,
+                )
+            )
         return frames
     for payload in ke_hoach.prepacked_payloads:
         frames.append(proto.frame(proto.MOVE, seq, payload))
         seq = (seq + 1) & 0xFF
+    if int(them_dung_yen_cuoi_ms) > 0:
+        rem_us = int(them_dung_yen_cuoi_ms) * 1000
+        while rem_us > 0:
+            dt_us = min(60000, rem_us)
+            if dt_us < 2000:
+                dt_us = 2000
+            frames.append(proto.frame(proto.MOVE, seq, struct.pack("<I6i", dt_us, 0, 0, 0, 0, 0, 0)))
+            seq = (seq + 1) & 0xFF
+            rem_us -= dt_us
     return frames
 
 
@@ -1475,6 +1532,8 @@ class DieuKhienSTM32:
         self.queue_estimate: int = 0
         self.ctrl_mode: int = 0
         self.ctrl_ap_dung: int = 0
+        self.last_ctrl_status_v461: Optional[Dict[str, Any]] = None
+        self.fw_cho_phep_ap_dung: bool = False
 
         self.q_enc_deg: np.ndarray = self.q_home_deg.copy()
         self.commanded_steps: np.ndarray = np.rint(self.q_home_deg * self.scales).astype(np.int64)
@@ -1540,6 +1599,9 @@ class DieuKhienSTM32:
         self.running = False
         self.paused = False
         self.on = False
+        self.ctrl_ap_dung = 0
+        self.last_ctrl_status_v461 = None
+        self.fw_cho_phep_ap_dung = False
         self._ghi_log(f"Đã ngắt kết nối ({self.port_name or '-'})")
         self.port_name = None
 
@@ -1622,21 +1684,36 @@ class DieuKhienSTM32:
         self._ghi_log(f"SET_CTRL_MODE(=22): {self.ctrl_mode} {ten_che_do} | {nhan_ad}")
         return frame
 
-    def dat_che_do_dieu_khien_v461(self, mode: int, ap_dung: int = 0) -> bytes:
-        """Gửi ROBOT_CTRL_MODE (0x30) cho firmware v461+LENH15 — chỉ quan sát (chặn apply=1)."""
+    def dat_che_do_dieu_khien_v461(
+        self,
+        mode: int,
+        ap_dung: int = 0,
+        *,
+        cho_phep_ap_dung: Optional[bool] = None,
+    ) -> bytes:
+        """Gửi ROBOT_CTRL_MODE (0x30): mặc định chỉ quan sát; chỉ cho apply=1 khi firmware báo Ảnh B."""
         if self.co_dang_chay():
             raise RuntimeError(
                 "Không được đổi chế độ LQR/LQG khi robot đang chạy hoặc còn lệnh trong hàng đợi"
             )
-        if int(ap_dung) != 0:
-            raise ValueError("Firmware v461+LENH15 chỉ cho phép chế độ quan sát (apply=0); apply=1 bị chặn")
-        frame = ctrl_mode_v461_frame(int(mode), 0, seq=self._next_seq())
+        mode_i = int(mode)
+        ap_i = int(ap_dung)
+        allow_b = self.fw_cho_phep_ap_dung if cho_phep_ap_dung is None else bool(cho_phep_ap_dung)
+        if ap_i != 0:
+            if not allow_b:
+                raise ValueError(
+                    "Firmware chưa báo Ảnh B (0x96[71] bit 4 = 0); apply=1 bị chặn để an toàn"
+                )
+            if mode_i == 0:
+                raise ValueError("Không thể bật apply=1 với mode=0 (KHÔNG)")
+        frame = ctrl_mode_v461_frame(mode_i, ap_i, seq=self._next_seq(), cho_phep_ap_dung=allow_b)
         if self.connected:
             self._gui_khung(frame)
-        self.ctrl_mode = int(mode)
-        self.ctrl_ap_dung = 0
+        self.ctrl_mode = mode_i
+        self.ctrl_ap_dung = ap_i if allow_b else 0
         ten_che_do = CHE_DO.get(self.ctrl_mode, str(self.ctrl_mode))
-        self._ghi_log(f"ROBOT_CTRL_MODE(0x30): {self.ctrl_mode} {ten_che_do} | Chỉ quan sát (apply=0)")
+        nhan_ad = "Vòng kín Ảnh B (apply=1)" if self.ctrl_ap_dung else "Chỉ quan sát (apply=0)"
+        self._ghi_log(f"ROBOT_CTRL_MODE(0x30): {self.ctrl_mode} {ten_che_do} | {nhan_ad}")
         return frame
 
     def doc_trang_thai_lqg_v461(
@@ -1644,8 +1721,9 @@ class DieuKhienSTM32:
         *,
         sim_plot_results: Optional[Dict[str, Any]] = None,
         sim_metrics: Optional[Dict[str, Any]] = None,
+        gia_lap_anh_b: bool = False,
     ) -> Dict[str, Any]:
-        """Gửi ROBOT_CTRL_STATUS (0x31) và giải mã khung 0x96 (70 byte LE); chế độ GIẢ LẬP dùng dữ liệu mô phỏng."""
+        """Gửi ROBOT_CTRL_STATUS (0x31) và giải mã khung 0x96 (70 B hoặc 86 B LE); GIẢ LẬP dùng dữ liệu mô phỏng."""
         req_seq = self._next_seq()
         req = ctrl_status_v461_frame(seq=req_seq)
         if self.connected:
@@ -1665,8 +1743,12 @@ class DieuKhienSTM32:
                             item["gia_lap"] = False
                             item["nguon_du_lieu"] = f"com:{self.port_name}"
                             item["req_frame_hex"] = req.hex()
+                            self.last_ctrl_status_v461 = item
+                            self.fw_cho_phep_ap_dung = bool(item.get("image_b", False))
                             self._ghi_log(
-                                f"ROBOT_CTRL_STATUS(0x31)->0x96: mode={item['mode']} tick={item['tick']} max_cyc={item['max_cycles']}"
+                                f"ROBOT_CTRL_STATUS(0x31)->0x96({item.get('payload_len', 70)}B): "
+                                f"mode={item['mode']} tick={item['tick']} max_cyc={item['max_cycles']} "
+                                f"imgB={int(self.fw_cho_phep_ap_dung)}"
                             )
                             return item
             raise RuntimeError("Hết thời gian chờ phản hồi khung 0x96 từ firmware qua COM")
@@ -1714,15 +1796,22 @@ class DieuKhienSTM32:
             eq_vec = np.asarray(res_step.get("innovation_q", np.zeros(6)), dtype=np.float32)
             nguon_du_lieu = "bo_dieu_khien_v461_mo_phong"
 
+        flags_sim = 0x08 | 0x20 | 0x40 | (CTRL_FLAG_IMAGE_B if gia_lap_anh_b else 0)
+        ap_sim = int(self.ctrl_ap_dung) if (gia_lap_anh_b and mode_i != 0) else 0
         reply_wire = ctrl_status_reply_v461_frame(
             mode_i,
-            0,
+            ap_sim,
             tick,
             max_cycles,
             u_vec.tolist(),
             hold_vec.tolist(),
             eq_vec.tolist(),
             seq=req_seq,
+            alarm_trip_mask=0,
+            flags=flags_sim,
+            bu_da_phat=[0] * 6,
+            commloss_events=0,
+            ext86=True,
         )
         decoded = decode_ctrl_status_v461_frame(reply_wire)
         decoded["gia_lap"] = True
@@ -1731,9 +1820,12 @@ class DieuKhienSTM32:
         decoded["reply_frame_hex"] = reply_wire.hex()
         if sim_metrics and mode_name in sim_metrics:
             decoded["tcp_rms_mm"] = sim_metrics[mode_name].get("metrics", {}).get("TCP_RMS_mm")
+        self.last_ctrl_status_v461 = decoded
+        self.fw_cho_phep_ap_dung = bool(decoded.get("image_b", False))
         self._ghi_log(
-            f"GIẢ LẬP 0x31->0x96: mode={decoded['mode']} ({decoded['mode_name']}) apply={decoded['apply']} "
-            f"tick={decoded['tick']} max|u|={max(abs(x) for x in decoded['u']) * 1000.0:.3f}mrad"
+            f"GIẢ LẬP 0x31->0x96(86B): mode={decoded['mode']} ({decoded['mode_name']}) apply={decoded['apply']} "
+            f"tick={decoded['tick']} max|u|={max(abs(x) for x in decoded['u']) * 1000.0:.3f}mrad "
+            f"imgB={int(self.fw_cho_phep_ap_dung)}"
         )
         return decoded
 
@@ -1788,7 +1880,14 @@ class DieuKhienSTM32:
         expected_cmd = int(getattr(proto, "PVT_Q46", 0x2A)) if kieu_lenh == "PVT_Q46" else int(proto.MOVE)
 
         arm_frame = proto.frame(proto.ARM, self._next_seq(), b"\x01")
-        motion_frames = dong_goi_khung_move(ke_hoach, start_seq=self._seq)
+        dwell_cuoi_ms = 300 if int(self.ctrl_ap_dung) == 1 else 0
+        n_traj_frames = int(ke_hoach.n_segments)
+        motion_frames = dong_goi_khung_move(
+            ke_hoach,
+            start_seq=self._seq,
+            them_dung_yen_cuoi_ms=dwell_cuoi_ms,
+        )
+        n_dwell_frames = max(0, len(motion_frames) - n_traj_frames)
         self._seq = (self._seq + len(motion_frames)) & 0xFF
 
         if not self.gia_lap:
@@ -1816,6 +1915,7 @@ class DieuKhienSTM32:
             self.running = True
             self._ghi_log(
                 f"Đã stream ARM + {total_moves} khung {kieu_lenh} qua cửa sổ QUEUE_CAP={proto.QUEUE_CAP} ra COM thật"
+                + (f" (gồm {n_dwell_frames} khung đứng yên {dwell_cuoi_ms} ms cuối để về bù 0)" if n_dwell_frames else "")
             )
             return {
                 "ok": True,
@@ -1823,6 +1923,8 @@ class DieuKhienSTM32:
                 "kieu_lenh": kieu_lenh,
                 "nguon_datn": self.nguon_datn,
                 "n_move_frames": total_moves,
+                "n_dwell_frames": n_dwell_frames,
+                "dwell_cuoi_ms": dwell_cuoi_ms,
                 "n_total_frames": 1 + total_moves,
                 "total_bytes": len(arm_frame) + sum(len(f) for f in motion_frames),
                 "arm_frame_hex": arm_frame.hex(),
@@ -1887,6 +1989,7 @@ class DieuKhienSTM32:
         )
         self._ghi_log(
             f"GIẢ LẬP hoàn tất: ARM + {total_moves} khung {kieu_lenh}{part_note} ({total_bytes} B), 0 lỗi CRC"
+            + (f" (+{n_dwell_frames} đứng yên {dwell_cuoi_ms} ms)" if n_dwell_frames else "")
             + (f", log: {Path(saved_log).name}" if saved_log else "")
         )
         return {
@@ -1895,6 +1998,8 @@ class DieuKhienSTM32:
             "kieu_lenh": kieu_lenh,
             "nguon_datn": self.nguon_datn,
             "n_move_frames": total_moves,
+            "n_dwell_frames": n_dwell_frames,
+            "dwell_cuoi_ms": dwell_cuoi_ms,
             "n_total_frames": 1 + total_moves,
             "total_bytes": total_bytes,
             "arm_frame_hex": arm_frame.hex(),
