@@ -185,19 +185,25 @@ def kiem_tra_fk_home(nguon: Optional[str] = None) -> Dict[str, Any]:
     }
 
 
+# Người dùng CHỐT 17/12/2026 21:02: DH v461 lấy đúng theo GIÁ TRỊ SỐ trong code
+# (A_MM=(55,330,0,0,0,0), D_MM=(134,0,0,373,0,258)); chuỗi nhãn cũ 'd1=131, d4=365, d6=258.6148'
+# trong nguon_v461/thong_so_robot.py là nhãn lỗi thời, bỏ qua (không sửa bản vendored chỉ-đọc).
+DH_V461_CHOT_A_MM: Tuple[float, ...] = (55.0, 330.0, 0.0, 0.0, 0.0, 0.0)
+DH_V461_CHOT_D_MM: Tuple[float, ...] = (134.0, 0.0, 0.0, 373.0, 0.0, 258.0)
+
+
 def _lay_ten_lech_nhan_dh(ts: Any) -> Optional[str]:
-    profiles = getattr(ts, "DH_PROFILES", None)
-    if not isinstance(profiles, dict):
-        return None
-    fdef = profiles.get("file_default") or {}
-    label = str(fdef.get("label", ""))
+    """Không còn cảnh báo nhãn (đã chốt theo số). Chỉ báo lỗi nếu GIÁ TRỊ SỐ nguồn khác bộ đã chốt."""
+    a_mm = tuple(float(x) for x in ts.A_MM)
     d_mm = tuple(float(x) for x in ts.D_MM)
-    if "131" in label and "365" in label and abs(d_mm[0] - 134.0) < 1e-6 and abs(d_mm[3] - 373.0) < 1e-6:
-        return (
-            f"Lệch nhãn trong nguon_v461/thong_so_robot.py DH_PROFILES['file_default']['label']: "
-            f"nhãn ghi 'a2=330, d1=131, d4=365, d6=258.6148' trong khi giá trị số đang dùng là "
-            f"A_MM={tuple(float(x) for x in ts.A_MM)}, D_MM={d_mm} (tool luôn dùng giá trị số trong file)."
-        )
+    if len(d_mm) == 6 and abs(d_mm[5] - 258.0) < 1e-6:  # chỉ áp cho hồ sơ v461
+        if any(abs(x - y) > 1e-6 for x, y in zip(a_mm, DH_V461_CHOT_A_MM)) or any(
+            abs(x - y) > 1e-6 for x, y in zip(d_mm, DH_V461_CHOT_D_MM)
+        ):
+            return (
+                f"DH nguồn v461 khác bộ đã chốt 17/12: A_MM={a_mm}, D_MM={d_mm}; "
+                f"chốt A_MM={DH_V461_CHOT_A_MM}, D_MM={DH_V461_CHOT_D_MM}."
+            )
     return None
 
 

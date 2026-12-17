@@ -55,8 +55,10 @@ def test_01_nguon_dong_hoc_v461_va_datn_v1_cach_ly() -> None:
     assert set(spec.baudrate_choices) == {"460800", "921600", "2000000"}
     assert spec.default_paper_center_xyz == (400.0, 0.0, 0.0)
     assert spec.ho_tro_pvt_q46 is True
-    assert spec.canh_bao_lech_nhan_dh is not None
-    assert "131" in spec.canh_bao_lech_nhan_dh and "134" in spec.canh_bao_lech_nhan_dh
+    # 17/12 21:02 người dùng chốt DH theo GIÁ TRỊ SỐ trong code -> không còn cảnh báo nhãn 131/365.
+    assert spec.canh_bao_lech_nhan_dh is None
+    from tich_hop.nguon_dong_hoc import DH_V461_CHOT_A_MM, DH_V461_CHOT_D_MM
+    assert spec.a_mm == DH_V461_CHOT_A_MM and spec.d_mm == DH_V461_CHOT_D_MM
 
     fk_v461 = kiem_tra_fk_home("v461")
     assert fk_v461["ok"] is True

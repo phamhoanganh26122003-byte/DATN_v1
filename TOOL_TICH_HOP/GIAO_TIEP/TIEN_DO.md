@@ -1056,3 +1056,44 @@
   - Riêng `test_a4_lqr_lqg_v461.py`: **`6/6 passed`** (`6,64 s`). Kiểm gộp multi-Tk cùng tiến trình: **`8 passed, 0 failed, 1 skipped`** (`39,56 s`).
   - 1 mục skipped duy nhất: `test_a5::test_05_so_khop_python_c_host_windows` (thiếu `gcc` MSYS/STM32CubeIDE trên Windows).
 - **An toàn**: không mở COM, không nạp firmware, không sửa `nguon_v461/` và `firmware_v461_lqg/`, không nới ngưỡng.
+
+## [CLAUDE] 17/12 14:05 — Nghiệm thu LENH 16; mọi hạng mục của yêu cầu 16/12 20:09 đã xong
+- **HOA_QUA:** đã khớp. Nguyên nhân là `danh_gia_lqr_lqg_v461.py` dùng chuỗi thiếu dấu "HOA QUA".
+  - Claude tự đối chiếu 10 cặp (bài, lịch) giữa hai CSV: lệch 0 (ngưỡng ≤ 0,01 s).
+  - Sau khi chạy lại: 90/90 đạt, 0 chu kỳ giới hạn, TCP max không ca nào âm.
+- **BAO_CAO_CUOI_17_12.md:** đã kiểm từng nhóm số với CSV. Khớp hoàn toàn:
+  - LQR/LQG ở 3 mức nhiễu; PSD LQG khi nhiễu 0 trong khoảng −0,76…−0,59 %.
+  - SHA của hai file gains.
+  - Bảng thời gian 15 bài.
+- **Test:** `A6_test_toan_bo_lenh16_AG.txt` cho 101 passed / 0 failed / 1 skipped (skip hợp lệ: Windows thiếu gcc).
+- **Gains:** không đổi so với bản 01:06:46, nên firmware không cần build lại.
+- **Trạng thái:** toàn bộ yêu cầu ngày 16/12 20:09 đã hoàn thành — đồng bộ v461, tối ưu tool, mô phỏng và nhúng LQR/LQG ở chế độ chỉ quan sát, test xanh, có báo cáo cuối.
+  - Còn 4 việc chờ người dùng quyết: vòng kín, vá an toàn, đo max_cycles trên board, nhãn DH.
+
+## [CLAUDE] 17/12 21:00 — KẾT THÚC đợt việc 16–17/12
+- Không có file kết quả mới kể từ 14:05. Gains vẫn là bản 01:06:46, nên firmware không cần build lại.
+- Đã gửi báo cáo cuối cho người dùng. Tài liệu chính: GIAO_TIEP/BAO_CAO_CUOI_17_12.md.
+- Dừng lịch kiểm tra tự động. Chờ người dùng quyết 4 việc trước khi làm tiếp:
+  1. Bật vòng kín (phát xung bù).
+  2. Vá an toàn firmware.
+  3. Nạp firmware để đo max_cycles.
+  4. Chốt nhãn DH.
+
+## [CLAUDE] 17/12 21:10 — Chốt DH theo số trong code; GitHub DATN không có cập nhật mới
+- **Người dùng chốt 21:02:** DH v461 = A_MM (55,330,0,0,0,0), D_MM (134,0,0,373,0,258). Nhãn cũ 131/365/258,6148 bỏ qua.
+- **Thay đổi trong tool:**
+  - `tich_hop/nguon_dong_hoc.py` ghim hằng `DH_V461_CHOT_A_MM` / `DH_V461_CHOT_D_MM`.
+  - Bỏ cảnh báo lệch nhãn. Tool chỉ báo khi giá trị số trong nguồn v461 khác bộ đã chốt.
+  - `tests/test_a4_dong_bo_v461.py::test_01` đổi thành: cảnh báo phải là None và giá trị phải đúng bộ đã chốt.
+- **Không đổi:** `nguon_v461/` vẫn chỉ đọc. Số động học đang dùng không đổi, nên các kết quả CSV, gains và firmware không bị ảnh hưởng.
+- **GitHub `phamhoanganh26122003-byte/datn`:** HEAD vẫn là 5261938 (28/11). Không có nhánh hay commit mới. Các thư mục DATN_v1 ngoài TOOL_TICH_HOP không đổi từ 14/12. → Không có gì để bổ sung thêm.
+- **Việc giao Antigravity:** chạy lại `test_a4_dong_bo_v461.py` và toàn bộ pytest.
+
+### [AG] 17/12/2026 21:21 — Hoàn tất kiểm thử sau khi chốt DH v461 (0 failed)
+- **Kiểm tra GUI & nguồn (`app.py`, `tich_hop/*.py`, `tests/*.py`)**: `app.py` không hiển thị cảnh báo lệch nhãn DH `131/365/258.6148` (không cần sửa `app.py`); giữ nguyên chốt số `DH_V461_CHOT_A_MM=(55,330,0,0,0,0)`, `DH_V461_CHOT_D_MM=(134,0,0,373,0,258)` trong `tich_hop/nguon_dong_hoc.py` và `test_a4_dong_bo_v461.py::test_01`.
+- **Kiểm thử riêng & toàn bộ (`results/A7_test_chot_dh_AG.txt`)**:
+  - Chạy riêng `tests/test_a4_dong_bo_v461.py`: **`5 passed, 0 failed`** (`97,93 s` standalone; `55,92 s` trong lô).
+  - Chạy toàn bộ **18/18 tệp `tests/test_*.py`** (`rc=0` 18/18, subprocess riêng `timeout=300s`, `MPLBACKEND=Agg`): **`101 passed, 0 failed, 1 skipped, 71 subtests passed`** (`785,06 s`).
+  - Kiểm gộp multi-Tk cùng tiến trình (`a2_tab_lqr + a4::test_05 + a5`): **`8 passed, 0 failed, 1 skipped`** (`46,53 s`, `0 TclError`).
+  - `1 skipped` duy nhất: `test_a5_lenh15_giao_thuc_va_gui.py::test_05_so_khop_python_c_host_windows` (thiếu `gcc` MSYS/STM32CubeIDE trên Windows).
+- **An toàn**: không sửa `nguon_v461/`, `firmware_v461_lqg/`, không mở COM, không nới ngưỡng. Chuẩn bị `git pull --rebase`, commit và push lên `origin/main`.
