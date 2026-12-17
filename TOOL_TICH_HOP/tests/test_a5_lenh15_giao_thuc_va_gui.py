@@ -1,6 +1,7 @@
 """Kiểm thử LỆNH 15b: giao thức 0x30/0x31/0x96 trên host, GUI chỉ quan sát, chặn apply=1 và so khớp C host."""
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 import shutil
@@ -39,6 +40,14 @@ from tich_hop.stm32_link import (  # noqa: E402
 
 
 def _tim_gcc_host() -> Path | None:
+    env_gcc = os.environ.get("DATN_HOST_GCC", "").strip()
+    if env_gcc:
+        p_env = Path(env_gcc)
+        if p_env.is_file():
+            return p_env
+    e_gcc = Path(r"E:\tools\mingw64\bin\gcc.exe")
+    if e_gcc.is_file():
+        return e_gcc
     for cand in ("gcc", "x86_64-w64-mingw32-gcc"):
         p = shutil.which(cand)
         if p:
@@ -214,13 +223,32 @@ def test_04_gui_chan_apply1_nhan_chi_quan_sat_va_nut_doc_trang_thai() -> None:
         root.destroy()
 
 
-def test_05_so_khop_python_c_host_windows() -> None:
+def test_05_so_khop_python_c_host_windows(tmp_path: Path) -> None:
     gcc_path = _tim_gcc_host()
     if gcc_path is None:
-        pytest.skip("bỏ qua: không tìm thấy gcc của MSYS hoặc STM32CubeIDE trên Windows")
+        pytest.skip("bỏ qua: không tìm thấy gcc (DATN_HOST_GCC, E:\\tools\\mingw64, MSYS hoặc STM32CubeIDE)")
     host_dir = TOOL_ROOT / "firmware_v461_lqg" / "host_test"
     inc_dir = TOOL_ROOT / "firmware_v461_lqg" / "Core" / "Inc"
-    exe_path = host_dir / "ctrl_host.exe"
+
+    # Chép so_khop_python.py và biên dịch ra tmp_path để KHÔNG sửa hay ghi vào firmware_v461_lqg/
+    script_tmp = tmp_path / "so_khop_python.py"
+    shutil.copy2(host_dir / "so_khop_python.py", script_tmp)
+    shim_c = tmp_path / "win_bin_stdio.c"
+    shim_c.write_text(
+        "#ifdef _WIN32\n"
+        "#include <fcntl.h>\n"
+        "#include <io.h>\n"
+        "__attribute__((constructor)) static void _datn_set_binary_stdio(void) {\n"
+        "    _setmode(0, _O_BINARY);\n"
+        "    _setmode(1, _O_BINARY);\n"
+        "}\n"
+        "#endif\n",
+        encoding="utf-8",
+    )
+    exe_path = tmp_path / "ctrl_host.exe"
+    env_run = os.environ.copy()
+    env_run["PATH"] = f"{gcc_path.parent};{env_run.get('PATH', '')}"
+
     subprocess.run(
         [
             str(gcc_path),
@@ -228,16 +256,23 @@ def test_05_so_khop_python_c_host_windows() -> None:
             "-ffp-contract=off",
             f"-I{inc_dir}",
             str(host_dir / "ctrl_host.c"),
+            str(shim_c),
             "-lm",
             "-o",
             str(exe_path),
         ],
+        env=env_run,
         check=True,
     )
     proc = subprocess.run(
-        [sys.executable, str(host_dir / "so_khop_python.py"), str(TOOL_ROOT)],
+        [sys.executable, str(script_tmp), str(TOOL_ROOT)],
+        env=env_run,
         capture_output=True,
         text=True,
         check=True,
     )
     assert "OK" in proc.stdout
+    ket_qua = json.loads((tmp_path / "ket_qua_so_khop.json").read_text(encoding="utf-8"))
+    assert ket_qua["ok"] is True
+    assert len(ket_qua["ca"]) == 18
+    assert all(c["max_du"] <= 1e-5 and c["hold_mismatch"] == 0 for c in ket_qua["ca"])

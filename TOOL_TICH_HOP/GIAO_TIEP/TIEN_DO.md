@@ -1097,3 +1097,46 @@
   - Kiểm gộp multi-Tk cùng tiến trình (`a2_tab_lqr + a4::test_05 + a5`): **`8 passed, 0 failed, 1 skipped`** (`46,53 s`, `0 TclError`).
   - `1 skipped` duy nhất: `test_a5_lenh15_giao_thuc_va_gui.py::test_05_so_khop_python_c_host_windows` (thiếu `gcc` MSYS/STM32CubeIDE trên Windows).
 - **An toàn**: không sửa `nguon_v461/`, `firmware_v461_lqg/`, không mở COM, không nới ngưỡng. Chuẩn bị `git pull --rebase`, commit và push lên `origin/main`.
+
+## [CLAUDE] 17/12 21:36 — Nghiệm thu sau khi chốt DH
+- **Test:** A7_test_chot_dh_AG.txt cho 18 tệp, 101 passed / 0 failed / 1 skipped. Skip hợp lệ: Windows thiếu gcc.
+  - test_a4_dong_bo_v461 đạt 5/5. Kiểm multi-Tk: 8 passed.
+- **Không có thay đổi khác:** app.py giữ nguyên (không có cảnh báo nhãn DH để bỏ). nguon_dong_hoc.py vẫn đúng bản Claude đã sửa.
+- **Kết thúc:** đợt việc ngày 17/12 hoàn tất.
+
+## [CLAUDE] 17/12 21:52 — LENH 17: cài gcc, vá an toàn, vòng kín ảnh B, quy trình chạy thử
+- **Người dùng yêu cầu 21:37:** thêm gcc và làm cả 3 việc đang chờ quyết; yêu cầu bảo đảm không lỗi khi chạy robot thật.
+- **17a (AG) — gcc:** WinLibs MinGW-w64 16.2.0 cài ở `E:\tools\mingw64` (SHA đã kiểm).
+  - test_a5::test_05 ĐẠT: 18/18 ca, max|du| = 0, lệch xung = 0.
+  - Đang chạy pytest toàn bộ → A8_test_gcc_AG.txt.
+- **Firmware (Claude), 276 dòng thay đổi, chi tiết trong `firmware_v461_lqg/README_LENH17.md`:**
+  - Dừng khi driver báo ALARM: liên tục 3 ms, sau 300 ms ổn định kể từ lúc bật driver; chốt lỗi, ARM bị từ chối, STOP xoá chốt.
+  - IWDG bật, timeout 2 s.
+  - Mất liên lạc khi đang chạy: dùng PAUSE để giảm tốc theo gia tốc an toàn từng trục, rồi mới stop_now; tối đa 1,2 s.
+  - Vòng kín ảnh B: hộp thư bù vào pending_pulses của PVT; giới hạn (2,4,5,4,4,1) bước/ms; kéo bù về 0 ở đoạn cuối; tự ngắt khi lỗi lớn.
+  - Khung 0x96 tăng lên 86 B.
+- **Kiểm chứng:**
+  - Build ARM ảnh A và B: 0 cảnh báo.
+  - test_safety.c: 3535 phép kiểm, 0 lỗi.
+  - Tắt cờ cho ra ảnh như cũ.
+  - Project CubeIDE đầy đủ: `ENCODER_LENH17_CubeIDE.zip`.
+- **Chưa nạp.** Dự án quy định chỉ nạp bằng CubeIDE (`verify_and_flash.ps1` chặn nạp bằng script); người dùng phải có mặt cạnh robot.
+  - Thứ tự: nạp ảnh A, chạy hết mục 4.1. Chỉ nạp ảnh B khi LENH 17b đạt.
+- **Đã giao LENH 17b cho luồng Tạm Thời, hạn 18/12 08:00:**
+  - Mô phỏng vòng kín có giới hạn: 90 ca.
+  - Host/GUI giải mã 0x96 86 B.
+  - Mở khoá apply có điều kiện.
+  - Thêm đoạn đứng yên 300 ms ở cuối mỗi lần viết.
+  - Script đọc trạng thái LQG.
+
+### [AG] 17/12/2026 22:11 — Hoàn tất LENH 17a: WinLibs MinGW-w64 & pytest toàn bộ 102/102 (0 skipped, 0 failed)
+- **Cài WinLibs MinGW-w64 UCRT x86_64 portable (KHÔNG cài ổ C, KHÔNG sửa PATH hệ thống)**:
+  - Tải bản chính thức `winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip` (`276 414 382 B`) vào `E:\tools\`, đối chiếu khớp tuyệt đối `SHA256 = 3C69305081E4A647144339A936244FCF7D3D9E558319E1AD7BE2CD2886D4B6A1`, giải nén vào `E:\tools\mingw64` (`gcc.exe (MinGW-W64 x86_64-ucrt-posix-seh, built by Brecht Sanders, r3) 16.2.0`).
+- **Cập nhật `tests/test_a5_lenh15_giao_thuc_va_gui.py`**:
+  - `_tim_gcc_host()` ưu tiên `DATN_HOST_GCC` → `E:\tools\mingw64\bin\gcc.exe` rồi giữ các đường dẫn cũ.
+  - `test_05_so_khop_python_c_host_windows` biên dịch `firmware_v461_lqg/host_test/ctrl_host.c` bằng `-O2 -ffp-contract=off -I.../Core/Inc` ra `tmp_path` (giữ nguyên `firmware_v461_lqg/`), đặt binary stdio shim cho Windows CRT, chạy `so_khop_python.py`: **PASSED** (`18/18` ca × `20 000` bước, **`max_du = 0.0 <= 1e-5`**, **`hold_mismatch = 0`**).
+- **Kiểm thử toàn bộ sau cài GCC (`results/A8_test_gcc_AG.txt`)**:
+  - **18/18 tệp `tests/test_*.py` (`rc=0`, subprocess riêng, `MPLBACKEND=Agg`):** **`102 passed, 0 failed, 0 skipped, 71 subtests passed`** (`1358,43 s`).
+  - Riêng `test_a5_lenh15_giao_thuc_va_gui.py`: **`5 passed, 0 failed, 0 skipped`** (`149,93 s` standalone; `115,16 s` trong lô).
+  - Kiểm gộp multi-Tk cùng tiến trình (`a2_tab_lqr + a4::test_05 + a5`): **`9 passed, 0 failed, 0 skipped`** (`203,09 s`, `0 TclError`).
+- **An toàn**: không mở COM, không nạp firmware, không sửa `firmware_v461_lqg/` hay `nguon_v461/`, không nới ngưỡng.
