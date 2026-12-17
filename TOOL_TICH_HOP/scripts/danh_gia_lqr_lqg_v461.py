@@ -8,12 +8,16 @@ Xuất:
 """
 from __future__ import annotations
 
+import argparse
 import csv
+import json
 import os
 from pathlib import Path
+import subprocess
 import sys
+import tempfile
 import time
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 os.environ.setdefault("OMP_NUM_THREADS", "1")
@@ -28,6 +32,7 @@ RESULTS_DIR = TOOL_ROOT / "results"
 if str(TOOL_ROOT) not in sys.path:
     sys.path.insert(0, str(TOOL_ROOT))
 
+from tich_hop.dieu_khien import kiem_tra_quy_dao  # noqa: E402
 from tich_hop.ghep_chu import tao_quy_dao  # noqa: E402
 from tich_hop.lqg.gains import (  # noqa: E402
     DEFAULT_LQG_V461_HEADER,
@@ -35,9 +40,8 @@ from tich_hop.lqg.gains import (  # noqa: E402
     doc_he_so,
     doc_he_so_lqr,
 )
-from tich_hop.lqg.mo_hinh import tcp_batch_v461  # noqa: E402
 from tich_hop.lqg.mo_phong import mo_phong_3_che_do  # noqa: E402
-from tich_hop.nguon_dong_hoc import lay_thong_so_nguon, nap_modules_nguon  # noqa: E402
+from tich_hop.nguon_dong_hoc import lay_thong_so_nguon  # noqa: E402
 
 BAI_5_V461: List[Tuple[str, str, float]] = [
     ("A", "A", 40.0),
@@ -47,9 +51,9 @@ BAI_5_V461: List[Tuple[str, str, float]] = [
     ("B12", "HOA QUẢ", 40.0),
 ]
 
-LICH_2_V461: List[Tuple[str, float, str]] = [
-    ("nhanh_an_toan", 0.01, "OFF"),
-    ("em", 0.02, "ZVD"),
+LICH_2_V461: List[Tuple[str, str, float, str]] = [
+    ("pvt_nhanh_nhat", "viet_nhanh_nhat", 0.01, "OFF"),
+    ("em_pvt", "em_hon", 0.02, "SC+ZVD16.6Hz"),
 ]
 
 NHIEU_MRAD_3: Tuple[float, ...] = (0.0, 1.0, 2.0)
@@ -86,60 +90,33 @@ def _lap_lich_d2_v461(
     chuoi: str,
     co_chu_mm: float,
     *,
-    dt_s: float,
-    shaper_mode: str,
+    che_do_lap_lich: str,
     spec: Any,
-    t_mod: Any,
-) -> Tuple[np.ndarray, np.ndarray, np.ndarray, float]:
-    """Sinh quỹ đạo và lập lịch an toàn 45V v461 (4000 PPR, PVT) -> trả về (t_d2, q_d2_rad, pd_d2, d2_s)."""
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, float, float, float, str]:
+    """Lập lịch ĐÚNG theo luồng LENH 13 (`tich_hop.dieu_khien.kiem_tra_quy_dao`, PVT Q46 v461)."""
     qd = tao_quy_dao(
         chuoi,
         co_chu_mm=float(co_chu_mm),
         vi_tri_giay=spec.default_paper_center_xyz,
         cfg={"phien_ban_xu_ly_anh": "V42.5"},
     )
-    raw_d = {
-        "worksheet": "A4_v461",
-        "xyz_columns": ("X", "Y", "Z"),
-        "removed_duplicate_rows": [],
-        "input_P": np.asarray(qd.xyz_mm, dtype=np.float64),
-        "input_RPY": np.asarray(qd.rpy_deg, dtype=np.float64),
-        "input_rows": np.arange(1, len(qd.xyz_mm) + 1, dtype=np.int64),
-    }
-    info: Dict[str, Any] = {}
-    pts = np.asarray(
-        t_mod.excel_cycle(
-            "",
-            spacing_mm=2.0,
-            dt_s=float(dt_s),
-            steps_per_degree=spec.scales_step_per_deg,
-            info=info,
-            max_rate=spec.safe_step_rate_hz,
-            max_accel=spec.safe_step_accel_hz_s,
-            allow_above_hardware=True,
-            raw_data=raw_d,
-            enable_toppra=True,
-            shaper_mode=shaper_mode,
-            motor_ppr=4000.0,
-            v_max_rps=spec.safe_motor_rps,
-            a_max_rps2=spec.safe_motor_accel_rps2,
-        ),
-        dtype=np.float64,
-    )
-    d1_s, d2_s, _ = tuple(float(x) for x in info["optimized_durations"])
-    t_all = pts[:, 0]
-    mask = (t_all >= d1_s - 1e-6) & (t_all <= d1_s + d2_s + 1e-6)
-    pts_d2 = pts[mask]
-    if len(pts_d2) < 3:
-        pts_d2 = pts
+    kh = kiem_tra_quy_dao(qd, che_do_lap_lich=che_do_lap_lich, bu_truoc=False)
+    if not kh.ok:
+        raise RuntimeError(f"Lập lịch LENH 13 '{che_do_lap_lich}' lỗi trên '{chuoi}': {kh.issues}")
+    n1, n2, _ = kh.phase_points
+    i0 = max(0, int(n1) - 1) if n2 > 0 else 0
+    i1 = min(kh.n_points, i0 + int(n2)) if n2 > 0 else kh.n_points
+    pts_d2 = kh.points_goc[i0:i1]
     t_d2 = pts_d2[:, 0] - pts_d2[0, 0]
     q_d2_rad = np.radians(pts_d2[:, 1:7])
-    z_mm = tcp_batch_v461(q_d2_rad)[:, 2] * 1000.0
-    z_paper = float(spec.default_paper_center_xyz[2])
-    pd_d2 = z_mm <= (z_paper + 1.5)
+    pd_d2 = np.asarray(kh.but_xuong_planned[i0:i1], dtype=bool)
     if not np.any(pd_d2):
         pd_d2 = np.ones(len(t_d2), dtype=bool)
-    return t_d2, q_d2_rad, pd_d2, float(t_d2[-1])
+    t_tong_s = float(kh.points_goc[-1, 0] - kh.points_goc[0, 0])
+    dt_thuc = float(kh.dt_us_thuc_te) * 1e-6
+    is_pvt = int(bool(getattr(kh, "pvt_segments", ())))
+    nguon_lich = f"dieu_khien.kiem_tra_quy_dao(che_do={che_do_lap_lich}, nguon=v461, pvt={is_pvt})"
+    return t_d2, q_d2_rad, pd_d2, float(t_d2[-1]), t_tong_s, dt_thuc, nguon_lich
 
 
 def _chay_mo_phong_hop_ly(
@@ -258,89 +235,165 @@ def _chay_mo_phong_hop_ly(
     return merged, lc_out
 
 
-def main() -> int:
+def _eval_one_bai(
+    bai_id: str,
+    chuoi: str,
+    co: float,
+    spec: Any,
+    g461: dict,
+    lqr461: dict,
+) -> Tuple[List[Dict[str, Any]], List[str]]:
+    rows: List[Dict[str, Any]] = []
+    fail_list: List[str] = []
+    tong_by_lich: Dict[str, float] = {}
+    for lich_id, che_do_lich, _dt_nom, shp in LICH_2_V461:
+        t_d2, q_d2, pd_d2, dur_s, tong_s, dt_thuc, nguon_lich = _lap_lich_d2_v461(
+            chuoi, co, che_do_lap_lich=che_do_lich, spec=spec
+        )
+        tong_by_lich[lich_id] = tong_s
+        for nhieu_mrad in NHIEU_MRAD_3:
+            res, lc = _chay_mo_phong_hop_ly(q_d2, t_d2, pd_d2, g461, lqr461, nhieu_mrad)
+            m_k = res["KHONG"]["metrics"]
+            rms_k = float(m_k["TCP_RMS_mm"])
+            max_k = float(m_k["TCP_max_mm"])
+            psd_k = float(np.sum(m_k["e_v_psd_band_rms"] or 0.0))
+
+            r_lqr = float(res["LQR"]["metrics"]["TCP_RMS_mm"])
+            r_lqg = float(res["LQG"]["metrics"]["TCP_RMS_mm"])
+            x_lqr = float(res["LQR"]["metrics"]["TCP_max_mm"])
+            x_lqg = float(res["LQG"]["metrics"]["TCP_max_mm"])
+            xb_lqr = float(np.sum(res["LQR"]["metrics"]["extra_STEP_per_s"]))
+            xb_lqg = float(np.sum(res["LQG"]["metrics"]["extra_STEP_per_s"]))
+
+            for che_do in ("KHONG", "LQR", "LQG"):
+                mt = res[che_do]["metrics"]
+                rms = float(mt["TCP_RMS_mm"])
+                mx = float(mt["TCP_max_mm"])
+                imp_rms = 100.0 * (rms_k - rms) / max(rms_k, 1e-9)
+                imp_max = 100.0 * (max_k - mx) / max(max_k, 1e-9)
+                psd_sum = float(np.sum(mt["e_v_psd_band_rms"] or 0.0))
+                imp_psd = 100.0 * (psd_k - psd_sum) / max(psd_k, 1e-9)
+                u_mrad = float(np.linalg.norm(mt["u_RMS_rad"]) * 1000.0)
+                xbs = float(np.sum(mt["extra_STEP_per_s"]))
+                vuot = float(np.max(mt["u_over_thr_pct"]))
+                osc_rate, has_lc = lc[che_do]
+                c_used = bool(res[che_do]["meta"]["c_fast_used"])
+
+                if che_do == "KHONG":
+                    dat = True
+                elif nhieu_mrad == 0.0:
+                    dat = (imp_rms >= 0.0) and (imp_max >= 0.0) and (not has_lc) and c_used
+                else:
+                    dat_non_deg = (imp_rms > 0.0) and (imp_max >= 0.0) and (xbs > 0.0) and (not has_lc) and c_used
+                    dat = dat_non_deg and (r_lqg <= r_lqr + 1e-4 if che_do == "LQG" else True)
+
+                if not dat:
+                    fail_list.append(
+                        f"{bai_id}/{lich_id}/d={nhieu_mrad:g}mrad/{che_do}: "
+                        f"RMS={rms:.4f}({imp_rms:+.2f}%), MAX={mx:.4f}({imp_max:+.2f}%), "
+                        f"xbs={xbs:.1f}, osc={osc_rate:.2f}/s"
+                    )
+
+                rows.append({
+                    "bai": bai_id,
+                    "chuoi": chuoi,
+                    "co_chu_mm": co,
+                    "lich": lich_id,
+                    "nguon_lich": nguon_lich,
+                    "dt_s": round(dt_thuc, 4),
+                    "shaper": shp,
+                    "t_s": round(dur_s, 3),
+                    "t_d2_s": round(dur_s, 3),
+                    "t_tong_s": round(tong_s, 3),
+                    "nhieu_mrad": nhieu_mrad,
+                    "che_do": che_do,
+                    "tcp_rms_mm": round(rms, 5),
+                    "tcp_max_mm": round(mx, 5),
+                    "cai_thien_rms_pct": round(imp_rms, 2),
+                    "cai_thien_max_pct": round(imp_max, 2),
+                    "psd_ev_sum": round(psd_sum, 4),
+                    "cai_thien_psd_pct": round(imp_psd, 2),
+                    "u_rms_mrad": round(u_mrad, 4),
+                    "xung_bu_s": round(xbs, 2),
+                    "ti_le_vuot_nguong_pct": round(vuot, 2),
+                    "osc_flip_s": round(osc_rate, 3),
+                    "chu_ky_gioi_han": int(has_lc),
+                    "c_fast_used": int(c_used),
+                    "dat_muc_tieu": int(dat),
+                })
+            print(
+                f"[{bai_id:7s} {lich_id:14s} d2={dur_s:5.1f}s tong={tong_s:5.1f}s d={nhieu_mrad:g}] "
+                f"K={rms_k:.4f}/{max_k:.4f} | LQR={r_lqr:.4f}({100*(rms_k-r_lqr)/rms_k:+.1f}% max{100*(max_k-x_lqr)/max_k:+.1f}% xb={xb_lqr:4.1f}) | "
+                f"LQG={r_lqg:.4f}({100*(rms_k-r_lqg)/rms_k:+.1f}% max{100*(max_k-x_lqg)/max_k:+.1f}% xb={xb_lqg:4.1f})",
+                flush=True,
+            )
+    if tong_by_lich["em_pvt"] <= tong_by_lich["pvt_nhanh_nhat"]:
+        fail_list.append(
+            f"{bai_id}: em_pvt ({tong_by_lich['em_pvt']:.2f}s) <= pvt_nhanh_nhat ({tong_by_lich['pvt_nhanh_nhat']:.2f}s)"
+        )
+    return rows, fail_list
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = argparse.ArgumentParser(description="Danh gia vong kin LQR/LQG v461 tren lich LENH 13")
+    parser.add_argument("--worker-bai", type=str, default="", help="Chay doc lap 1 bai trong subprocess")
+    parser.add_argument("--worker-out", type=str, default="", help="File JSON output cua worker")
+    parser.add_argument("--in-process", action="store_true", help="Chay truc tiep khong tach subprocess")
+    args = parser.parse_args(argv)
+
     t0 = time.perf_counter()
-    spec = lay_thong_so_nguon("v461")
-    mods = nap_modules_nguon("v461")
-    t_mod = mods["trajectory"]
-    g461 = doc_he_so(DEFAULT_LQG_V461_HEADER)
-    lqr461 = doc_he_so_lqr(DEFAULT_LQR_V461_HEADER)
+    if args.worker_bai:
+        by_id = {b[0]: b for b in BAI_5_V461}
+        if args.worker_bai not in by_id:
+            raise KeyError(f"Khong tim thay bai {args.worker_bai}")
+        bai_id, chuoi, co = by_id[args.worker_bai]
+        spec = lay_thong_so_nguon("v461")
+        g461 = doc_he_so(DEFAULT_LQG_V461_HEADER)
+        lqr461 = doc_he_so_lqr(DEFAULT_LQR_V461_HEADER)
+        rows, fail_list = _eval_one_bai(bai_id, chuoi, co, spec, g461, lqr461)
+        if args.worker_out:
+            Path(args.worker_out).write_text(
+                json.dumps({"rows": rows, "failures": fail_list}, ensure_ascii=False),
+                encoding="utf-8",
+            )
+        return 0 if not fail_list else 2
 
     rows: List[Dict[str, Any]] = []
     fail_list: List[str] = []
 
-    for bai_id, chuoi, co in BAI_5_V461:
-        for lich_id, dt_s, shp in LICH_2_V461:
-            t_d2, q_d2, pd_d2, dur_s = _lap_lich_d2_v461(
-                chuoi, co, dt_s=dt_s, shaper_mode=shp, spec=spec, t_mod=t_mod
-            )
-            for nhieu_mrad in NHIEU_MRAD_3:
-                res, lc = _chay_mo_phong_hop_ly(q_d2, t_d2, pd_d2, g461, lqr461, nhieu_mrad)
-                m_k = res["KHONG"]["metrics"]
-                rms_k = float(m_k["TCP_RMS_mm"])
-                max_k = float(m_k["TCP_max_mm"])
-
-                r_lqr = float(res["LQR"]["metrics"]["TCP_RMS_mm"])
-                r_lqg = float(res["LQG"]["metrics"]["TCP_RMS_mm"])
-                xb_lqr = float(np.sum(res["LQR"]["metrics"]["extra_STEP_per_s"]))
-                xb_lqg = float(np.sum(res["LQG"]["metrics"]["extra_STEP_per_s"]))
-
-                for che_do in ("KHONG", "LQR", "LQG"):
-                    mt = res[che_do]["metrics"]
-                    rms = float(mt["TCP_RMS_mm"])
-                    mx = float(mt["TCP_max_mm"])
-                    imp_rms = 100.0 * (rms_k - rms) / max(rms_k, 1e-9)
-                    imp_max = 100.0 * (max_k - mx) / max(max_k, 1e-9)
-                    psd_sum = float(np.sum(mt["e_v_psd_band_rms"] or 0.0))
-                    u_mrad = float(np.linalg.norm(mt["u_RMS_rad"]) * 1000.0)
-                    xbs = float(np.sum(mt["extra_STEP_per_s"]))
-                    vuot = float(np.max(mt["u_over_thr_pct"]))
-                    osc_rate, has_lc = lc[che_do]
-                    c_used = bool(res[che_do]["meta"]["c_fast_used"])
-
-                    if che_do == "KHONG":
-                        dat = True
-                    elif nhieu_mrad == 0.0:
-                        dat = ((imp_rms >= -1.0) or ((rms - rms_k) <= 0.002)) and (not has_lc) and c_used
-                    else:
-                        dat_non_deg = (imp_rms > 0.0) and (xbs > 0.0) and (not has_lc) and c_used
-                        dat = dat_non_deg and (r_lqg <= r_lqr + 1e-4 if che_do == "LQG" else True)
-
-                    if not dat:
-                        fail_list.append(
-                            f"{bai_id}/{lich_id}/d={nhieu_mrad:g}mrad/{che_do}: "
-                            f"RMS={rms:.4f}(K={rms_k:.4f}, LQR={r_lqr:.4f}, LQG={r_lqg:.4f}), xbs={xbs:.1f}, osc={osc_rate:.2f}/s"
-                        )
-
-                    rows.append({
-                        "bai": bai_id,
-                        "chuoi": chuoi,
-                        "co_chu_mm": co,
-                        "lich": lich_id,
-                        "dt_s": dt_s,
-                        "shaper": shp,
-                        "t_s": round(dur_s, 3),
-                        "nhieu_mrad": nhieu_mrad,
-                        "che_do": che_do,
-                        "tcp_rms_mm": round(rms, 5),
-                        "tcp_max_mm": round(mx, 5),
-                        "cai_thien_rms_pct": round(imp_rms, 2),
-                        "cai_thien_max_pct": round(imp_max, 2),
-                        "psd_ev_sum": round(psd_sum, 4),
-                        "u_rms_mrad": round(u_mrad, 4),
-                        "xung_bu_s": round(xbs, 2),
-                        "ti_le_vuot_nguong_pct": round(vuot, 2),
-                        "osc_flip_s": round(osc_rate, 3),
-                        "chu_ky_gioi_han": int(has_lc),
-                        "c_fast_used": int(c_used),
-                        "dat_muc_tieu": int(dat),
-                    })
-                print(
-                    f"[{bai_id:7s} {lich_id:13s} t={dur_s:5.1f}s d={nhieu_mrad:g}] "
-                    f"K={rms_k:.4f} | LQR={r_lqr:.4f}({100*(rms_k-r_lqr)/rms_k:+.1f}%, xb={xb_lqr:5.1f}) | "
-                    f"LQG={r_lqg:.4f}({100*(rms_k-r_lqg)/rms_k:+.1f}%, xb={xb_lqg:5.1f})",
-                    flush=True,
-                )
+    if args.in_process:
+        spec = lay_thong_so_nguon("v461")
+        g461 = doc_he_so(DEFAULT_LQG_V461_HEADER)
+        lqr461 = doc_he_so_lqr(DEFAULT_LQR_V461_HEADER)
+        for bai_id, chuoi, co in BAI_5_V461:
+            r_b, f_b = _eval_one_bai(bai_id, chuoi, co, spec, g461, lqr461)
+            rows.extend(r_b)
+            fail_list.extend(f_b)
+    else:
+        env = os.environ.copy()
+        env["OPENBLAS_NUM_THREADS"] = "1"
+        env["OMP_NUM_THREADS"] = "1"
+        env["MKL_NUM_THREADS"] = "1"
+        env["MPLBACKEND"] = "Agg"
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
+        env["PYTHONUNBUFFERED"] = "1"
+        with tempfile.TemporaryDirectory() as tmpdir:
+            for bai_id, _, _ in BAI_5_V461:
+                out_json = Path(tmpdir) / f"{bai_id}.json"
+                cmd = [
+                    sys.executable,
+                    str(Path(__file__).resolve()),
+                    "--worker-bai",
+                    bai_id,
+                    "--worker-out",
+                    str(out_json),
+                ]
+                proc = subprocess.run(cmd, env=env, check=False)
+                if not out_json.is_file():
+                    raise RuntimeError(f"Subprocess bai {bai_id} thoat ma {proc.returncode} khong co file {out_json}")
+                data = json.loads(out_json.read_text(encoding="utf-8"))
+                rows.extend(data["rows"])
+                fail_list.extend(data["failures"])
 
     CSV_OUT.parent.mkdir(parents=True, exist_ok=True)
     fields = list(rows[0].keys())

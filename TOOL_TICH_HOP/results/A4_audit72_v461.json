@@ -12,9 +12,9 @@
     0.0015707963267948967
   ],
   "lqr_gains_v461_h": "E:\\GitHub\\DATN_v1\\TOOL_TICH_HOP\\results\\lqr_gains_v461.h",
-  "lqr_gains_v461_sha256": "358c1d4088a57823301250235830a168390da52391e168df5fb20012cd3cf8ab",
+  "lqr_gains_v461_sha256": "0c0a96369256ebf10ac3de222d97151227b0e01192e2106a04fbab21d089a1c7",
   "lqg_gains_v461_h": "E:\\GitHub\\DATN_v1\\TOOL_TICH_HOP\\results\\lqg_gains_v461.h",
-  "lqg_gains_v461_sha256": "1bf0fb33be128f4e6c0eaa521d7d09cafa4fe2730ec5cf56b422a705113a3a4a",
+  "lqg_gains_v461_sha256": "e5c4fd296d7d4968a1deb956dda8b513a35e911aa673864fa7536a0355fef45f",
   "q_design_deg": [
     0.0,
     59.99999999999999,
@@ -23,130 +23,188 @@
     -75.0,
     0.0
   ],
+  "stability_margins": {
+    "open_loop_max_rho_by_k_scale": {
+      "0.7": 0.996995,
+      "1.0": 0.996638,
+      "1.3": 0.99638
+    },
+    "note": "Cuc ~0.997 xuat phat tu mode co khi hop so hai it can (f~16.6Hz, zeta=0.035) cua vong ho tai Ts=1ms; bien do dieu khien do bang gain_margin tai delay=3ms va delay_margin_ms.",
+    "lqr_v461": {
+      "by_k_scale": {
+        "0.7": {
+          "gain_margin_mult": 8.933,
+          "gain_margin_db": 19.02,
+          "gain_margin_capped_at_10x": false,
+          "delay_margin_ms": 30
+        },
+        "1.0": {
+          "gain_margin_mult": 8.135,
+          "gain_margin_db": 18.21,
+          "gain_margin_capped_at_10x": false,
+          "delay_margin_ms": 30
+        },
+        "1.3": {
+          "gain_margin_mult": 7.849,
+          "gain_margin_db": 17.9,
+          "gain_margin_capped_at_10x": false,
+          "delay_margin_ms": 30
+        }
+      },
+      "worst_gain_margin_mult": 7.849,
+      "worst_gain_margin_db": 17.9,
+      "worst_delay_margin_ms": 30
+    },
+    "lqg_v461": {
+      "by_k_scale": {
+        "0.7": {
+          "gain_margin_mult": 6.654,
+          "gain_margin_db": 16.46,
+          "gain_margin_capped_at_10x": false,
+          "delay_margin_ms": 30
+        },
+        "1.0": {
+          "gain_margin_mult": 5.707,
+          "gain_margin_db": 15.13,
+          "gain_margin_capped_at_10x": false,
+          "delay_margin_ms": 30
+        },
+        "1.3": {
+          "gain_margin_mult": 5.342,
+          "gain_margin_db": 14.55,
+          "gain_margin_capped_at_10x": false,
+          "delay_margin_ms": 30
+        }
+      },
+      "worst_gain_margin_mult": 5.342,
+      "worst_gain_margin_db": 14.55,
+      "worst_delay_margin_ms": 30
+    }
+  },
   "lqr_v461": {
     "K": [
       [
-        0.032487,
-        0.000114,
-        -0.709303
+        0.003869,
+        1.1e-05,
+        -0.920433
       ],
       [
-        0.059411,
-        0.000247,
-        -0.771417
+        0.002852,
+        1.6e-05,
+        -0.953652
       ],
       [
-        0.067783,
-        0.000306,
-        -0.778476
+        0.003615,
+        2.2e-05,
+        -0.954395
       ],
       [
-        0.045634,
-        0.000152,
-        -0.759815
+        0.002685,
+        1.1e-05,
+        -0.9479
       ],
       [
-        0.052121,
-        0.000179,
-        -0.765276
+        0.00326,
+        1.3e-05,
+        -0.948458
       ],
       [
-        0.02268,
-        6.4e-05,
-        -0.780307
+        0.002109,
+        9e-06,
+        -0.952927
       ]
     ],
-    "deadzone_steps": 0.75,
+    "deadzone_steps": 4.0,
     "hyst": 1.05,
     "audit72_by_k_scale": {
       "0.7": {
         "stable_count": 72,
-        "max_rho": 0.997379
+        "max_rho": 0.997421
       },
       "1.0": {
         "stable_count": 72,
-        "max_rho": 0.997092
+        "max_rho": 0.99714
       },
       "1.3": {
         "stable_count": 72,
-        "max_rho": 0.996874
+        "max_rho": 0.996929
       }
     }
   },
   "lqg_v461": {
     "K": [
       [
-        0.027169,
-        0.003862,
-        4.3e-05,
-        0.003099,
-        0.94,
-        0.013831
+        0.010385,
+        -0.000899,
+        1.7e-05,
+        0.001243,
+        0.95,
+        0.00556
       ],
       [
-        0.059725,
-        -0.040619,
-        0.000193,
-        0.001252,
-        0.94,
-        0.013226
+        0.020168,
+        -0.01344,
+        6.6e-05,
+        0.000397,
+        0.95,
+        0.004578
       ],
       [
-        0.187544,
-        -0.195427,
-        0.000631,
-        0.002201,
-        0.94,
-        0.030631
+        0.036113,
+        -0.031987,
+        0.000127,
+        0.000361,
+        0.95,
+        0.006238
       ],
       [
-        0.076174,
-        -0.085821,
-        0.000188,
-        4e-06,
-        0.94,
-        0.026518
+        0.083222,
+        -0.115545,
+        0.000208,
+        -2.2e-05,
+        0.95,
+        0.029686
       ],
       [
-        0.058703,
-        -0.067169,
-        0.000222,
-        -7.5e-05,
-        0.94,
-        0.025519
+        0.058635,
+        -0.090531,
+        0.000249,
+        -0.000127,
+        0.95,
+        0.02909
       ],
       [
-        0.006,
-        0.008871,
-        1.6e-05,
-        3e-06,
-        0.94,
-        0.002218
+        -0.000607,
+        0.001106,
+        2e-06,
+        0.0,
+        0.0,
+        0.00043
       ]
     ],
     "L_max_per_joint": [
-      2.146,
-      0.3801,
-      0.3968,
-      0.7023,
-      0.5667,
-      0.3762
+      1.1209,
+      0.5051,
+      0.6013,
+      0.6015,
+      0.5431,
+      0.0019
     ],
-    "deadzone_steps": 0.75,
-    "hyst": 0.85,
+    "deadzone_steps": 2.0,
+    "hyst": 1.05,
     "ff_on": 0,
     "audit72_by_k_scale": {
       "0.7": {
         "stable_count": 72,
-        "max_rho": 0.998689
+        "max_rho": 0.997672
       },
       "1.0": {
         "stable_count": 72,
-        "max_rho": 0.997923
+        "max_rho": 0.997063
       },
       "1.3": {
         "stable_count": 72,
-        "max_rho": 0.997346
+        "max_rho": 0.997004
       }
     }
   }

@@ -140,10 +140,27 @@ class TestA4LqrLqgV461(unittest.TestCase):
         self.assertEqual(len(rows), 90)
         self.assertEqual(sum(int(r["dat_muc_tieu"]) for r in rows), 90)
         self.assertEqual(sum(int(r["chu_ky_gioi_han"]) for r in rows), 0)
+        # LENH 14b: khong lam xau TCP max & PSD e_v khong tang qua 2% o d=0, lich em_pvt > pvt_nhanh_nhat
+        self.assertTrue(all(float(r["cai_thien_max_pct"]) >= 0.0 for r in rows))
+        self.assertTrue(
+            all(
+                float(r["cai_thien_psd_pct"]) >= -2.0
+                for r in rows
+                if r["che_do"] == "LQG" and float(r["nhieu_mrad"]) == 0.0
+            )
+        )
+        t_by_pair = {(r["bai"], r["lich"]): float(r["t_tong_s"]) for r in rows}
+        for bai in ("A", "HOA", "HOA_QUA", "B1", "B12"):
+            self.assertGreater(t_by_pair[(bai, "em_pvt")], t_by_pair[(bai, "pvt_nhanh_nhat")])
         aud = json.loads(aud_p.read_text(encoding="utf-8"))
         for ks in ("0.7", "1.0", "1.3"):
             self.assertEqual(aud["lqr_v461"]["audit72_by_k_scale"][ks]["stable_count"], 72)
             self.assertEqual(aud["lqg_v461"]["audit72_by_k_scale"][ks]["stable_count"], 72)
+        margins = aud["stability_margins"]
+        self.assertGreaterEqual(float(margins["lqr_v461"]["worst_gain_margin_db"]), 6.0)
+        self.assertGreaterEqual(float(margins["lqg_v461"]["worst_gain_margin_db"]), 6.0)
+        self.assertGreaterEqual(int(margins["lqr_v461"]["worst_delay_margin_ms"]), 10)
+        self.assertGreaterEqual(int(margins["lqg_v461"]["worst_delay_margin_ms"]), 10)
 
 
 if __name__ == "__main__":

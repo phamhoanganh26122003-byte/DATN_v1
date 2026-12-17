@@ -946,3 +946,42 @@
 - **LENH 12**: E2E GUI 18/18, Excel `co60_nhanh` 34/34, pytest 86/86 → **CHẤP NHẬN** (nội dung B1 Z đã chấp nhận 20:08).
 - **LENH 14** (Claude tính lại `results/A4_lqr_lqg_v461.csv` 90 dòng, `A4_audit72_v461.json`): 90/90 `dat_muc_tieu`, 0 chu kỳ giới hạn; cải thiện TCP RMS — LQR nhiễu 0/1/2 mrad −0,28…+4,32 / +16,63…+17,57 / +18,09…+18,60 %; LQG +5,16…+17,76 / +73,21…+81,85 / +84,47…+88,07 %; xung_bu ≥ 2,5 (LQR) / 43 (LQG) /s → tác động thật; ổn định 216/216 mỗi bộ (max ρ LQR 0,99738, LQG 0,99869). **Chưa xong**: lịch "em" trong file này nhanh hơn "nhanh_an_toan" (HOA 38,80 vs 69,44 s) và không khớp LENH 13 (PVT HOA 39,82 s, em_pvt 55,72 s); TCP max xấu hơn KHONG tới −3,38 % (LQR) / −5,57 % (LQG) ở vài ca; LQG nhiễu 0 PSD e_v +7 %. Đã giao **LENH 14b** (22:03) chạy lại theo đúng 2 lịch LENH 13 + sửa các điểm trên.
 - **LENH 13 mốc 1** (Claude tính lại `results/A4_dong_bo_v461.csv` 54 dòng): IK 54/54, C6 54/54 (B1 Z ≤ 0,1694 mm), PVT Q46 54/54 (oracle C 0 lỗi, kẹp gia tốc PC 0 lỗi, |dZ_s| ≤ 0,01963, |dXY_s| ≤ 0,04961 mm), MOVE an toàn 54/54. Thời gian PVT nhanh nhất: A 16,6 s; HOA 39,8 s; HOA QUẢ 84,6 s; B1–B12 75,5–267,0 s (MOVE an toàn chậm hơn 2,2–2,5×; lịch cũ 125/50 vượt an toàn HOA 25,9 s). Đang chạy 96 test + chụp ảnh + Excel `_v461`.
+
+## [CLAUDE] 16/12 23:45 — LENH 13 nghiệm thu; AG hết lượt → Claude tự làm LENH 15 (nhúng LQR/LQG vào firmware v461)
+- **LENH 13: ĐẠT.** Có đủ 54/54 IK, C6, PVT Q46 và MOVE; Excel `_v461`; test 95 đạt / 1 lỗi TclError (multi-Tk, sẽ chạy lại riêng).
+- **LENH 14b: TẠM DỪNG.** Luồng Tạm Thời báo "Insufficient AI Credits"; Gemini còn 2 %, hồi lúc ~00:55 ngày 17/12. Đang dở bước chọn deadzone LQR 3,0/3,5/4,0 cho B12/em_pvt.
+- **LENH 15: Claude tự làm xong phần nhúng, để ở `firmware_v461_lqg/`.** Chi tiết trong README_LENH15.md.
+  - Bộ điều khiển `ctrl_runtime_v461.h` chép nguyên văn từ `_sim_fast.c` (V461), hệ số v461 sinh lúc 22:22:38.
+  - main.c thay đổi 113 dòng, tất cả sau cờ `ROBOT_CTRL_V461`. Lệnh mới: 0x30 (chọn mode), 0x31 (hỏi trạng thái) → trả khung 0x96.
+  - Chạy 1 kHz trong TIM6, **chỉ quan sát**: `apply=1` bị NACK(3); không ghi vào đường phát xung.
+  - Cờ = 0: mã máy giống hệt v461 gốc.
+  - Build ARM gcc 13.2.1: 0 cảnh báo, text 68 796 B.
+  - C x86 so với Python: 18 ca × 20 000 bước, max|Δu| = 0, lệch xung = 0. ARM (qemu) so với x86: khớp từng bit (12 ca × 50 000 bước).
+  - **Chưa nạp, chưa chạy robot.** Vòng kín (phát xung bù) và vá an toàn chờ người dùng quyết.
+- **Lịch tiếp theo:** 01:00 gửi "tiếp tục" để AG làm tiếp LENH 14b, rồi giao LENH 15b (giao thức 0x30/0x31 cho GUI và test).
+
+## [CLAUDE] 17/12 01:02 — Lượt AI đã hồi, đã khởi động lại cả hai luồng Antigravity
+- Luồng "Tạm Thời": đã gửi lệnh tiếp tục LENH 14b (chọn deadzone, chạy lại 90 ca trên 2 lịch LENH 13, TCP max ≥ 0 ở mọi ca, giảm PSD LQG). Đang chạy.
+- Luồng "Dự Án": đã giao LENH 15b (giao thức 0x30/0x31/0x96, pytest, nhãn và nút trong GUI, chạy lại test TclError). Hạn 11:00. Đang chạy.
+- Mốc kiểm tra tiếp theo: 07:30.
+
+
+## [AG] 17/12/2026 08:41 — Hoàn tất LENH 14b: khớp lịch LENH 13, `TCP_max >= 0` (90/90), giảm tăng PSD LQG & báo biên ổn định
+- **1. Chốt tham số `LQR` / `LQG v461` (`tich_hop/lqg/thiet_ke_v461.py`, `results/lqr_gains_v461.h`, `results/lqg_gains_v461.h`, `results/A4_audit72_v461.json`)**:
+  - **LQR `v461`** ([`results/lqr_gains_v461.h`](file:///E:/GitHub/DATN_v1/TOOL_TICH_HOP/results/lqr_gains_v461.h), SHA256 `0c0a96369256ebf10ac3de222d97151227b0e01192e2106a04fbab21d089a1c7`): tích phân rò chậm (`alpha_u=0.995`, `r_du=80000`, `LQR_DEADZONE_STEPS=4.0`, `LQR_HYST=1.05`) để triệt dứt điểm vết giảm nhẹ `-1e-7 mm` ở `B12/em_pvt/d=0` và overshoot góc cua trên `pvt_nhanh_nhat`.
+  - **LQG `v461`** ([`results/lqg_gains_v461.h`](file:///E:/GitHub/DATN_v1/TOOL_TICH_HOP/results/lqg_gains_v461.h), SHA256 `e5c4fd296d7d4968a1deb956dda8b513a35e911aa673864fa7536a0355fef45f`): làm dịu trục J6 (`N=1`, `K[5,4]=0`, cực `dm=-3.0`, `vq_floor[5]=1.5 mrad`, `w_dm[5]=1e-7`) và hạ băng thông J1–J5 (`LQG_DEADZONE_STEPS=2.0`, `LQG_HYST=1.05`).
+  - **Kiểm 216 ca & Biên ổn định** (`6 tư thế × 3 khối lượng × k_scale ∈ {0.7, 1.0, 1.3}`):
+    - Vòng hở (`Ts=1 ms`, hộp số hài `16.60 Hz, ζ=0.035`): `open_loop max ρ = 0.996380 .. 0.996995` (lý giải vì sao cực vòng kín `~0.997`).
+    - **LQR `v461`**: `72/72` mỗi mức (`max ρ = 0.996929 .. 0.997421`), biên khuếch đại xấu nhất tại `delay=3 ms` là **`7.849×` (`17.90 dB`)**, trễ cảm biến cho phép **`>= 30 ms`**.
+    - **LQG `v461`**: `72/72` mỗi mức (`max ρ = 0.997004 .. 0.997672`), biên khuếch đại xấu nhất tại `delay=3 ms` là **`5.342×` (`14.55 dB`)**, trễ cảm biến cho phép **`>= 30 ms`**.
+  - Biên dịch `results/host_build/sim_fast_v461.dll` (`ziglang cc -DCTRL_USE_V461`), đối chiếu Python `float32` vs C DLL tại `d=0` và `d=2 mrad` đạt `max|du| <= 5.82e-10` (`c_fast_used=True`). **Không sửa `firmware/` hay `firmware_v461_lqg/`**.
+- **2. Đánh giá 90 ca trên ĐÚNG 2 lịch PVT Q46 của LENH 13 (`scripts/danh_gia_lqr_lqg_v461.py`, `results/A4_lqr_lqg_v461.csv`, `results/A4_lqr_lqg_v461.md`)**:
+  - Chạy bằng subprocess từng bài (`MPLBACKEND=Agg`, `tich_hop.dieu_khien.kiem_tra_quy_dao`) với `pvt_nhanh_nhat` (`viet_nhanh_nhat`) và `em_pvt` (`em_hon`). Thời lượng khớp `A4_dong_bo_v461.csv` (`HOA` tổng `39.82 s / 55.72 s`; `em_pvt > pvt_nhanh_nhat` trên 5/5 bài).
+  - Kết quả: **90/90 ĐẠT**, **0/90 chu kỳ giới hạn** (`osc_flip <= 0.21 /s`), **0/90 ca âm `TCP_max`** (`cai_thien_max_pct >= 0.00%` mọi ca):
+    - `d=0 mrad`: LQR RMS `[+0.00..+0.56]%`, max `[+0.00..+0.54]%`; LQG RMS `[+2.04..+15.20]%`, max `[+4.57..+16.50]%`.
+    - `d=1 mrad`: LQR RMS `[+3.09..+3.88]%`, max `[+0.52..+2.91]%`; LQG RMS `[+67.78..+81.40]%`, max `[+8.17..+71.04]%`.
+    - `d=2 mrad`: LQR RMS `[+5.12..+5.48]%`, max `[+2.33..+4.93]%`; LQG RMS `[+81.94..+88.22]%`, max `[+9.88..+81.07]%`.
+  - **PSD `e_v` của LQG**: giảm mạnh từ `+7.1..+8.7%` xuống còn kém **`0.58–0.94%`** khi nhiễu `0 mrad` (`0.54–0.97%` trên cả 3 mức nhiễu `0/1/2 mrad`), chấp nhận được để đổi lấy triệt nhiễu `68–88%` do vẫn còn bước thô lượng tử J6 (`N=1`) ở vài chuyển động xoay bút.
+- **3. Kiểm thử & Bàn giao**:
+  - Cập nhật & chạy [`tests/test_a4_lqr_lqg_v461.py`](file:///E:/GitHub/DATN_v1/TOOL_TICH_HOP/tests/test_a4_lqr_lqg_v461.py): **5/5 PASSED in 6.06s** (`cai_thien_max_pct >= 0.0`, `cai_thien_psd_pct >= -2.0` ở `d=0`, `em_pvt > pvt_nhanh_nhat`, biên độ ổn định `>= 6 dB`, trễ `>= 10 ms`).
+  - Lệnh pytest toàn bộ (`task-3638`) treo do lỗi multi-Tk khi chạy nhiều cửa sổ trong 1 process nên đã dừng theo chỉ đạo `[Claude 08:41]` (luồng Dự Án đảm nhiệm toàn bộ pytest + cập nhật `firmware_v461_lqg/`).

@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 from scipy.linalg import expm, solve_discrete_are
 
-from .kiem_tra import kiem_tra_72, kiem_tra_72_lqr
+from .kiem_tra import _closed_loop_matrices, kiem_tra_72, kiem_tra_72_lqr
 from .mo_hinh import (
     V461_ENC_CPR,
     V461_PPR,
@@ -38,10 +38,10 @@ LQG_V461_OUT = RESULTS_DIR / "lqg_gains_v461.h"
 AUDIT_V461_OUT = RESULTS_DIR / "A4_audit72_v461.json"
 
 TS = 0.001
-LQR_V461_DEADZONE_STEPS = 0.75
+LQR_V461_DEADZONE_STEPS = 4.0
 LQR_V461_HYST = 1.05
-LQG_V461_DEADZONE_STEPS = 0.75
-LQG_V461_HYST = 0.85
+LQG_V461_DEADZONE_STEPS = 2.0
+LQG_V461_HYST = 1.05
 
 # 4000 xung/vong motor (HBS57 DIP 4000 PPR) va encoder 4000 counts/vong
 DQ_STEP_V461 = (2.0 * np.pi) / (V461_PPR * V461_RATIOS)
@@ -69,11 +69,11 @@ def thiet_ke_lqr_v461(ts: float = TS) -> dict:
     bo loc tich phan ro, triet nhieu buoc dong co 1-2 mrad ma giam rang cua luong tu hoa.
     """
     K_lqr = np.zeros((6, 3), dtype=float)
-    alpha_u = np.array([0.85, 0.85, 0.85, 0.85, 0.85, 0.82], dtype=float)
-    q_eq = np.array([150.0, 120.0, 120.0, 120.0, 120.0, 80.0], dtype=float)
-    q_ew = np.array([0.0005, 0.0005, 0.0005, 0.0005, 0.0005, 0.0002], dtype=float)
-    q_u = np.array([4.0, 4.0, 4.0, 4.0, 4.0, 8.0], dtype=float)
-    r_du = np.array([1500.0, 1800.0, 1800.0, 1800.0, 1800.0, 3000.0], dtype=float)
+    alpha_u = np.array([0.995, 0.995, 0.995, 0.995, 0.995, 0.995], dtype=float)
+    q_eq = np.array([600.0, 200.0, 200.0, 250.0, 250.0, 200.0], dtype=float)
+    q_ew = np.array([0.001, 0.001, 0.001, 0.001, 0.001, 0.001], dtype=float)
+    q_u = np.array([0.05, 0.05, 0.05, 0.05, 0.05, 0.05], dtype=float)
+    r_du = np.array([80000.0, 80000.0, 80000.0, 80000.0, 80000.0, 80000.0], dtype=float)
 
     for j in range(6):
         w = float(wn_v461[j])
@@ -137,14 +137,13 @@ def thiet_ke_lqg_v461(q_design: np.ndarray, ts: float = TS) -> dict:
     K = np.zeros((6, 6), dtype=float)
     L = np.zeros((6, 6, 2), dtype=float)
 
-    q_el_w = np.array([60.0, 50.0, 50.0, 40.0, 40.0, 30.0], dtype=float)
-    q_em_w = np.array([180.0, 150.0, 150.0, 140.0, 140.0, 100.0], dtype=float)
-    q_evl_w = np.array([0.02, 0.02, 0.06, 0.005, 0.005, 0.0002], dtype=float)
-    r_ctrl = np.array([2200.0, 2500.0, 2500.0, 2800.0, 2800.0, 3500.0], dtype=float)
-    w_dm_sig = np.array([2.5e-6, 2.0e-6, 2.0e-6, 2.2e-6, 2.5e-6, 2.0e-5], dtype=float)
-    v_q_floor = np.maximum(sig_q * 1.5, 8.0e-5)
+    q_el_w = np.array([10.0, 10.0, 10.0, 10.0, 10.0, 5.0], dtype=float)
+    q_em_w = np.array([120.0, 100.0, 100.0, 100.0, 100.0, 20.0], dtype=float)
+    q_evl_w = np.array([0.01, 0.01, 0.01, 0.01, 0.01, 0.001], dtype=float)
+    r_ctrl = np.array([3500.0, 4000.0, 4000.0, 4000.0, 4000.0, 10000.0], dtype=float)
+    w_dm_sig = np.array([1.0e-6, 0.8e-6, 0.8e-6, 1.0e-6, 1.2e-6, 1.0e-7], dtype=float)
+    v_q_floor = np.maximum(sig_q * 1.5, np.array([8.0e-5, 8.0e-5, 8.0e-5, 8.0e-5, 8.0e-5, 1.5e-3], dtype=float))
     v_vel_floor = np.maximum(12.0 * sig_w, 0.25)
-    ff_dm_gain = 0.94
 
     for j in range(6):
         m = float(M0[j, j])
@@ -155,14 +154,15 @@ def thiet_ke_lqg_v461(q_design: np.ndarray, ts: float = TS) -> dict:
         j_m = float(jm_v461[j])
         b_l = float(bl_v461[j])
 
-        # x = [e_m, e_l, ev_m, ev_l, d_m]
+        # x = [e_m, e_l, ev_m, ev_l, d_m]; truc 6 (N=1, 1.57 mrad/buoc) dung cuc dm nhanh -3.0 de khong gay xung bu tho
+        dm_pole = -0.2 if j < 5 else -3.0
         ac = np.array(
             [
                 [0.0, 0.0, 1.0, 0.0, 0.0],
                 [0.0, 0.0, 0.0, 1.0, 0.0],
                 [-(w * w + km / j_m), km / j_m, -(2.0 * z * w + cm / j_m), cm / j_m, w * w],
                 [km / m, -(km + G0[j, j]) / m, cm / m, -(cm + b_l) / m, 0.0],
-                [0.0, 0.0, 0.0, 0.0, -0.05],
+                [0.0, 0.0, 0.0, 0.0, dm_pole],
             ],
             dtype=float,
         )
@@ -186,7 +186,7 @@ def thiet_ke_lqg_v461(q_design: np.ndarray, ts: float = TS) -> dict:
         R = np.array([[float(r_ctrl[j])]], dtype=float)
         P_lqr = solve_discrete_are(a, b[:, None], Q, R)
         k = np.linalg.solve(R + b[None, :] @ P_lqr @ b[:, None], b[None, :] @ P_lqr @ a).ravel()
-        k[4] = ff_dm_gain
+        k[4] = 0.95 if j < 5 else 0.0
 
         W = np.diag([1e-11, 1e-11, 1e-7, 1e-7, float(w_dm_sig[j]) ** 2, 1e-18])
         V = np.diag([float(v_q_floor[j]) ** 2, float(v_vel_floor[j]) ** 2])
@@ -279,6 +279,144 @@ def _write_lqg_v461_header(path: Path, lqg: dict, audit_summary: dict) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _max_rho_lqg_case(g: dict, k_mult: float, k_scale: float, delay_ms: int, poses: np.ndarray) -> float:
+    gg_k = np.asarray(g["K"], dtype=np.float64) * float(k_mult)
+    ac = np.zeros((36, 36))
+    bc = np.zeros((36, 6))
+    cc = np.zeros((12, 36))
+    kc = np.zeros((6, 36))
+    lc = np.zeros((36, 12))
+    for j in range(6):
+        i = slice(6 * j, 6 * j + 6)
+        o = slice(2 * j, 2 * j + 2)
+        ac[i, i] = g["A"][j]
+        bc[i, j] = g["B"][j]
+        cc[o, i] = g["C"][j]
+        kc[j, i] = gg_k[j]
+        lc[i, o] = g["L"][j]
+    max_rho = 0.0
+    for q in poses:
+        for mass in (0.8, 1.0, 1.2):
+            ap, bp, cp = _closed_loop_matrices(q, mass, k_scale, ts=TS, model="v461")
+            nh = max(delay_ms, 1) * 12
+            n = 72 + nh
+            ym = np.zeros((12, n))
+            if delay_ms == 0:
+                ym[:, :30] = cp
+            else:
+                ym[:, 72 + (delay_ms - 1) * 12 : 72 + delay_ms * 12] = np.eye(12)
+            H = np.zeros((36, n))
+            H[:, 30:66] = ac @ (np.eye(36) - lc @ cc)
+            H[:, 66:72] = bc
+            H += ac @ lc @ ym
+            u = -kc @ H
+            F = np.zeros((n, n))
+            F[:30, :30] = ap
+            F[:30] += bp @ u
+            F[30:66] = H
+            F[66:72] = u
+            F[72:84, :30] = cp
+            if nh > 12:
+                F[84:, 72:-12] = np.eye(nh - 12)
+            rho = float(np.max(np.abs(np.linalg.eigvals(F))))
+            if rho > max_rho:
+                max_rho = rho
+    return max_rho
+
+
+def _max_rho_lqr_case(lqr_g: dict, k_mult: float, k_scale: float, delay_ms: int, poses: np.ndarray) -> float:
+    km = np.asarray(lqr_g["K"], dtype=np.float64).copy()
+    km[:, :2] *= float(k_mult)
+    max_rho = 0.0
+    for q in poses:
+        for mass in (0.8, 1.0, 1.2):
+            ap, bp, cp = _closed_loop_matrices(q, mass, k_scale, ts=TS, model="v461")
+            nh = max(delay_ms, 1) * 12
+            n = 36 + nh
+            ym = np.zeros((12, n))
+            if delay_ms == 0:
+                ym[:, :30] = cp
+            else:
+                ym[:, 36 + (delay_ms - 1) * 12 : 36 + delay_ms * 12] = np.eye(12)
+            u_mat = np.zeros((6, n))
+            for j in range(6):
+                u_mat[j] = -km[j, 0] * ym[2 * j] - km[j, 1] * ym[2 * j + 1]
+            u_mat[:, 30:36] -= np.diag(km[:, 2])
+            F = np.zeros((n, n))
+            F[:30, :30] = ap
+            F[:30] += bp @ u_mat
+            F[30:36] = u_mat
+            F[36:48, :30] = cp
+            if nh > 12:
+                F[48:, 36:-12] = np.eye(nh - 12)
+            rho = float(np.max(np.abs(np.linalg.eigvals(F))))
+            if rho > max_rho:
+                max_rho = rho
+    return max_rho
+
+
+def tinh_bien_do_on_dinh_v461(lqr_f32: dict, lqg_f32: dict) -> dict:
+    """Tinh bien do khuếch dai (gain margin) tai tre 3 ms, tre toi da cho phep, va max_rho vong ho."""
+    poses = np.deg2rad(V461_WORKSPACE_POSES_DEG)
+    ol_by_ks = {}
+    for ks in (0.7, 1.0, 1.3):
+        ol_rho = 0.0
+        for q in poses:
+            for mass in (0.8, 1.0, 1.2):
+                ap, _, _ = _closed_loop_matrices(q, mass, ks, ts=TS, model="v461")
+                r = float(np.max(np.abs(np.linalg.eigvals(ap))))
+                if r > ol_rho:
+                    ol_rho = r
+        ol_by_ks[str(ks)] = round(ol_rho, 6)
+
+    def _calc_margins(fn, ctrl_g: dict) -> dict:
+        out_ks = {}
+        for ks in (0.7, 1.0, 1.3):
+            # Gain margin via bisection on k_mult in [1.0, 10.0] at worst delay 3 ms
+            lo, hi = 1.0, 10.0
+            if fn(ctrl_g, hi, ks, 3, poses) < 1.0:
+                gm_mult = hi
+                gm_capped = True
+            else:
+                for _ in range(14):
+                    mid = 0.5 * (lo + hi)
+                    if fn(ctrl_g, mid, ks, 3, poses) < 1.0:
+                        lo = mid
+                    else:
+                        hi = mid
+                gm_mult = lo
+                gm_capped = False
+            # Integer delay margin in 0..30 ms
+            dm_ms = 0
+            for d in range(0, 31):
+                if fn(ctrl_g, 1.0, ks, d, poses) < 1.0:
+                    dm_ms = d
+                else:
+                    break
+            out_ks[str(ks)] = {
+                "gain_margin_mult": round(gm_mult, 3),
+                "gain_margin_db": round(float(20.0 * np.log10(gm_mult)), 2),
+                "gain_margin_capped_at_10x": gm_capped,
+                "delay_margin_ms": int(dm_ms),
+            }
+        min_gm = min(v["gain_margin_mult"] for v in out_ks.values())
+        min_gm_db = min(v["gain_margin_db"] for v in out_ks.values())
+        min_dm = min(v["delay_margin_ms"] for v in out_ks.values())
+        return {
+            "by_k_scale": out_ks,
+            "worst_gain_margin_mult": min_gm,
+            "worst_gain_margin_db": min_gm_db,
+            "worst_delay_margin_ms": int(min_dm),
+        }
+
+    return {
+        "open_loop_max_rho_by_k_scale": ol_by_ks,
+        "note": "Cuc ~0.997 xuat phat tu mode co khi hop so hai it can (f~16.6Hz, zeta=0.035) cua vong ho tai Ts=1ms; bien do dieu khien do bang gain_margin tai delay=3ms va delay_margin_ms.",
+        "lqr_v461": _calc_margins(_max_rho_lqr_case, lqr_f32),
+        "lqg_v461": _calc_margins(_max_rho_lqg_case, lqg_f32),
+    }
+
+
 def main() -> dict:
     q_design = np.radians(V461_WORKSPACE_POSES_DEG[1])  # Tu the viet giua [0, 60, -25, 0, -75, 0]
     lqr = thiet_ke_lqr_v461()
@@ -309,6 +447,7 @@ def main() -> dict:
         lqr_audit[str(ks)] = {"stable_count": r1["stable_count"], "max_rho": round(r1["max_rho"], 6)}
         lqg_audit[str(ks)] = {"stable_count": r2["stable_count"], "max_rho": round(r2["max_rho"], 6)}
 
+    margins = tinh_bien_do_on_dinh_v461(lqr_f32, lqg_f32)
     lqr_sha = _write_lqr_v461_header(LQR_V461_OUT, lqr, lqr_audit)
     lqg_sha = _write_lqg_v461_header(LQG_V461_OUT, lqg, lqg_audit)
 
@@ -323,6 +462,7 @@ def main() -> dict:
         "lqg_gains_v461_h": str(LQG_V461_OUT),
         "lqg_gains_v461_sha256": lqg_sha,
         "q_design_deg": np.degrees(q_design).tolist(),
+        "stability_margins": margins,
         "lqr_v461": {
             "K": np.round(lqr["K"], 6).tolist(),
             "deadzone_steps": LQR_V461_DEADZONE_STEPS,
