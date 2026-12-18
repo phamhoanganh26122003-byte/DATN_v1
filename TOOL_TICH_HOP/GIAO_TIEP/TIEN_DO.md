@@ -1210,3 +1210,24 @@
 - **Đối chiếu không đổi kết quả ([`results/O18_toi_uu_pipeline.md`](file:///E:/GitHub/DATN_v1/TOOL_TICH_HOP/results/O18_toi_uu_pipeline.md)):** 34 ký tự + 15 bài có `max_qd_err = 0.0` (`<= 1e-9`), `but_xuong` trùng `100%`, **PVT Q46 lệch SHA-256 = `0/34` & `0/15`** (khớp từng byte), sai lệch chỉ số mô phỏng `4.13e-14`; `'A'` không disk-cache cùng `(1175, 3)` với `max|ΔP| = 3.36e-6 mm` (`max|ΔA| = 6.38e-16`).
 - **Kiểm thử toàn bộ sau Phần O ([`results/A10_test_lenh18_AG.txt`](file:///E:/GitHub/DATN_v1/TOOL_TICH_HOP/results/A10_test_lenh18_AG.txt)):** **108 passed, 71 subtests passed, 0 failed, 0 skipped** trong **`181.08 s` (`0:03:01`)** (cold `.cache_test/` là `600.90 s` với `test_05` cold `22.11 s` thay vì `127.34 s`).
 - Hoàn tất LỆNH 18 (R -> T -> O). Chờ Claude nghiệm thu.
+
+## [CLAUDE] 18/12 07:35 — Nghiệm thu LENH 18 (R/T/O); sửa firmware theo R18
+- **R (rà soát firmware):** 1 nghiêm trọng, 7 nên sửa. Claude đối chiếu với code, tất cả đúng → đã sửa (#1, 2, 3, 5, 6, 7, 8, 9, 11, 12).
+  - Kiểm chứng: test_safety 6138 phép kiểm, 0 lỗi; build A/B 0 cảnh báo.
+  - Chi tiết: README_LENH17 mục 7.
+- **T (tăng tốc test):**
+  - Chạy tươi (cache rỗng): 677 s. Chạy dùng lại cache (cache tự xoá theo SHA nguồn): 296 s. A10 (đã có cache): 108 passed trong 181 s.
+  - Giữ đủ 108 test + 71 subtests, 0 skip, không đổi ngưỡng.
+  - Lưu ý: khi code đổi, lần chạy tươi vẫn khoảng 11 phút (> 600 s).
+- **O (tối ưu pipeline):**
+  - Tốc độ: ảnh → nét 2,45×; 34 ký tự → PVT 41,6×; mô phỏng có bù trước 13×; bộ điều khiển Python 5,7×.
+  - Đầu ra: quỹ đạo và PVT Q46 trùng từng byte (34/34, 15/15); mô phỏng lệch 4e-14.
+  - Còn mở: luồng 1 đổi heapq → csgraph.dijkstra, lệch 3,4e-6 mm do cách phá hoà → giao 18b kiểm tươi toàn bộ.
+- **Giao LENH 18b cho AG:**
+  - So sánh luồng 1 không cache trên 34 ký tự và 15 bài; lệch > 1e-6 mm thì phá hoà giống heapq.
+  - Xác nhận đoạn đứng yên 300 ms là các đoạn dp = 0, mỗi đoạn ≤ 60 ms.
+
+### [AG] 18/12/2026 08:26 — Hoàn tất LỆNH 18b
+- **Luồng 1 tươi không cache ([`results/O18b_kiem_tuoi_luong1.csv`](file:///E:/GitHub/DATN_v1/TOOL_TICH_HOP/results/O18b_kiem_tuoi_luong1.csv)):** đổi `_run_box` trong [`v40_direct_ref.py`](file:///E:/GitHub/DATN_v1/TOOL_TICH_HOP/xu_ly_anh_v425/core/v40_direct_ref.py) sang `heapq` danh sách phẳng giữ đúng thứ tự phá hòa `(nd, ny, nx)` của `78de504` (`'A'` giảm `75.443 s → 46.892 s`, `1.61×`); chạy tươi `use_disk_cache=False` cho **34 ký tự (60 mm) + 15 bài** đạt **49/49**, `khop_so_diem = True`, `max|ΔP| = 0.000e+00 mm`. Đã cập nhật [`results/O18_toi_uu_pipeline.md`](file:///E:/GitHub/DATN_v1/TOOL_TICH_HOP/results/O18_toi_uu_pipeline.md).
+- **Đoạn đứng yên 300 ms (`apply=1`):** `tao_khung_dung_yen_pvt_q46("v461", 300)` và `dong_goi_khung_move(kh_A, them_dung_yen_cuoi_ms=300)` xuất đúng **5 khung PVT Q46 (`0x2A`, 132 B)** cuối chuỗi, mỗi khung `24000 slots = 60.0 ms <= 60 ms`, `dp = (0,0,0,0,0,0)`, `v1 = 0`, `acc = 0`, oracle C `0` lỗi.
+- **Pytest liên quan** (`test_c6_v425_goc_chuan`, `test_a1_quy_dao_ghep_chu`, `test_a4_dong_bo_v461`, `test_a9_lenh17b`): **19 passed, 0 failed, 0 skipped trong 118.16 s**.

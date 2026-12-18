@@ -18,8 +18,6 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 from scipy.ndimage import distance_transform_edt, gaussian_filter1d
-from scipy.sparse import csr_matrix
-from scipy.sparse.csgraph import dijkstra as _csgraph_dijkstra
 from scipy.spatial import cKDTree
 
 from .skeleton_path import center_in_section, optimize_widths_knots
@@ -78,62 +76,48 @@ def _shortest_path_in_ink(
         sh, sw = sub_ink.shape
         sx, sy = x0 - bx0, y0 - by0
         gx, gy = x1 - bx0, y1 - by0
-        ink_ys, ink_xs = np.nonzero(sub_ink)
-        n_ink = len(ink_ys)
-        if n_ink == 0:
-            return None
-        ink_id = np.full((sh, sw), -1, dtype=np.int32)
-        ink_id[ink_ys, ink_xs] = np.arange(n_ink, dtype=np.int32)
-        src_node = int(ink_id[sy, sx])
-        dst_node = int(ink_id[gy, gx])
-        if src_node < 0 or dst_node < 0:
-            return None
-
-        cost_px = 1.0 / np.power(np.maximum(sub_d, 0.5), 0.60)
-        nbrs = (
-            (-1, 0, 1.0), (1, 0, 1.0), (0, -1, 1.0), (0, 1, 1.0),
-            (-1, -1, 1.4142), (-1, 1, 1.4142), (1, -1, 1.4142), (1, 1, 1.4142),
-        )
-        rows_l = []
-        cols_l = []
-        w_l = []
-        for dy, dx, step_w in nbrs:
-            r0 = 0 if dy >= 0 else -dy
-            r1 = sh - dy if dy > 0 else sh
-            c0 = 0 if dx >= 0 else -dx
-            c1 = sw - dx if dx > 0 else sw
-            if r1 <= r0 or c1 <= c0:
-                continue
-            u = ink_id[r0:r1, c0:c1]
-            v = ink_id[r0 + dy:r1 + dy, c0 + dx:c1 + dx]
-            m = (u >= 0) & (v >= 0)
-            if np.any(m):
-                rows_l.append(u[m])
-                cols_l.append(v[m])
-                w_l.append(step_w * cost_px[r0 + dy:r1 + dy, c0 + dx:c1 + dx][m])
-        if not rows_l:
-            return None
-        graph = csr_matrix(
-            (np.concatenate(w_l), (np.concatenate(rows_l), np.concatenate(cols_l))),
-            shape=(n_ink, n_ink),
-        )
-        dist_arr, pred = _csgraph_dijkstra(graph, directed=True, indices=src_node, return_predecessors=True)
-        if not np.isfinite(dist_arr[dst_node]) or pred[dst_node] < 0:
-            return None
-
-        pts = []
-        cur = dst_node
-        xs_l = ink_xs.tolist()
-        ys_l = ink_ys.tolist()
-        pred_l = pred.tolist()
-        inv_ppm = 1.0 / ppm
-        while True:
-            pts.append(((xs_l[cur] + bx0) * inv_ppm, (ys_l[cur] + by0) * inv_ppm))
-            if cur == src_node:
+        ink_l = sub_ink.ravel().tolist()
+        cost_l = (1.0 / np.power(np.maximum(sub_d, 0.5), 0.60)).ravel().tolist()
+        total = sh * sw
+        gcost = [1e30] * total
+        parent = [-1] * total
+        gcost[sy * sw + sx] = 0.0
+        pq: List[Tuple[float, int, int]] = [(0.0, sy, sx)]
+        nbrs = ((-1, 0, 1.0), (1, 0, 1.0), (0, -1, 1.0), (0, 1, 1.0),
+                (-1, -1, 1.4142), (-1, 1, 1.4142), (1, -1, 1.4142), (1, 1, 1.4142))
+        heappop = heapq.heappop
+        heappush = heapq.heappush
+        found = False
+        while pq:
+            d_cur, cy, cx = heappop(pq)
+            if cy == gy and cx == gx:
+                found = True
                 break
-            cur = pred_l[cur]
-            if cur < 0:
+            p_idx = cy * sw + cx
+            if d_cur > gcost[p_idx] + 1e-9:
+                continue
+            for dy, dx, step_w in nbrs:
+                ny, nx = cy + dy, cx + dx
+                if 0 <= ny < sh and 0 <= nx < sw:
+                    n_idx = ny * sw + nx
+                    if ink_l[n_idx]:
+                        nd = d_cur + step_w * cost_l[n_idx]
+                        if nd < gcost[n_idx]:
+                            gcost[n_idx] = nd
+                            parent[n_idx] = p_idx
+                            heappush(pq, (nd, ny, nx))
+        if not found:
+            return None
+        pts = []
+        cy, cx = gy, gx
+        while True:
+            pts.append(((cx + bx0) / ppm, (cy + by0) / ppm))
+            if cy == sy and cx == sx:
+                break
+            pi = parent[cy * sw + cx]
+            if pi < 0:
                 return None
+            cy, cx = divmod(pi, sw)
         pts.reverse()
         arr = np.asarray(pts, float)
         arr[0] = p0_mm
