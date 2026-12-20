@@ -296,6 +296,8 @@ class AppTichHop:
         self.var_plan_mode = tk.StringVar(value=self.PLAN_FAST_LABEL)
         self.var_bu_truoc = tk.BooleanVar(value=False)
         self.var_excel_theo_lap_lich = tk.BooleanVar(value=True)
+        # 20/12 Claude: Excel = chuoi tu the dau but theo thoi gian thuc 10 ms (thay du lieu cu), mac dinh BAT
+        self.var_excel_thoi_gian_thuc = tk.BooleanVar(value=True)
         self.var_view_frame = tk.StringVar(value="reading")
         self.var_ket_luan = tk.StringVar(
             value="Sẵn sàng: Bấm 'Chạy kiểm tra đầy đủ' để kiểm từ Bước 2 đến Bước 4 (không ghi Excel trung gian)."
@@ -314,6 +316,13 @@ class AppTichHop:
         self.var_gains_info = tk.StringVar(value="")
         self.var_sim_dung_lich = tk.BooleanVar(value=True)
         self.var_sim_bu_truoc = tk.BooleanVar(value=False)
+        self.var_ilc = tk.BooleanVar(value=False)
+        self.var_ilc_info = tk.StringVar(value="")
+        # 20/12 Claude: LQG ghep 6 khop (chi phan hoi 6 encoder) + do rung encoder 5-40 Hz
+        self.var_lqg_ghep = tk.BooleanVar(value=True)
+        self.var_rung_encoder_info = tk.StringVar(value="")
+        self._lqg_ghep_tk = None
+        self._ilc_fit = {}
         self.var_sim_tau_lqg = tk.BooleanVar(value=False)
         self.var_sim_joint = tk.StringVar(value="J2")
 
@@ -375,16 +384,19 @@ class AppTichHop:
         self.tab_dieu_khien = ttk.Frame(self.notebook, padding=8)
         self.tab_lqr = ttk.Frame(self.notebook, padding=6)
         self.tab_thuc_nghiem = ttk.Frame(self.notebook, padding=6)
+        self.tab_bang_stm32 = ttk.Frame(self.notebook, padding=8)
 
         self.notebook.add(self.tab_ghep, text="1. Ghép chữ")
         self.notebook.add(self.tab_dieu_khien, text="2. Điều khiển")
         self.notebook.add(self.tab_lqr, text="3. LQR/LQG")
         self.notebook.add(self.tab_thuc_nghiem, text="4. Thực nghiệm")
+        self.notebook.add(self.tab_bang_stm32, text="5. Bảng STM32 đầy đủ")
 
         self._build_tab_ghep_chu()
         self._build_tab_dieu_khien()
         self._build_tab_lqr_lqg()
         self._build_tab_thuc_nghiem()
+        self._build_tab_bang_stm32()
         self._attach_tab3_tooltips()
 
     def _attach_tab3_tooltips(self) -> None:
@@ -422,6 +434,144 @@ class AppTichHop:
                 _walk(ch)
 
         _walk(self.tab_lqr)
+
+    # ------------------------------------------------------------------
+    # Tab 5: Bảng STM32 đầy đủ (C21 — gộp realtime.py vào tool)
+    # ------------------------------------------------------------------
+    def _build_tab_bang_stm32(self) -> None:
+        from tich_hop.bang_stm32_day_du import CAU_HINH, ENV_REALTIME, REALTIME_MAY_V461, tim_realtime
+
+        self.bang_stm32 = None
+        self.var_bang_nguon = tk.StringVar(value="")
+        self.var_bang_trang_thai = tk.StringVar(value="Bảng chưa mở.")
+        top = ttk.LabelFrame(self.tab_bang_stm32, text="Bảng điều khiển STM32 đầy đủ (realtime.py) trong cùng tool", padding=8)
+        top.pack(fill=tk.X)
+        ttk.Label(
+            top,
+            text=(
+                "Mở nguyên bảng realtime.py (bảng góc khớp, đồ thị telemetry, cửa sổ tổng hợp, khóa chuyển động v8...) "
+                "trong cửa sổ con của tool. Quỹ đạo Tab 1 đưa thẳng sang bảng, đi qua đủ các bước kiểm gốc của bảng.\n"
+                f"Nguồn ưu tiên: biến {ENV_REALTIME} → {CAU_HINH.name} → {REALTIME_MAY_V461} → bản repo (v460 cũ, khóa COM).\n"
+                "Một cổng COM, một chủ: khi bảng mở, Tab 2/4 không kết nối COM thật được, và ngược lại."
+            ),
+            wraplength=1100,
+            justify=tk.LEFT,
+        ).pack(anchor=tk.W)
+        ttk.Label(top, textvariable=self.var_bang_nguon, foreground="#1F4E79", wraplength=1100, justify=tk.LEFT).pack(anchor=tk.W, pady=(6, 0))
+        row = ttk.Frame(top)
+        row.pack(anchor=tk.W, pady=(6, 0))
+        self.btn_bang_mo = ttk.Button(row, text="Mở bảng STM32 đầy đủ", style="Primary.TButton", command=self.on_mo_bang_stm32)
+        self.btn_bang_mo.pack(side=tk.LEFT, padx=(0, 6))
+        self.btn_bang_dua = ttk.Button(row, text="Đưa quỹ đạo hiện tại sang bảng", command=self.on_dua_quy_dao_sang_bang)
+        self.btn_bang_dua.pack(side=tk.LEFT, padx=6)
+        self.btn_bang_dong = ttk.Button(row, text="Đóng bảng", command=self.on_dong_bang_stm32)
+        self.btn_bang_dong.pack(side=tk.LEFT, padx=6)
+        b_chon = ttk.Button(row, text="Chọn realtime.py...", command=self.on_chon_realtime_py)
+        b_chon.pack(side=tk.LEFT, padx=6)
+        self._add_tooltip(self.btn_bang_mo, "Mở bảng realtime.py trong cửa sổ con. Bản không phải v461 bị khóa COM thật.")
+        self._add_tooltip(self.btn_bang_dua, "Đưa quỹ đạo Tab 1 sang bảng (qua cổng RPY + hàm nạp gốc của bảng), không cần xuất/nạp Excel tay.")
+        self._add_tooltip(self.btn_bang_dong, "Đóng bảng và ngắt COM của bảng nếu đang kết nối.")
+        self._add_tooltip(b_chon, "Chọn đường dẫn realtime.py v461 (lưu vào configs/bang_stm32.json).")
+        ttk.Label(top, textvariable=self.var_bang_trang_thai, wraplength=1100, justify=tk.LEFT).pack(anchor=tk.W, pady=(6, 0))
+        try:
+            n = tim_realtime()
+            self.var_bang_nguon.set(f"Sẽ mở: {n.path} | phiên bản: {n.phien_ban} | {n.ghi_chu}")
+        except Exception as exc:
+            self.var_bang_nguon.set(f"Không tìm thấy realtime.py: {exc}")
+
+        def _dong_app() -> None:
+            try:
+                self.on_dong_bang_stm32()  # ngắt COM của bảng trước khi thoát
+            finally:
+                try:
+                    if self.ctl.connected:
+                        self.ctl.ngat_ket_noi()
+                except Exception:
+                    pass
+                self.root.destroy()
+
+        try:
+            self.root.protocol("WM_DELETE_WINDOW", _dong_app)
+        except Exception:
+            pass
+
+    def _bang_stm32_dang_mo(self) -> bool:
+        b = getattr(self, "bang_stm32", None)
+        return b is not None and not b.da_dong
+
+    def on_mo_bang_stm32(self) -> Optional[Any]:
+        from tich_hop.bang_stm32_day_du import BangStm32DayDu, tim_realtime
+
+        if self._bang_stm32_dang_mo():
+            try:
+                self.bang_stm32.win.lift()
+            except Exception:
+                pass
+            return self.bang_stm32
+        if self.ctl.connected and not self.ctl.gia_lap:
+            self._show_error(
+                "Một cổng COM, một chủ",
+                RuntimeError("Tab 2/4 đang kết nối COM thật. Bấm Ngắt ở Tab 2 trước khi mở bảng STM32 đầy đủ."),
+            )
+            return None
+        try:
+            nguon = tim_realtime()
+            self.bang_stm32 = BangStm32DayDu(self.root, nguon, on_dong=self._on_bang_stm32_dong)
+        except Exception as exc:
+            self.bang_stm32 = None
+            self._show_error("Lỗi mở bảng STM32 đầy đủ", exc)
+            return None
+        khoa = "" if nguon.cho_phep_com else " — KHÓA COM THẬT"
+        self.var_bang_trang_thai.set(f"Bảng đang mở ({nguon.phien_ban}{khoa}). {nguon.ghi_chu}")
+        self.var_bang_nguon.set(f"Đang dùng: {nguon.path} | phiên bản: {nguon.phien_ban}")
+        return self.bang_stm32
+
+    def _on_bang_stm32_dong(self) -> None:
+        self.bang_stm32 = None
+        if hasattr(self, "var_bang_trang_thai"):
+            self.var_bang_trang_thai.set("Bảng đã đóng (đã ngắt COM của bảng nếu có).")
+
+    def on_dong_bang_stm32(self) -> None:
+        if self._bang_stm32_dang_mo():
+            self.bang_stm32.dong()
+
+    def on_dua_quy_dao_sang_bang(self) -> Optional[Dict[str, Any]]:
+        try:
+            if self.quy_dao is None and self.on_tao_va_xem() is None:
+                raise RuntimeError("Chưa có quỹ đạo: nhập chữ ở Tab 1 và bấm tạo trước.")
+            assert self.quy_dao is not None
+            bang = self.on_mo_bang_stm32()
+            if bang is None:
+                return None
+            ok_in, vals, _ = self.kiem_tra_dau_vao(cap_nhat_ket_luan=False)
+            spec_xl = self._spec_nguon_hien_tai()
+            res = bang.dua_quy_dao(
+                self.quy_dao,
+                ten=str(self.quy_dao.meta.get("chuoi", "chuoi")),
+                v_max_rps=float(vals["vmax_rps"]) if ok_in else float(max(spec_xl.safe_motor_rps)),
+                a_max_rps2=float(vals["amax_rps2"]) if ok_in else float(max(spec_xl.safe_motor_accel_rps2)),
+                nguon_datn=spec_xl.nguon,
+            )
+            self.var_bang_trang_thai.set(
+                f"Đã đưa chuỗi '{self.quy_dao.meta.get('chuoi', '')}' sang bảng: {res['so_diem_bang']} điểm "
+                f"(file tạm {res['file_tam']}). Kiểm khả thi/lập lịch/ARM thực hiện trong bảng."
+            )
+            return res
+        except Exception as exc:
+            self._show_error("Lỗi đưa quỹ đạo sang bảng", exc)
+            return None
+
+    def on_chon_realtime_py(self) -> None:
+        import json as _json
+        from tich_hop.bang_stm32_day_du import CAU_HINH, tim_realtime
+
+        fn = filedialog.askopenfilename(title="Chọn realtime.py (bản v461 chạy robot thật)", filetypes=[("Python", "realtime.py"), ("Python", "*.py")])
+        if not fn:
+            return
+        CAU_HINH.parent.mkdir(parents=True, exist_ok=True)
+        CAU_HINH.write_text(_json.dumps({"realtime_py": fn}, ensure_ascii=False, indent=2), encoding="utf-8")
+        n = tim_realtime()
+        self.var_bang_nguon.set(f"Sẽ mở: {n.path} | phiên bản: {n.phien_ban} | {n.ghi_chu}")
 
     # ------------------------------------------------------------------
     # Tab 1: Ghép chữ (luồng người mới 5 bước + Nâng cao thu gọn)
@@ -547,7 +697,15 @@ class AppTichHop:
         self.btn_xuat_excel.pack(side=tk.LEFT)
         self._add_tooltip(
             self.btn_xuat_excel,
-            "Xuất quỹ đạo chuỗi hiện tại (1 file .xlsx) hoặc cả bộ 34 ký tự theo cỡ chữ đang nhập (đúng mẫu QUY_DAO 7 cột).",
+            "Xuất quỹ đạo chuỗi hiện tại (1 file .xlsx) hoặc cả bộ 34 ký tự theo cỡ chữ đang nhập (đúng mẫu QUY_DAO 7 cột). "
+            "Mỗi file được đọc lại và kiểm roll/pitch/yaw = hướng đầu bút trước khi báo ĐẠT.",
+        )
+        self.btn_kiem_rpy = ttk.Button(hero_row, text="Kiểm RPY đầu bút...", command=self.on_kiem_rpy_file)
+        self.btn_kiem_rpy.pack(side=tk.LEFT, padx=(4, 0))
+        self._add_tooltip(
+            self.btn_kiem_rpy,
+            "Chọn file Excel (QUY_DAO + KHOP) bất kỳ: tính lại tư thế đầu bút từ góc khớp bằng FK chuẩn (DH v461, "
+            "đầu bút = khung 6, trục bút +Z6) và so với x y z rx ry rz trong file. Quy ước R = Rz(rz)·Ry(ry)·Rx(rx).",
         )
 
         grp_btn = ttk.Frame(left)
@@ -711,6 +869,17 @@ class AppTichHop:
             variable=self.var_excel_theo_lap_lich,
         )
         self.chk_excel_lap_lich.grid(row=13, column=0, columnspan=2, sticky=tk.W, pady=(2, 0))
+        self.chk_excel_tgt = ttk.Checkbutton(
+            self.frm_adv_body,
+            text="Xuất Excel theo thời gian thực 10 ms (tư thế đầu bút, có sheet KHOP)",
+            variable=self.var_excel_thoi_gian_thuc,
+        )
+        self.chk_excel_tgt.grid(row=14, column=0, columnspan=2, sticky=tk.W, pady=(2, 0))
+        self._add_tooltip(
+            self.chk_excel_tgt,
+            "Mỗi dòng 10 ms = FK v461 của khớp nội suy (như firmware MOVE): x y z = ngòi bút, rx ry rz = roll/pitch/yaw khâu cuối. "
+            "Kiểm IK→FK trùng tư thế, trục bút +Z6 hướng xuống, ấn bút ≤ 8 mm trước khi ghi.",
+        )
         self._add_tooltip(
             self.chk_excel_lap_lich,
             "Khi bật, cột thời gian t (cột 7) trong file .xlsx sẽ lấy đúng thời gian chạy thực tế của bộ lập lịch đang chọn; tắt để giữ cột t gốc.",
@@ -1412,7 +1581,7 @@ class AppTichHop:
         grp_mode = ttk.LabelFrame(top, text="Chế độ STM32 (0x30 / 0x31 — v461+LENH15)", padding=6)
         grp_mode.pack(side=tk.LEFT, fill=tk.Y, padx=(0, 6))
 
-        for m, txt in [(0, "0 KHÔNG"), (1, "1 LQR"), (2, "2 LQG")]:
+        for m, txt in [(0, "0 KHÔNG"), (1, "1 LQR"), (2, "2 LQG"), (3, "3 LQG ghép")]:
             ttk.Radiobutton(grp_mode, text=txt, value=m, variable=self.var_ctrl_mode).grid(row=0, column=m, padx=4, sticky=tk.W)
         ttk.Radiobutton(grp_mode, text="0 Quan sát", value=0, variable=self.var_ctrl_ap_dung).grid(row=1, column=0, padx=4, sticky=tk.W)
         self.rb_ctrl_ap_dung_1 = ttk.Radiobutton(
@@ -1526,6 +1695,20 @@ class AppTichHop:
         ttk.Label(grp_sim, textvariable=self.var_gains_info, foreground="#1F4E79", font=("Consolas", 8)).grid(
             row=2, column=0, columnspan=2, sticky=tk.W, pady=(4, 0)
         )
+        ttk.Checkbutton(grp_sim, text="Bù trước học (ILC)", variable=self.var_ilc,
+                        command=self._doi_ilc).grid(row=3, column=0, sticky=tk.W)
+        ttk.Button(grp_sim, text="Học lại từ encoder", command=self._hoc_encoder).grid(
+            row=3, column=1, sticky=tk.W)
+        ttk.Label(grp_sim, text="ILC mặc định TẮT: giảm rung phải do LQR/LQG.",
+                  foreground="#985302").grid(row=3, column=2, columnspan=2, sticky=tk.W)
+        ttk.Checkbutton(grp_sim, text="LQG ghép 6 khớp (mới, chỉ encoder)", variable=self.var_lqg_ghep).grid(
+            row=5, column=0, columnspan=2, sticky=tk.W)
+        ttk.Label(grp_sim, textvariable=self.var_rung_encoder_info, foreground="#14532D").grid(
+            row=6, column=0, columnspan=4, sticky=tk.W)
+        ttk.Button(grp_sim, text="So sánh KHÔNG / LQR / LQG (bảng + đồ thị rung 6 encoder)",
+                   command=self.on_so_sanh_rung).grid(row=5, column=2, columnspan=2, sticky=tk.W)
+        ttk.Label(grp_sim, textvariable=self.var_ilc_info, foreground="#155680").grid(
+            row=4, column=0, columnspan=4, sticky=tk.W)
         pb_box = ttk.Frame(grp_sim)
         pb_box.grid(row=2, column=2, columnspan=2, sticky=tk.E, pady=(4, 0))
         self.pb_lqr = ttk.Progressbar(pb_box, mode="determinate", maximum=100.0, length=100)
@@ -2402,14 +2585,18 @@ class AppTichHop:
             v_max_rps=v_rps,
             a_max_rps2=a_rps2,
             nguon_datn=spec_xl.nguon,
+            thoi_gian_thuc_10ms=bool(self.var_excel_thoi_gian_thuc.get()),
         )
         self._last_excel_export = res
         self._set_step_status(5, "ok")
         mode_msg = f", cột t theo '{mode_t}'" if res.get("che_do_lap_lich_cot_t") else ""
+        krpy = res.get("kiem_rpy_dau_but") or {}
+        rpy_msg = (f" RPY đầu bút ĐẠT: lệch hướng {krpy['lech_huong_deg']:.1e}°, lệch vị trí {krpy['lech_vi_tri_mm']:.1e} mm."
+                   if "lech_huong_deg" in krpy else "")
         self._set_ket_luan(
             "ok",
             f"ĐẠT Bước 5 — Đã xuất Excel chuỗi '{self.quy_dao.meta.get('chuoi', '')}': {dest_path} "
-            f"({res['rows']} dòng{mode_msg}, sai lệch đọc ngược <= {res['max_xyz_mm']:.2e} mm).",
+            f"({res['rows']} dòng{mode_msg}, sai lệch đọc ngược <= {res['max_xyz_mm']:.2e} mm).{rpy_msg}",
         )
         return res
 
@@ -2444,6 +2631,7 @@ class AppTichHop:
             che_do_lap_lich_cot_t=mode_t,
             v_max_rps=float(vals["vmax_rps"]),
             a_max_rps2=float(vals["amax_rps2"]),
+            thoi_gian_thuc_10ms=bool(self.var_excel_thoi_gian_thuc.get()),
         )
         self._last_excel_export = res
         self._set_step_status(5, "ok" if res["ok"] else "fail")
@@ -2491,9 +2679,12 @@ class AppTichHop:
                 if not fn:
                     return None
                 res = self.xuat_excel_chuoi_hien_tai(Path(fn))
+                from tich_hop.kiem_rpy_dau_but import tom_tat as _tt_rpy
+                krpy = res.get("kiem_rpy_dau_but") or {}
                 messagebox.showinfo(
                     "Xuất Excel thành công",
-                    f"Đã xuất file: {res['path']}\nSố dòng: {res['rows']} | Sheet: {res['sheet_name']}\nSai lệch đọc ngược max: {res['max_xyz_mm']:.2e} mm",
+                    f"Đã xuất file: {res['path']}\nSố dòng: {res['rows']} | Sheet: {res['sheet_name']}\nSai lệch đọc ngược max: {res['max_xyz_mm']:.2e} mm"
+                    + (f"\n{_tt_rpy(krpy)}" if krpy else ""),
                 )
                 return res
 
@@ -2515,6 +2706,42 @@ class AppTichHop:
             self._set_step_status(5, "fail")
             self._set_ket_luan("fail", f"KHÔNG ĐẠT Bước 5 (Xuất Excel): {exc}")
             self._show_error("Lỗi Xuất Excel", exc)
+            return None
+
+    def kiem_rpy_file_excel(self, path: Path) -> Dict[str, Any]:
+        """20/12 Claude: kiểm roll/pitch/yaw đầu bút của một file Excel đã có (không sửa file)."""
+        from tich_hop.kiem_rpy_dau_but import kiem_file_excel, tom_tat
+        q = None
+        if self.quy_dao is not None and self.quy_dao.q_deg is not None:
+            q = self.quy_dao.q_deg
+        try:
+            kq = kiem_file_excel(Path(path), nguon_datn=self._spec_nguon_hien_tai().nguon)
+        except Exception:
+            kq = kiem_file_excel(Path(path), q_deg=q, nguon_datn=self._spec_nguon_hien_tai().nguon)
+        if not kq.get("dat") and "lech_huong_deg" not in kq and q is not None:
+            kq = kiem_file_excel(Path(path), q_deg=q, nguon_datn=self._spec_nguon_hien_tai().nguon)
+        self._set_ket_luan("ok" if kq.get("dat") else "fail", f"{Path(path).name}: {tom_tat(kq)}")
+        return kq
+
+    def on_kiem_rpy_file(self) -> Optional[Dict[str, Any]]:
+        try:
+            fn = filedialog.askopenfilename(
+                title="Chọn file Excel quỹ đạo để kiểm roll/pitch/yaw đầu bút",
+                initialdir=str(TOOL_ROOT / "ket_qua"),
+                filetypes=[("Excel Workbook", "*.xlsx")],
+            )
+            if not fn:
+                return None
+            kq = self.kiem_rpy_file_excel(Path(fn))
+            from tich_hop.kiem_rpy_dau_but import tom_tat
+            (messagebox.showinfo if kq.get("dat") else messagebox.showwarning)(
+                "Kiểm roll/pitch/yaw đầu bút",
+                f"{Path(fn).name}\n{tom_tat(kq)}\n\nQuy ước: x y z (mm) trong base robot (Z lên); "
+                "R = Rz(rz)·Ry(ry)·Rx(rx); đầu bút = khung 6, trục bút +Z6.",
+            )
+            return kq
+        except Exception as exc:
+            self._show_error("Lỗi kiểm RPY đầu bút", exc)
             return None
 
     def on_gui_va_chay(self, log_path: Optional[Path] = None, *, confirm: bool = True) -> Optional[Dict[str, Any]]:
@@ -2567,6 +2794,11 @@ class AppTichHop:
     def on_ket_noi(self) -> None:
         try:
             self.ctl.gia_lap = bool(self.var_gia_lap.get())
+            if not self.ctl.gia_lap and self._bang_stm32_dang_mo():
+                raise RuntimeError(
+                    "Bảng STM32 đầy đủ (Tab 5) đang mở và giữ quyền cổng COM. "
+                    "Đóng bảng trước khi kết nối COM thật ở Tab 2/4 (một cổng COM, một chủ)."
+                )
             if self.ctl.gia_lap:
                 self.ctl.ket_noi_gia_lap()
             else:
@@ -2804,7 +3036,132 @@ class AppTichHop:
         ttk.Button(btn_f, text="Đóng", command=win.destroy).pack(side=tk.RIGHT)
         return win
 
-    def on_mo_phong_3_che_do(self) -> Optional[Dict[str, Any]]:
+    def _doi_ilc(self):
+        if self.var_ilc.get():
+            self.var_sim_bu_truoc.set(False)
+        self.var_ilc_info.set("")
+
+    def _hoc_encoder(self):
+        path = filedialog.askopenfilename(
+            title="Log KHÔNG bù từ đầu pha viết (t_us, q_enc_1..6 rad, v_enc_1..6 rad/s)",
+            filetypes=[("CSV encoder", "*.csv")])
+        if path:
+            self.var_ilc.set(True)
+            self._doi_ilc()
+            self.on_mo_phong_3_che_do(encoder_path=path)
+
+    def on_so_sanh_rung(self) -> Optional[Dict[str, Any]]:
+        """20/12 Claude: mo phong cung quy dao o 4 che do KHONG / LQR v461 / LQG v461 / LQG ghep, mo cua so so sanh
+        (bang + do thi rung dau but, rung tung encoder, pho rung) va luu PNG/CSV vao results/so_sanh_rung/."""
+        try:
+            from tich_hop.so_sanh_rung import bang_so_sanh, luu_ket_qua, tinh_so_sanh, ve_hinh
+            if self.quy_dao is None and self.on_tao_va_xem() is None:
+                return None
+            assert self.quy_dao is not None
+            if self.quy_dao.q_deg is None:
+                raise RuntimeError("QuyDao chưa có góc khớp IK hợp lệ để mô phỏng")
+            g_sel, lqr_sel, tag = self._selected_gains_pair()
+            if tag != "v461":
+                raise ValueError("So sánh LQG ghép cần gains v461 (chọn 'v461' ở Tab 3).")
+            use_plan = bool(self.var_sim_dung_lich.get()) and (self.ke_hoach is not None) and self.ke_hoach.ok
+            if use_plan and self.ke_hoach is not None:
+                kh = self.ke_hoach
+                n1, n2, _ = kh.phase_points
+                i0 = max(0, int(n1) - 1) if n2 > 0 else 0
+                i1 = min(kh.n_points, i0 + int(n2)) if n2 > 0 else kh.n_points
+                pts = kh.points_goc[i0:i1]
+                t_arr = pts[:, 0] - pts[0, 0]; q_rad = np.radians(pts[:, 1:7])
+                pd_sub = kh.but_xuong_planned[i0:i1]; pd_arr = pd_sub if np.any(pd_sub) else None
+            else:
+                t_arr = self.quy_dao.t_s - self.quy_dao.t_s[0]
+                q_rad = np.radians(self.quy_dao.q_deg); pd_arr = self.quy_dao.but_xuong
+            if hasattr(self, "var_lqr_progress"):
+                self.var_lqr_progress.set("Đang mô phỏng 4 chế độ để so sánh…")
+                try:
+                    self.root.update_idletasks()
+                except tk.TclError:
+                    pass
+            kq = tinh_so_sanh(q_rad, t_arr, g_sel, lqr_sel, but_xuong=pd_arr)
+            chuoi = str(self.quy_dao.meta.get("chuoi", "quy_dao")) if isinstance(self.quy_dao.meta, dict) else "quy_dao"
+            tieu_de = f"'{chuoi}' — so sánh KHÔNG / LQR / LQG (mô phỏng ảnh B, chưa phải robot thật)"
+            ten_an_toan = "".join(ch if ch.isalnum() else "_" for ch in chuoi)[:40] or "quy_dao"
+            thu_muc = Path(__file__).resolve().parent / "results" / "so_sanh_rung"
+            import time as _time
+            luu = luu_ket_qua(kq, thu_muc, f"{ten_an_toan}_{_time.strftime('%Y%m%d_%H%M%S')}", tieu_de)
+            rows = bang_so_sanh(kq)
+            self.so_sanh_rung = {"kq": kq, "bang": rows, "file": luu}
+            r_g = kq["che_do"]["LQG ghép (mới)"]
+            self.var_rung_encoder_info.set(
+                f"So sánh '{chuoi}': LQG ghép giảm rung đầu bút {r_g['giam_rung_tcp_%']:.1f}% , rung encoder J1–J5 "
+                f"{r_g['giam_rung_enc_%']:.1f}% (đã lưu {luu['csv']})")
+            if hasattr(self, "var_lqr_progress"):
+                self.var_lqr_progress.set("So sánh xong")
+            try:
+                self._mo_cua_so_so_sanh(rows, ve_hinh(kq, tieu_de), tieu_de)
+            except tk.TclError:
+                pass
+            return self.so_sanh_rung
+        except Exception as exc:
+            self._show_error("So sánh rung", exc)
+            return None
+
+    def _mo_cua_so_so_sanh(self, rows, figs, tieu_de: str) -> None:
+        win = tk.Toplevel(self.root)
+        win.title("So sánh rung: KHÔNG / LQR / LQG")
+        win.geometry("1280x900")
+        ttk.Label(win, text=tieu_de, font=("Segoe UI", 10, "bold")).pack(anchor=tk.W, padx=8, pady=(6, 2))
+        nb = ttk.Notebook(win); nb.pack(fill=tk.BOTH, expand=True, padx=6, pady=6)
+        frm = ttk.Frame(nb); nb.add(frm, text="Bảng so sánh")
+        cols = ["che_do", "rung_dau_but_5Hz_mm", "giam_rung_dau_but_%", "rung_encoder_J1_5_mrad", "giam_rung_encoder_%"] + \
+               [f"J{j}_mrad" for j in range(1, 7)] + [f"J{j}_giam_%" for j in range(1, 7)] + \
+               ["TCP_RMS_mm", "giam_TCP_RMS_%", "TCP_max_mm", "giam_TCP_max_%", "tu_ngat", "chu_ky_gioi_han"]
+        tv = ttk.Treeview(frm, columns=cols, show="headings", height=6)
+        for c in cols:
+            tv.heading(c, text=c); tv.column(c, width=105 if c != "che_do" else 140, anchor=tk.CENTER)
+        for r in rows:
+            tv.insert("", tk.END, values=[r[c] for c in cols])
+        xs = ttk.Scrollbar(frm, orient=tk.HORIZONTAL, command=tv.xview); tv.configure(xscrollcommand=xs.set)
+        tv.pack(fill=tk.X, padx=4, pady=4); xs.pack(fill=tk.X, padx=4)
+        ttk.Label(frm, justify=tk.LEFT, wraplength=1200, text=(
+            "Rung đầu bút: RMS sai số đầu bút lọc >5 Hz. Rung encoder: RMS sai số góc tại encoder động cơ lọc 5–40 Hz "
+            "(cùng cách đo với log robot thật trong do_rung_encoder). % = mức giảm so với KHÔNG (âm = rung hơn). "
+            "LQG ghép: chỉ phản hồi 6 encoder, mô-men tham chiếu chỉ vào bộ ước lượng.")).pack(anchor=tk.W, padx=6, pady=6)
+        for ten, lab in (("tong_quan", "Tổng quan"), ("rung_tung_encoder", "Rung từng encoder"), ("pho_rung", "Phổ rung")):
+            f = ttk.Frame(nb); nb.add(f, text=lab)
+            cv = FigureCanvasTkAgg(figs[ten], master=f); cv.draw()
+            cv.get_tk_widget().pack(fill=tk.BOTH, expand=True)
+
+    def _kw_lqg_ghep(self, tag: str) -> Dict[str, Any]:
+        """20/12 Claude: tham so cho mo_phong_3_che_do khi bat LQG ghep 6 khop (chi gains v461).
+        Cot LQG trong ket qua = LQG ghep. Gioi han anh B bat nhu firmware; tau_ref chi vao bo uoc luong."""
+        if not (self.var_lqg_ghep.get() and tag == "v461"):
+            return {}
+        if self._lqg_ghep_tk is None:
+            from tich_hop.lqg.lqg_ghep import thiet_ke_ghep
+            from tich_hop.lqg.xuat_lqg_ghep import Q_THIET_KE_DO
+            g_sel, _, _ = self._selected_gains_pair()
+            self._lqg_ghep_tk = thiet_ke_ghep(np.radians(Q_THIET_KE_DO), delta_enc=g_sel["DELTA_ENC"], rw=1.0)
+        from tich_hop.lqg.lqg_ghep import tao
+        return {"lqg_ghep": tao(self._lqg_ghep_tk, hyst=1.5), "tau_lqg_tham_chieu": True, "gioi_han_anh_b": True}
+
+    def _bao_rung_encoder(self, rung_acc) -> None:
+        """Rung do bang 6 encoder (5-40 Hz, J1-J5) cua tung che do, % giam so voi KHONG."""
+        from tich_hop.do_rung_encoder import phan_tich
+        kq = {}
+        for name, parts in rung_acc.items():
+            qe = np.concatenate([p[0] for p in parts]); ve = np.concatenate([p[1] for p in parts])
+            qr = np.concatenate([p[2] for p in parts]); tt = np.arange(len(qe)) * 1e-3
+            kq[name] = phan_tich(tt, qe, ve, qr, tt)
+        b = float(np.sqrt(np.sum(kq["KHONG"]["rung_q_mrad"][:5] ** 2)))
+        txt = []
+        for name in ("KHONG", "LQR", "LQG"):
+            v = float(np.sqrt(np.sum(kq[name]["rung_q_mrad"][:5] ** 2)))
+            lab = "LQG ghép" if name == "LQG" else name
+            txt.append(f"{lab} {v:.3f} mrad ({100 * (1 - v / b):+.1f}%)" if b > 0 else f"{lab} {v:.3f}")
+        self.var_rung_encoder_info.set("Rung đo bằng encoder 5–40 Hz (J1–J5): " + "   ".join(txt))
+        self.sim_rung_encoder = kq
+
+    def on_mo_phong_3_che_do(self, *, encoder_path=None) -> Optional[Dict[str, Any]]:
         try:
             from tich_hop.lqg.mo_phong import mo_phong_3_che_do
 
@@ -2832,7 +3189,13 @@ class AppTichHop:
 
             g_sel, lqr_sel, tag = self._selected_gains_pair()
             bu_on = bool(self.var_sim_bu_truoc.get())
+            ilc = self.var_ilc.get()
+            self.var_ilc_info.set("")
+            if ilc and (bu_on or tag != "v461"):
+                raise ValueError("ILC cần gains v461 và tắt bù trước biến dạng.")
             tau_on = bool(self.var_sim_tau_lqg.get())
+            kw_ghep = self._kw_lqg_ghep(tag)
+            self.var_rung_encoder_info.set("")
             disturb_mrad = float(_parse_float(self.var_lqr_disturb_mrad.get(), "Nhiễu động cơ thử (mrad)", default=0.0) or 0.0)
             disturb_vec = np.full(6, disturb_mrad * 1e-3, dtype=np.float64) if abs(disturb_mrad) > 0.0 else None
             vb_txt = str(self.var_lqr_vi_buoc.get()).strip().split()[0]
@@ -2860,25 +3223,61 @@ class AppTichHop:
             metrics_scope = f"toàn pha {dur_total:.1f}s"
             _upd_prog(5.0, f"5% — Đang tính chỉ số ({metrics_scope})...")
 
+            ilc_meta = None
+            if ilc:
+                import hashlib
+                from tich_hop.lqg.ilc_offline import hoc_cache, doc_log_encoder, rung_15
+                from tich_hop.lqg.bu_truoc_hoc import nhan_dang_tu_encoder
+                key = (hashlib.sha256(q_eval.tobytes()+t_eval.tobytes()).digest(), vi_buoc,
+                       g_sel["sha256"], lqr_sel["sha256"])
+                if encoder_path:
+                    qe, ve = doc_log_encoder(encoder_path, t_eval)
+                    _upd_prog(6, "Nhận dạng từ CSV encoder…")
+                    fit = nhan_dang_tu_encoder(q_eval,t_eval,g_sel,lqr_sel,qe,ve,vi_buoc=vi_buoc)
+                    self._ilc_fit[key] = {k: fit[k] for k in ("mass_scale","k_scale")}
+                plant = self._ilc_fit.get(key, dict(mass_scale=1., k_scale=1.))
+                _upd_prog(10, "Học bù trước ở nhịp 10 ms…")
+                options = dict(**plant, vi_buoc=vi_buoc, model=sim_model, but_xuong=pd_eval,
+                               gioi_han_anh_b=True, use_tau_lqg=tau_on)
+                d, ilc_meta = hoc_cache(q_eval,t_eval,g_sel,lqr_sel,**options)
+                def run_ilc(offset):
+                    return mo_phong_3_che_do(q_eval,t_eval,gains=g_sel,lqr_gains=lqr_sel,
+                        seed=1, luu_lich_su=True, motor_disturb_rad=offset, **options)
+                ref = run_ilc(disturb_vec)["KHONG"]
+                rms0, vib0 = ref["metrics"]["TCP_RMS_mm"], rung_15(ref)
+                del ref
+                self.sim_metrics = run_ilc(d if disturb_vec is None else d+disturb_vec)
+                def pct(v, v0):
+                    return f"{100*(1-v/v0):+.1f}%" if v0 and v is not None else "N/A"
+                labels = []
+                for mode in ("KHONG","LQR","LQG"):
+                    h = self.sim_metrics[mode]
+                    labels.append(f"{mode} {pct(h['metrics']['TCP_RMS_mm'],rms0)} / {pct(rung_15(h),vib0)}")
+                self.var_ilc_info.set("Giảm TCP RMS / rung >15 Hz so với KHÔNG bù   " +
+                    "    ".join(labels) + f"   m×{plant['mass_scale']:g} k×{plant['k_scale']:g}")
             try:
-                self.sim_metrics = mo_phong_3_che_do(
-                    q_eval,
-                    t_eval,
-                    gains=g_sel,
-                    lqr_gains=lqr_sel,
-                    but_xuong=pd_eval,
-                    bu_truoc=bu_on,
-                    use_tau_lqg=tau_on,
-                    quantize=True,
-                    delay_s=0.00048,
-                    mass_scale=1.0,
-                    k_scale=1.0,
-                    motor_disturb_rad=disturb_vec,
-                    vi_buoc=vi_buoc,
-                    model=sim_model,
-                    luu_lich_su=False,
-                )
+                if not ilc:
+                    self.sim_metrics = mo_phong_3_che_do(
+                        q_eval,
+                        t_eval,
+                        gains=g_sel,
+                        lqr_gains=lqr_sel,
+                        but_xuong=pd_eval,
+                        bu_truoc=bu_on,
+                        use_tau_lqg=tau_on,
+                        quantize=True,
+                        delay_s=0.00048,
+                        mass_scale=1.0,
+                        k_scale=1.0,
+                        motor_disturb_rad=disturb_vec,
+                        vi_buoc=vi_buoc,
+                        model=sim_model,
+                        luu_lich_su=False,
+                        **kw_ghep,
+                    )
             except MemoryError:
+                if ilc:
+                    raise
                 gc.collect()
                 # Fallback chia khối 120s để vẫn giữ TOÀN PHA không cắt bớt thời lượng
                 blk_s = 120.0
@@ -2912,6 +3311,7 @@ class AppTichHop:
                         motor_disturb_rad=disturb_vec,
                         vi_buoc=vi_buoc,
                         luu_lich_su=False,
+                        **kw_ghep,
                     )
                     for nm in ("KHONG", "LQR", "LQG"):
                         acc_m[nm].append((res_b[nm], max(1e-6, float(tc[-1])), max(1, n_pd_c)))
@@ -2950,12 +3350,13 @@ class AppTichHop:
             n_tot_est = max(1, int(round(dur_eval / 0.001)))
             stride_plot = max(1, n_tot_est // 4500)
             chunk_dur = 30.0
-            n_chunks = max(1, int(math.ceil(dur_eval / chunk_dur))) if dur_eval > chunk_dur else 1
+            n_chunks = 1 if ilc else max(1, int(math.ceil(dur_eval / chunk_dur)))
             plot_acc: Dict[str, Dict[str, List[np.ndarray]]] = {
                 k: {fk: [] for fk in ("t_s", "q_ref", "v_ref", "q_enc", "v_enc", "u", "xung_bu", "e_q", "e_v")}
                 for k in ("KHONG", "LQR", "LQG")
             }
             n_samp_diag = 0
+            rung_acc: Dict[str, List[Tuple[np.ndarray, np.ndarray, np.ndarray]]] = {}
             u_max_acc = {k: np.zeros(6, dtype=np.float64) for k in ("KHONG", "LQR", "LQG")}
             u_over_cnt = {k: np.zeros(6, dtype=np.int64) for k in ("KHONG", "LQR", "LQG")}
             eq_over_cnt = {"LQR": np.zeros(6, dtype=np.int64)}
@@ -2974,7 +3375,7 @@ class AppTichHop:
                     qc = q_eval[i_lo:i_hi]
                     pdc = pd_eval[i_lo:i_hi] if pd_eval is not None else None
                 t_off = float(t_eval[0] if n_chunks == 1 else t_eval[i_lo])
-                res_c = mo_phong_3_che_do(
+                res_c = self.sim_metrics if ilc else mo_phong_3_che_do(
                     qc,
                     tc,
                     gains=g_sel,
@@ -2990,8 +3391,14 @@ class AppTichHop:
                     vi_buoc=vi_buoc,
                     model=sim_model,
                     luu_lich_su=True,
+                    **kw_ghep,
                 )
                 n_here = len(res_c["KHONG"]["t_s"])
+                if kw_ghep:
+                    for name in ("KHONG", "LQR", "LQG"):
+                        rung_acc.setdefault(name, []).append(
+                            (np.asarray(res_c[name]["q_enc"], dtype=np.float64), np.asarray(res_c[name]["v_enc"], dtype=np.float64),
+                             np.asarray(res_c[name]["q_ref"], dtype=np.float64)))
                 sl = slice(1 if ci > 0 else 0, n_here, stride_plot)
                 for name in ("KHONG", "LQR", "LQG"):
                     ent = res_c[name]
@@ -3014,6 +3421,8 @@ class AppTichHop:
             plot_res: Dict[str, Any] = {}
             for name in ("KHONG", "LQR", "LQG"):
                 plot_res[name] = {fk: np.concatenate(plot_acc[name][fk], axis=0) for fk in plot_acc[name]}
+            if rung_acc:
+                self._bao_rung_encoder(rung_acc)
             win_note = f"vẽ {metrics_scope}"
             if vi_buoc != int(round(base_vb)):
                 win_note += f" | vi bước 1/{vi_buoc}"
@@ -3049,7 +3458,7 @@ class AppTichHop:
                 "bu_truoc": bu_on,
                 "use_tau_lqg": tau_on,
                 "vi_buoc": int(vi_buoc),
-                "diag_l1": diag_l1,
+                "diag_l1": diag_l1, "ilc": ilc_meta,
             }
             self.var_lqr_t_start.set("")
             self.var_lqr_t_end.set("")
@@ -3068,7 +3477,7 @@ class AppTichHop:
         if not self.sim_metrics:
             return
         tag = self.sim_meta_info.get("gains_tag", "v2")
-        bt_sfx = "+BT" if self.var_sim_bu_truoc.get() else ""
+        bt_sfx = "+ILC" if self.sim_meta_info.get("ilc") else ("+BT" if self.var_sim_bu_truoc.get() else "")
         tau_on = bool(self.var_sim_bu_truoc.get() and self.var_sim_tau_lqg.get())
         khong_rms = self.sim_metrics["KHONG"]["metrics"].get("TCP_RMS_mm")
 

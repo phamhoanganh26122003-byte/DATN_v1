@@ -169,6 +169,10 @@ def mo_phong_3_che_do(
  use_tau_lqg=True,
  quantize=True,
  motor_disturb_rad=None,
+ lenh_lech_rad=None,
+ tau_tu_lenh=False,
+ tau_lqg_tham_chieu=False,
+ lqg_ghep=None,
  luu_lich_su=True,
  use_c_fast=True,
  vi_buoc=None,
@@ -243,7 +247,7 @@ def mo_phong_3_che_do(
 
  if bu_truoc:
   buoc_mau = max(0.01, float(grid[-1] - grid[0]) / 4000.0)
-  _, du_ff = bu_truoc_bien_dang(qr, grid, buoc_mau_s=buoc_mau)
+  _, du_ff = bu_truoc_bien_dang(qr, grid, buoc_mau_s=buoc_mau, model=('v461' if use_v461 else 'm2026'))
   u_ff_q = np.ascontiguousarray(_quantize_hyst(du_ff, dqstep, float(g['HYST'])) if quantize else du_ff, dtype=np.float64)
   v_ff = np.ascontiguousarray(np.gradient(du_ff, ts, axis=0), dtype=np.float64)
   tau_ff = np.ascontiguousarray(du_ff * np.asarray(kk_vec, dtype=float), dtype=np.float64)
@@ -252,6 +256,24 @@ def mo_phong_3_che_do(
   u_ff_q = None
   v_ff = None
   tau_ff = None
+
+ # 20/12 Claude: lenh_lech_rad = d nam TRONG quy dao lenh gui STM32 (q_lenh = q_ref + d).
+ # Firmware so encoder voi q_lenh nen bo dieu khien thay d nhu mot phan tham chieu (kenh uf),
+ # khac motor_disturb_rad (nhieu an, bo dieu khien keo nguoc). TCP van so voi q_ref.
+ if lenh_lech_rad is not None:
+  if bu_truoc:
+   raise ValueError('lenh_lech_rad khong dung chung voi bu_truoc cu')
+  dl = np.asarray(lenh_lech_rad, dtype=float)
+  if dl.shape == (len(tt), 6):
+   dl = np.column_stack([np.interp(grid[:fade_start_k], tt, dl[:, j]) for j in range(6)])
+  if dl.shape == (fade_start_k, 6) and n_dwell > 0:
+   dl = np.vstack([dl, np.repeat(dl[-1:], n_dwell, axis=0)])
+  if dl.shape != (len(grid), 6):
+   raise ValueError('lenh_lech_rad phai khop luoi')
+  du_ff = dl
+  u_ff_q = np.ascontiguousarray(_quantize_hyst(dl, dqstep, float(g['HYST'])) if quantize else dl, dtype=np.float64)
+  v_ff = np.ascontiguousarray(np.gradient(dl, ts, axis=0), dtype=np.float64)
+  tau_ff = np.ascontiguousarray(dl * np.asarray(kk_vec, dtype=float), dtype=np.float64) if tau_tu_lenh else None
 
  if motor_disturb_rad is not None:
   dist = np.asarray(motor_disturb_rad, dtype=float)
@@ -280,6 +302,10 @@ def mo_phong_3_che_do(
    f_part = f_part + fric_vec * np.tanh(vr[_s0:_s1] / 0.02)
   forcing[_s0:_s1] = -f_part
  del ar
+ # 20/12 Claude: LQG biet mo-men do quy dao tham chieu (M*a_ref + b*v_ref + G*dq_ref + ma sat) cho buoc du doan
+ # Kalman qua kenh E (LQG_HAS_TAU_INPUT). Chi vao bo uoc luong, KHONG cong vao lenh dong co.
+ if tau_lqg_tham_chieu:
+  tau_ff = np.ascontiguousarray(forcing, dtype=np.float64)
  pd_u8 = np.ascontiguousarray(pd, dtype=np.uint8)
  pd_count = int(pd.sum())
  pref = tcp_batch_fn(qr) if luu_lich_su else None
@@ -301,8 +327,12 @@ def mo_phong_3_che_do(
  safe_rps_arr = np.asarray(V461_SAFE_MOTOR_RPS_45V, dtype=np.float64)
 
  for mode, name in CHE_DO.items():
-  c = BoDieuKhien(mode, 1 if mode else 0, g_ctrl, lqr_gains=lqr_gains)
-  use_tau = bool(use_tau_lqg and bu_truoc and tau_ff is not None)
+  if mode == 2 and lqg_ghep is not None:
+   # 20/12 Claude: LQG ghep 6 khop (tich_hop/lqg/lqg_ghep.py), chay duong Python cung luong tu/anh B nhu firmware
+   c = lqg_ghep(g_ctrl)
+  else:
+   c = BoDieuKhien(mode, 1 if mode else 0, g_ctrl, lqr_gains=lqr_gains)
+  use_tau = bool(use_tau_lqg and (bu_truoc or lenh_lech_rad is not None or tau_lqg_tham_chieu) and tau_ff is not None)
   hyst_mode = float(c.lqr_g['HYST']) if (mode == 1 and c.lqr_g is not None) else float(g['HYST'])
   thr_mode = hyst_mode * dqstep
   u_over_thr_sum = np.zeros(6, dtype=np.int64)
@@ -334,10 +364,12 @@ def mo_phong_3_che_do(
    use_dll_here = (sim_dll is not None) and hasattr(sim_dll, 'sim_run_mode_anh_b')
   else:
    use_dll_here = (sim_dll is not None) and (hasattr(sim_dll, 'sim_run_mode_vibuoc') or vi_buoc_i == 2)
+  if mode == 2 and lqg_ghep is not None:
+   use_dll_here = False
   if use_dll_here:
    common_args = (
     int(n), int(mode), 1 if mode else 0, 1 if quantize else 0, 1 if use_tau else 0,
-    1 if bu_truoc else 0, 1 if dist is not None else 0, 1 if luu_lich_su else 0, float(ts),
+    1 if (bu_truoc or u_ff_q is not None) else 0, 1 if dist is not None else 0, 1 if luu_lich_su else 0, float(ts),
     A_c.ctypes.data, Bn_c.ctypes.data, Bo_c.ctypes.data, E_c.ctypes.data,
     forcing.ctypes.data, rel.ctypes.data, qr.ctypes.data, vr.ctypes.data,
     u_ff_q.ctypes.data if u_ff_q is not None else null_p,

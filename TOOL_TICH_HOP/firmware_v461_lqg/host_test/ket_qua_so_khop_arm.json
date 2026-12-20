@@ -1,0 +1,90 @@
+{
+ "ok": true,
+ "N": 50000,
+ "ca": [
+  {
+   "mode": 0,
+   "amp_steps": 0.5,
+   "bit_exact": true,
+   "max_du": 0.0,
+   "hold_mismatch": 0
+  },
+  {
+   "mode": 0,
+   "amp_steps": 3.0,
+   "bit_exact": true,
+   "max_du": 0.0,
+   "hold_mismatch": 0
+  },
+  {
+   "mode": 0,
+   "amp_steps": 20.0,
+   "bit_exact": true,
+   "max_du": 0.0,
+   "hold_mismatch": 0
+  },
+  {
+   "mode": 0,
+   "amp_steps": 200.0,
+   "bit_exact": true,
+   "max_du": 0.0,
+   "hold_mismatch": 0
+  },
+  {
+   "mode": 1,
+   "amp_steps": 0.5,
+   "bit_exact": true,
+   "max_du": 0.0,
+   "hold_mismatch": 0
+  },
+  {
+   "mode": 1,
+   "amp_steps": 3.0,
+   "bit_exact": true,
+   "max_du": 0.0,
+   "hold_mismatch": 0
+  },
+  {
+   "mode": 1,
+   "amp_steps": 20.0,
+   "bit_exact": true,
+   "max_du": 0.0,
+   "hold_mismatch": 0
+  },
+  {
+   "mode": 1,
+   "amp_steps": 200.0,
+   "bit_exact": true,
+   "max_du": 0.0,
+   "hold_mismatch": 0
+  },
+  {
+   "mode": 2,
+   "amp_steps": 0.5,
+   "bit_exact": true,
+   "max_du": 0.0,
+   "hold_mismatch": 0
+  },
+  {
+   "mode": 2,
+   "amp_steps": 3.0,
+   "bit_exact": true,
+   "max_du": 0.0,
+   "hold_mismatch": 0
+  },
+  {
+   "mode": 2,
+   "amp_steps": 20.0,
+   "bit_exact": true,
+   "max_du": 0.0,
+   "hold_mismatch": 0
+  },
+  {
+   "mode": 2,
+   "amp_steps": 200.0,
+   "bit_exact": true,
+   "max_du": 0.0,
+   "hold_mismatch": 0
+  }
+ ]
+}

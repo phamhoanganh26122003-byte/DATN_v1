@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
+from tich_hop.he_truc import R_sang_rpy_deg_lien_tuc, rpy_deg_sang_R, giay_sang_base, rpy_d1_deg
 
 from .stroke_reconstruction import _quat_to_R, _read_csv, fit_quintic
 
@@ -247,22 +248,11 @@ def check_workspace_safety(
 # ------------------------------------------------------------------ geometry helpers
 def rpy_to_R(rx: float, ry: float, rz: float) -> np.ndarray:
     """Degrees, fixed axes, R = Rz·Ry·Rx (same as v2_1 dh_nghich.rpy_sang_R)."""
-    rx, ry, rz = np.radians([rx, ry, rz])
-    cx, sx, cy, sy, cz, sz = np.cos(rx), np.sin(rx), np.cos(ry), np.sin(ry), np.cos(rz), np.sin(rz)
-    return np.array([[cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx],
-                     [sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx],
-                     [-sy, cy * sx, cy * cx]])
+    return rpy_deg_sang_R([rx, ry, rz])
 
 
 def R_to_rpy(R: np.ndarray) -> Tuple[float, float, float]:
-    """Inverse of rpy_to_R (same branch rules as v2_1 dh_thuan.R_sang_rpy), degrees."""
-    h = math.hypot(R[0, 0], R[1, 0])
-    ry = math.atan2(-R[2, 0], h)
-    if h < 1e-9:
-        rx, rz = 0.0, math.atan2(-R[0, 1], R[1, 1])
-    else:
-        rx, rz = math.atan2(R[2, 1], R[2, 2]), math.atan2(R[1, 0], R[0, 0])
-    return tuple(math.degrees(math.pi if v < -math.pi + 1e-6 else v) for v in (rx, ry, rz))
+    return tuple(R_sang_rpy_deg_lien_tuc(R))
 
 
 R_DOWN = rpy_to_R(180.0, 0.0, 0.0)  # default tool frame of v2_1: z_tool = -z_base
@@ -292,16 +282,14 @@ def paper_to_robot(cfg: Dict[str, Any], center_xy: np.ndarray, frame: str = "pap
     The robot writes like the person did: text top points away from the base (+x), reading direction = robot -y
     (left->right seen from the robot), then everything is turned by `paper_yaw_deg` about robot z. The text centre
     goes to `letter_center_robot_mm`, the paper surface to z = `paper_z_robot_mm` (0 = table top)."""
-    yaw = math.radians(float(cfg["paper_yaw_deg"]))
-    Rz = np.array([[math.cos(yaw), -math.sin(yaw), 0], [math.sin(yaw), math.cos(yaw), 0], [0, 0, 1]])
+    Rz, center = giay_sang_base(cfg)
     Rw = np.array([[0.0, -1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, -1.0]])     # reading frame -> robot
     Rr = np.eye(3)
     if frame == "paper":
         a = math.radians(float(cfg.get("paper_to_reading_deg", 180.0)))
         Rr = np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1]])
     R = Rz @ Rw @ Rr
-    cx, cy = cfg["letter_center_robot_mm"]
-    t = np.array([cx, cy, float(cfg["paper_z_robot_mm"])]) - R @ np.array([center_xy[0], center_xy[1], 0.0])
+    t = center - R @ np.array([center_xy[0], center_xy[1], 0.0])
     return R, t
 
 
@@ -965,13 +953,16 @@ def to_robot_rows(tr: Dict[str, Any], cfg: Dict[str, Any], center_xy: np.ndarray
             per_pt_cap[capped_mask] / np.maximum(A_use[capped_mask, 2], 0.2)
         )[:, None]
     Pr = P_use @ R.T + t
-    # V29 V5 (R4): apply 3-point calibrated paper plane z(x, y) correction across entire trajectory
-    Pr[:, 2] += paper_plane_dz(Pr[:, 0], Pr[:, 1], cfg)
     z_off = effective_z_offset_mm(cfg)
-    Pr[:, 2] += z_off                                   # user Z adjustment + dry_run (+30 mm when dry_run=True)
+    Pr[:, 2] += z_off
     Ar = A_use @ R.T
-    rpy = np.array([R_to_rpy(tool_R_for_axis(a)) for a in Ar])
-    rpy = np.degrees(np.unwrap(np.radians(rpy), axis=0))
+    # Dựng khung tối thiểu ở giấy chuẩn rồi quay cả ba trục theo giấy.
+    placement, _ = giay_sang_base(cfg)
+    canonical, _ = paper_to_robot(dict(cfg, paper_yaw_deg=0, paper_plane=None), center_xy, frame)
+    axes = A_use @ canonical.T
+    frames = np.array([tool_R_for_axis(a) for a in axes])
+    rpy = rpy_d1_deg(frames) if np.array_equal(placement, np.eye(3)) else R_sang_rpy_deg_lien_tuc(
+        placement @ frames, [180, 0, cfg.get("paper_yaw_deg", 0)])
     tt = tr["t"] - tr["t"][0]
     keep = [0]
     for i in range(1, len(Pr)):
@@ -1006,7 +997,7 @@ def check_ik_with_v21(data: np.ndarray, v21_dir: Path) -> Dict[str, Any]:
         import dh_nghich as nghich  # type: ignore
         import thong_so_robot as ts  # type: ignore
         q0 = np.radians([float(s) for s in nghich.Q0_MAC_DINH.split(",")])
-        Rs = nghich.rpy_sang_R_nhieu(np.radians(data[:, 3:6])).tolist()
+        Rs = rpy_deg_sang_R(data[:, 3:6]).tolist()
         Q, loi, nhay = nghich.ik_lien_tuc(Rs, data[:, :3].tolist(), q0)
         qdeg = np.degrees(Q)
         res = dict(status="IK_OK" if not loi and not nhay else ("IK_FAILED" if loi else "IK_BRANCH_JUMP"),

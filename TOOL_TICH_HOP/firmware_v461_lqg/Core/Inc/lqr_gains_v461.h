@@ -1,0 +1,13 @@
+/* TU DONG SINH boi python -m tich_hop.lqg.thiet_ke_v461 luc 2026-12-17 01:06:46 - KHONG SUA TAY.
+ * Ung vien LQR v461 (4000 PPR): 3 trang thai [e_qm, e_wm, u_prev], co khau gan dung tich phan (K2 < 0).
+ * Audit 72 truong hop (k_scale 0.7/1.0/1.3): {'0.7': {'stable_count': 72, 'max_rho': 0.997421}, '1.0': {'stable_count': 72, 'max_rho': 0.99714}, '1.3': {'stable_count': 72, 'max_rho': 0.996929}} */
+#ifndef LQR_GAINS_V461_H
+#define LQR_GAINS_V461_H
+#define LQR_AXES 6u
+#define LQR_PPR 4000
+#define LQR_MODEL_V461 1
+#define LQR_TS 0.001
+#define LQR_HYST 1.05
+#define LQR_DEADZONE_STEPS 4.0
+static const double LQR_K[6][3] = {{0.0038692063464081886, 1.0548281746030621e-05, -0.9204327633794321}, {0.002851996526454257, 1.6000338556014013e-05, -0.9536516926079719}, {0.003614896119987109, 2.166646371778922e-05, -0.9543954111691257}, {0.0026854301561366283, 1.0515440436371395e-05, -0.9478996318496612}, {0.003260227330196998, 1.30778085251698e-05, -0.9484582870904911}, {0.0021087008960183414, 8.520025598682684e-06, -0.9529270921354699}};
+#endif

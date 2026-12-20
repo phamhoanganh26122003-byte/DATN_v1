@@ -95,17 +95,8 @@ def R_to_quat(R: np.ndarray, ref_quat: Optional[np.ndarray] = None) -> np.ndarra
 
 def rpy_zyx_from_R(R: np.ndarray) -> tuple[float, float, float]:
     """Intrinsic ZYX (extrinsic XYZ: roll=X, pitch=Y, yaw=Z) in degrees."""
-    R = np.asarray(R, dtype=np.float64)
-    sy = math.hypot(float(R[0, 0]), float(R[1, 0]))
-    if sy > 1e-8:
-        roll = math.atan2(float(R[2, 1]), float(R[2, 2]))
-        pitch = math.atan2(-float(R[2, 0]), sy)
-        yaw = math.atan2(float(R[1, 0]), float(R[0, 0]))
-    else:
-        roll = math.atan2(-float(R[1, 2]), float(R[1, 1]))
-        pitch = math.atan2(-float(R[2, 0]), sy)
-        yaw = 0.0
-    return (math.degrees(roll), math.degrees(pitch), math.degrees(yaw))
+    from tich_hop.he_truc import R_sang_rpy_deg_lien_tuc
+    return tuple(R_sang_rpy_deg_lien_tuc(R))
 
 
 def is_valid_pose_row(row: dict[str, Any]) -> bool:

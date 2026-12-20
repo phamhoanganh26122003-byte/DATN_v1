@@ -1,0 +1,119 @@
+--- /tmp/main_goc.c	2026-12-20 11:58:05.766110692 +0700
++++ Core/Src/main.c	2026-12-20 11:59:14.485476092 +0700
+@@ -2342,12 +2342,18 @@
+ #endif /* hardware initialization and UART ISR */
+ #if ROBOT_CTRL_V461
+ #include "../Inc/ctrl_runtime_v461.h"
++#include "../Inc/lqg_ghep_v461.h"   /* 20/12 Claude: che do 3 = LQG ghep 6 khop, chi phan hoi encoder */
+ /* Encoder dong co 1000x4 = 4000 dem/vong = MOTOR_PULSES_PER_REV 4000 -> 1 dem = 1 buoc lenh. */
+ #define ROBOT_CTRL_ENC_PER_STEP 1
+ static ctrl_state_t ctrl_v461;
+ static volatile uint8_t ctrl_v461_mode = 0u, ctrl_v461_apply = 0u, ctrl_v461_div = 0u, ctrl_v461_rebase = 1u;
+ static volatile uint32_t ctrl_v461_tick = 0u, ctrl_v461_cyc_max = 0u;
+ static int32_t ctrl_v461_e0[AXES], ctrl_v461_eprev[AXES];
++/* 20/12 Claude: LQG ghep - trang thai bo uoc luong 30 bien + moc tham chieu (xung lenh luc rebase). */
++static lqg_ghep_state_t lqgg_st;
++static int32_t lqgg_ref0[AXES];
++#define LQGG_Q46_SCALE (1.0 / 70368744177664.0)   /* 2^-46 */
++#define LQGG_SLOT_HZ   400000.0                    /* PVT: 2.5 us/slot */
+ /* LENH 17 vong kin: hop thu (TIM6 ghi, dma_fill_half_pvt lay), tong da yeu cau, tong da dua vao bo phat. */
+ static volatile int32_t ctrl_inj_mailbox[AXES];
+ static int32_t ctrl_inj_req_total[AXES];
+@@ -2369,12 +2375,14 @@
+         for(unsigned i = 0u; i < AXES; i++) { ctrl_inj_mailbox[i] = 0; ctrl_inj_req_total[i] = 0; ctrl_inj_taken[i] = 0; }
+         ctrl_v461_apply = 0u; ctrl_v461_rebase = 1u; ctrl_inj_residual = 0u;
+         ctrl_reset(&ctrl_v461);
++        lqg_ghep_reset(&lqgg_st);
+     }
+     if(ctrl_v461_mode == 0u) return;
+ #ifndef ROBOT_RUNTIME_TEST
+     const uint32_t c0 = DWT->CYCCNT;
+ #endif
+     float yq[AXES], yw[AXES], dq0[AXES] = {0};
++    float lqgg_dq[AXES], lqgg_tau[AXES];
+     int32_t e_int[AXES];
+     for(unsigned i = 0u; i < AXES; i++) {
+         const int64_t rel = encoder_count[i] - encoder_zero[i];
+@@ -2391,19 +2399,47 @@
+         __enable_irq();
+ #endif
+         const int32_t e_raw = (int32_t)(rel / ROBOT_CTRL_ENC_PER_STEP) - (cmd_i - taken_i);
+-        if(ctrl_v461_rebase) { ctrl_v461_e0[i] = e_raw; ctrl_v461_eprev[i] = 0; }
++        if(ctrl_v461_rebase) { ctrl_v461_e0[i] = e_raw; ctrl_v461_eprev[i] = 0; lqgg_ref0[i] = cmd_i - taken_i; }
++        lqgg_dq[i] = (float)((cmd_i - taken_i) - lqgg_ref0[i]) * (float)LQG_DQ_STEP[i];
+         const int32_t e = (int32_t)LQG_ENC_SIGN[i] * (e_raw - ctrl_v461_e0[i]);
+         e_int[i] = e;
+         yq[i] = (float)e * (float)LQG_DQ_STEP[i];
+         yw[i] = (float)(e - ctrl_v461_eprev[i]) * (float)LQG_DQ_STEP[i] / (float)LQG_TS;
+         ctrl_v461_eprev[i] = e;
+     }
++    if(ctrl_v461_rebase) lqg_ghep_reset(&lqgg_st);
+     ctrl_v461_rebase = 0u;
++    if(ctrl_v461_mode == 3u) {
++        /* Tham chieu PVT dang phat (Q46/slot): v = vel*2^-46*400k buoc/s, a = acc*2^-46*400k^2 buoc/s^2 -> rad qua DQ_STEP.
++         * Doc nguyen tu so voi DMA1 (uu tien 0). MOVE/nghi: v = a = 0. Chi dung cho buoc du doan Kalman. */
++        float a_r[AXES], v_r[AXES];
++        const uint8_t gen_now = (uint8_t)(dma_pvt_mode && dma_generating);
++#ifndef ROBOT_RUNTIME_TEST
++        const uint32_t pv_mask = __get_PRIMASK();
++#endif
++        __disable_irq();
++        int64_t vq[AXES], aq[AXES];
++        for(unsigned i = 0u; i < AXES; i++) { vq[i] = pvt_axes[i].vel_q46; aq[i] = pvt_axes[i].acc_q46; }
++#ifndef ROBOT_RUNTIME_TEST
++        __set_PRIMASK(pv_mask);
++#else
++        __enable_irq();
++#endif
++        for(unsigned i = 0u; i < AXES; i++) {
++            const double dqs = (double)LQG_DQ_STEP[i];
++            v_r[i] = gen_now ? (float)((double)vq[i] * LQGG_Q46_SCALE * LQGG_SLOT_HZ * dqs) : 0.0f;
++            a_r[i] = gen_now ? (float)((double)aq[i] * LQGG_Q46_SCALE * LQGG_SLOT_HZ * LQGG_SLOT_HZ * dqs) : 0.0f;
++        }
++        lqg_ghep_tau_ref(a_r, v_r, lqgg_dq, lqgg_tau);
++        int32_t h3[AXES];
++        lqg_ghep_capnhat(&lqgg_st, yq, h3);
++        for(unsigned i = 0u; i < AXES; i++) { ctrl_v461.hold[i] = h3[i]; ctrl_v461.u[i] = lqgg_st.u[i]; ctrl_v461.e_q[i] = lqgg_st.e_q[i]; }
++    }
+ #if ROBOT_CTRL_ALLOW_APPLY
+     /* Chi bu khi dang phat quy dao PVT; MOVE va luc nghi: khong bu. */
+     const uint8_t gen = (uint8_t)(dma_pvt_mode && dma_generating);
+     const uint8_t apply_eff = (uint8_t)(ctrl_v461_apply && gen && !ctrl_inj_trip);
+-    ctrl_step(&ctrl_v461, yq, yw, dq0, ctrl_v461_mode, apply_eff);
++    if(ctrl_v461_mode != 3u) ctrl_step(&ctrl_v461, yq, yw, dq0, ctrl_v461_mode, apply_eff);
+     if(ctrl_v461_apply) {
+         uint8_t any_res = 0u;
+         /* R18#12: keo bu ve 0 ngay khi phan con lai cua quy dao (doan dang chay + hang doi) toan la doan
+@@ -2441,9 +2477,11 @@
+         }
+         ctrl_inj_residual = any_res;
+     }
++    if(ctrl_v461_mode == 3u) lqg_ghep_du_doan(&lqgg_st, ctrl_inj_req_total, lqgg_tau, apply_eff);
+ #else
+     (void)e_int;
+-    ctrl_step(&ctrl_v461, yq, yw, dq0, ctrl_v461_mode, 0u);
++    if(ctrl_v461_mode != 3u) ctrl_step(&ctrl_v461, yq, yw, dq0, ctrl_v461_mode, 0u);
++    else { static const int32_t z6[AXES] = {0}; lqg_ghep_du_doan(&lqgg_st, z6, lqgg_tau, 0u); }
+ #endif
+     ctrl_v461_tick++;
+ #ifndef ROBOT_RUNTIME_TEST
+@@ -5430,6 +5468,7 @@
+             const uint8_t r = ctrl_mode_request(&ctrl_v461, &md, &ap, f->payload[0], f->payload[1], busy);
+             if(r == 0u) {
+                 ctrl_v461_mode = md; ctrl_v461_apply = ap; ctrl_v461_rebase = 1u; ctrl_v461_tick = 0u; ctrl_v461_cyc_max = 0u;
++                lqg_ghep_reset(&lqgg_st);
+                 ctrl_stop_evt = 0u;  /* R18#2: lenh moi thay the su kien dung cu (moi trang thai duoc reset duoi day) */
+ #if ROBOT_CTRL_ALLOW_APPLY
+                 for(unsigned i = 0u; i < AXES; i++) { ctrl_inj_mailbox[i] = 0; ctrl_inj_req_total[i] = 0; ctrl_inj_taken[i] = 0; }
+--- /tmp/ctrl_goc.h	2026-12-20 11:58:05.768037084 +0700
++++ Core/Inc/ctrl_runtime_v461.h	2026-12-20 11:59:14.486238993 +0700
+@@ -29,7 +29,8 @@
+ /* Doi che do: tu choi khi dang chay quy dao (busy) - giong ctrl_runtime.h FW 11. */
+ static inline uint8_t ctrl_mode_request(ctrl_state_t *s, uint8_t *mode, uint8_t *apply,
+                                         uint8_t requested, uint8_t enable, uint8_t busy) {
+-    if (requested > 2u || enable > 1u) return 1u;
++    /* 20/12 (Claude): che do 3 = LQG ghep 6 khop (lqg_ghep_v461.c) */
++    if (requested > 3u || enable > 1u) return 1u;
+     if (busy) return 2u;
+     ctrl_reset(s); *mode = requested; *apply = (uint8_t)(enable && requested); return 0u;
+ }

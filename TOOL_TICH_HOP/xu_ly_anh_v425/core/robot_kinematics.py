@@ -75,35 +75,13 @@ def geodesic_angle_deg(R1: np.ndarray, R2: np.ndarray) -> float:
 
 def rpy_deg_to_R(roll_deg: float, pitch_deg: float, yaw_deg: float) -> np.ndarray:
     """Fixed-XYZ / intrinsic-ZYX convention: R = Rz(Yaw) @ Ry(Pitch) @ Rx(Roll)."""
-    rx, ry, rz = math.radians(roll_deg), math.radians(pitch_deg), math.radians(yaw_deg)
-    cx, sx = math.cos(rx), math.sin(rx)
-    cy, sy = math.cos(ry), math.sin(ry)
-    cz, sz = math.cos(rz), math.sin(rz)
-    return np.array([
-        [cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx],
-        [sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx],
-        [-sy,     cy * sx,                cy * cx],
-    ], dtype=np.float64)
+    from tich_hop.he_truc import rpy_deg_sang_R
+    return rpy_deg_sang_R([roll_deg, pitch_deg, yaw_deg])
 
 
 def R_to_rpy_deg(R: np.ndarray) -> Tuple[float, float, float]:
-    """Invert R = Rz(Yaw) @ Ry(Pitch) @ Rx(Roll) -> (Roll_deg, Pitch_deg, Yaw_deg)."""
-    Rm = np.asarray(R, dtype=np.float64)
-    c_p = math.hypot(Rm[0, 0], Rm[1, 0])
-    pitch = math.atan2(-Rm[2, 0], c_p)
-    if c_p < 1e-9:
-        roll = 0.0
-        yaw = math.atan2(-Rm[0, 1], Rm[1, 1])
-    else:
-        roll = math.atan2(Rm[2, 1], Rm[2, 2])
-        yaw = math.atan2(Rm[1, 0], Rm[0, 0])
-    # Stabilize exact -180 vs +180 wrap noise cleanly
-    r_deg, p_deg, y_deg = math.degrees(roll), math.degrees(pitch), math.degrees(yaw)
-    if abs(r_deg + 180.0) < 1e-7:
-        r_deg = 180.0
-    if abs(y_deg + 180.0) < 1e-7:
-        y_deg = 180.0
-    return r_deg, p_deg, y_deg
+    from tich_hop.he_truc import R_sang_rpy_deg_lien_tuc
+    return tuple(R_sang_rpy_deg_lien_tuc(R))
 
 
 def quat_to_R(q: Sequence[float]) -> np.ndarray:

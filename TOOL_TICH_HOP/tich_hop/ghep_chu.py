@@ -22,6 +22,7 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
+from .he_truc import rpy_deg_sang_R
 
 from .dinh_thoi_v425 import ap_dung_dinh_thoi_quydao, tach_che_do_va_w_ref
 from .nguon_dong_hoc import chuan_hoa_nguon_datn, lay_thong_so_nguon, nap_modules_nguon
@@ -527,7 +528,7 @@ def tao_quy_dao(
     }
 
     q0_rad = np.radians([float(s) for s in ik_mod.Q0_MAC_DINH.split(",")])
-    Rs = ik_mod.rpy_sang_R_nhieu(np.radians(rpy_deg))
+    Rs = rpy_deg_sang_R(rpy_deg)
     Q_rad, loi_ik, nhay_ik = ik_mod.ik_lien_tuc(Rs, xyz_mm, q0_rad)
 
     if not loi_ik:

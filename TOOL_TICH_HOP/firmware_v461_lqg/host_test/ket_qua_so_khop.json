@@ -1,0 +1,150 @@
+{
+ "ok": true,
+ "N": 20000,
+ "ca": [
+  {
+   "mode": 0,
+   "apply": 0,
+   "amp_steps": 0.5,
+   "max_du": 0.0,
+   "hold_mismatch": 0,
+   "xung_bu_tong": 0
+  },
+  {
+   "mode": 0,
+   "apply": 0,
+   "amp_steps": 3.0,
+   "max_du": 0.0,
+   "hold_mismatch": 0,
+   "xung_bu_tong": 0
+  },
+  {
+   "mode": 0,
+   "apply": 0,
+   "amp_steps": 20.0,
+   "max_du": 0.0,
+   "hold_mismatch": 0,
+   "xung_bu_tong": 0
+  },
+  {
+   "mode": 0,
+   "apply": 1,
+   "amp_steps": 0.5,
+   "max_du": 0.0,
+   "hold_mismatch": 0,
+   "xung_bu_tong": 0
+  },
+  {
+   "mode": 0,
+   "apply": 1,
+   "amp_steps": 3.0,
+   "max_du": 0.0,
+   "hold_mismatch": 0,
+   "xung_bu_tong": 0
+  },
+  {
+   "mode": 0,
+   "apply": 1,
+   "amp_steps": 20.0,
+   "max_du": 0.0,
+   "hold_mismatch": 0,
+   "xung_bu_tong": 0
+  },
+  {
+   "mode": 1,
+   "apply": 0,
+   "amp_steps": 0.5,
+   "max_du": 0.0,
+   "hold_mismatch": 0,
+   "xung_bu_tong": 0
+  },
+  {
+   "mode": 1,
+   "apply": 0,
+   "amp_steps": 3.0,
+   "max_du": 0.0,
+   "hold_mismatch": 0,
+   "xung_bu_tong": 0
+  },
+  {
+   "mode": 1,
+   "apply": 0,
+   "amp_steps": 20.0,
+   "max_du": 0.0,
+   "hold_mismatch": 0,
+   "xung_bu_tong": 0
+  },
+  {
+   "mode": 1,
+   "apply": 1,
+   "amp_steps": 0.5,
+   "max_du": 0.0,
+   "hold_mismatch": 0,
+   "xung_bu_tong": 0
+  },
+  {
+   "mode": 1,
+   "apply": 1,
+   "amp_steps": 3.0,
+   "max_du": 0.0,
+   "hold_mismatch": 0,
+   "xung_bu_tong": 0
+  },
+  {
+   "mode": 1,
+   "apply": 1,
+   "amp_steps": 20.0,
+   "max_du": 0.0,
+   "hold_mismatch": 0,
+   "xung_bu_tong": 55
+  },
+  {
+   "mode": 2,
+   "apply": 0,
+   "amp_steps": 0.5,
+   "max_du": 0.0,
+   "hold_mismatch": 0,
+   "xung_bu_tong": 0
+  },
+  {
+   "mode": 2,
+   "apply": 0,
+   "amp_steps": 3.0,
+   "max_du": 0.0,
+   "hold_mismatch": 0,
+   "xung_bu_tong": 1145
+  },
+  {
+   "mode": 2,
+   "apply": 0,
+   "amp_steps": 20.0,
+   "max_du": 0.0,
+   "hold_mismatch": 0,
+   "xung_bu_tong": 9171
+  },
+  {
+   "mode": 2,
+   "apply": 1,
+   "amp_steps": 0.5,
+   "max_du": 0.0,
+   "hold_mismatch": 0,
+   "xung_bu_tong": 0
+  },
+  {
+   "mode": 2,
+   "apply": 1,
+   "amp_steps": 3.0,
+   "max_du": 0.0,
+   "hold_mismatch": 0,
+   "xung_bu_tong": 1159
+  },
+  {
+   "mode": 2,
+   "apply": 1,
+   "amp_steps": 20.0,
+   "max_du": 0.0,
+   "hold_mismatch": 0,
+   "xung_bu_tong": 11064
+  }
+ ]
+}

@@ -20,7 +20,7 @@ CTRL_FLAG_IMAGE_B=0x10
 CTRL_FLAG_ALARM_STOP_ENABLED=0x20
 CTRL_FLAG_COMMLOSS_DECEL_ENABLED=0x40
 CTRL_DWT_MHZ=550.0
-CHE_DO={0:'KHONG',1:'LQR',2:'LQG'}
+CHE_DO={0:'KHONG',1:'LQR',2:'LQG',3:'LQG_GHEP'}  # 3: LQG ghep 6 khop (firmware LQGG, 20/12 Claude)
 def set_ctrl_mode_frame(mode=0,ap_dung=0,seq=0):
  if mode not in CHE_DO or ap_dung not in (0,1):raise ValueError('Invalid mode/apply')
  return protocol.frame(SET_CTRL_MODE,seq,bytes([mode,ap_dung]))

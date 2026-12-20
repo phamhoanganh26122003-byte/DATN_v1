@@ -266,7 +266,7 @@ class TestA2LuongDieuKhienKhongExcel(unittest.TestCase):
         root.withdraw()
         try:
             ui = AppTichHop(root, raise_errors=True)
-            self.assertEqual(len(ui.notebook.tabs()), 4)
+            self.assertEqual(len(ui.notebook.tabs()), 5)  # C21 (20/12): thêm Tab 5 "Bảng STM32 đầy đủ"
             self.assertTrue(ui.var_gia_lap.get())
             self.assertFalse(ui.var_bu_truoc.get())
             self.assertEqual(ui.var_ctrl_mode.get(), 0)

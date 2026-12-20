@@ -292,8 +292,12 @@ def xuat_quydao_ra_xlsx(
     v_max_rps: Optional[float] = None,
     a_max_rps2: Optional[float] = None,
     nguon_datn: Optional[str] = None,
+    thoi_gian_thuc_10ms: bool = False,
 ) -> Dict[str, Any]:
-    """Xuất 1 đối tượng `QuyDao` ra file `.xlsx` cấu trúc mẫu 7 cột (`QUY_DAO`) và kiểm đọc ngược."""
+    """Xuất 1 đối tượng `QuyDao` ra file `.xlsx` cấu trúc mẫu 7 cột (`QUY_DAO`) và kiểm đọc ngược.
+
+    thoi_gian_thuc_10ms=True (20/12): ghi chuỗi tư thế đầu bút lấy mẫu 10 ms (FK v461 của khớp nội suy như MOVE),
+    kèm sheet KHOP; kiểm IK→FK trùng tư thế từng điểm gốc và đọc ngược chuỗi 10 ms."""
     qd.validate(check_consecutive_xyz=False, check_joint_limits=False)
     lap_meta: Optional[Dict[str, Any]] = None
     qd_use = qd
@@ -311,7 +315,42 @@ def xuat_quydao_ra_xlsx(
     rt = kiem_tra_doc_nguoc_xlsx(qd_use, dest, spec)
     if not rt["ok"]:
         raise RuntimeError(f"Kiểm đọc ngược Excel thất bại: {rt['reason']}")
+    tgt_meta: Dict[str, Any] = {}
+    if thoi_gian_thuc_10ms:
+        from .nguon_dong_hoc import nap_modules_nguon
+        from .thoi_gian_thuc import (doc_nguoc_thoi_gian_thuc, ghi_xlsx_thoi_gian_thuc,
+                                     kiem_tu_the_dau_but, tao_chuoi_thoi_gian_thuc)
+        if qd_use.q_deg is None:
+            raise RuntimeError("Xuất thời gian thực cần góc khớp q_deg của quỹ đạo")
+        fk_mod = nap_modules_nguon(nguon_datn)["dh_thuan"]
+        gt = _giay_thuc(qd_use)
+        _pl = gt["paper_plane"] or {}
+        if _pl.get("enabled"):
+            _zg = (float(_pl.get("a", 0.0)) * qd_use.xyz_mm[:, 0] + float(_pl.get("b", 0.0)) * qd_use.xyz_mm[:, 1]
+                   + float(_pl.get("c", 0.0)))
+        else:
+            _zg = np.full(len(qd_use.xyz_mm), float(gt["paper_z_robot_mm"]))
+        kt = kiem_tu_the_dau_but(qd_use.xyz_mm, qd_use.rpy_deg, qd_use.q_deg, fk_mod,
+                                 giay_z_mm=_zg + float(gt["z_offset_mm"]))
+        if not kt["dat"]:
+            raise RuntimeError(f"Kiểm tư thế đầu bút trượt: {kt}")
+        ch = tao_chuoi_thoi_gian_thuc(qd_use.q_deg, qd_use.t_s, fk_mod, rpy_dau_deg=qd_use.rpy_deg[0])
+        ghi_xlsx_thoi_gian_thuc(dest, ch, spec["header"], spec["sheet_name"], spec.get("number_format"))
+        rt2 = doc_nguoc_thoi_gian_thuc(dest, ch, spec["sheet_name"])
+        if not rt2["ok"]:
+            raise RuntimeError(f"Đọc ngược chuỗi 10 ms thất bại: {rt2}")
+        rt = dict(rt, rows=rt2["rows"])
+        tgt_meta = {"thoi_gian_thuc_10ms": True, "kiem_dau_but": kt, "so_dong_10ms": rt2["rows"]}
+    # 20/12 Claude: CỔNG BẮT BUỘC — đọc lại chính file vừa ghi, kiểm roll/pitch/yaw = hướng đầu bút (FK chuẩn độc lập).
+    from .kiem_rpy_dau_but import danh_dau_file_loi, kiem_file_excel, tom_tat
+    krpy = kiem_file_excel(dest, q_deg=None if thoi_gian_thuc_10ms else qd_use.q_deg,
+                           sheet_name=spec["sheet_name"], nguon_datn=nguon_datn)
+    if not krpy["dat"]:
+        moi = danh_dau_file_loi(dest)
+        raise RuntimeError(f"Kiểm roll/pitch/yaw đầu bút KHÔNG ĐẠT, file đổi tên thành {moi.name}: {tom_tat(krpy)}")
+    tgt_meta["kiem_rpy_dau_but"] = krpy
     return {
+        **tgt_meta,
         "ok": True,
         "path": str(dest),
         "rows": rt["rows"],
@@ -323,6 +362,19 @@ def xuat_quydao_ra_xlsx(
         "che_do_lap_lich_cot_t": (lap_meta or {}).get("che_do_lap_lich"),
         "cot_t_lap_lich": lap_meta,
     }
+
+
+def _kiem_rpy_hoac_loi(xlsx_path: Path, q_deg, spec: Dict[str, Any], nguon_datn: str, meta: Dict[str, Any]) -> None:
+    """20/12 Claude: kiểm roll/pitch/yaw đầu bút trên file vừa ghi; trượt thì đổi tên *_LOI_RPY và báo lỗi."""
+    from .kiem_rpy_dau_but import danh_dau_file_loi, kiem_file_excel, tom_tat
+    kq = kiem_file_excel(xlsx_path, q_deg=q_deg, sheet_name=spec["sheet_name"], nguon_datn=nguon_datn)
+    meta["rpy_dau_but_ok"] = bool(kq["dat"])
+    if "lech_huong_deg" in kq:
+        meta["rpy_lech_huong_deg"] = kq["lech_huong_deg"]
+        meta["rpy_lech_vi_tri_mm"] = kq["lech_vi_tri_mm"]
+    if not kq["dat"]:
+        moi = danh_dau_file_loi(xlsx_path)
+        raise RuntimeError(f"roll/pitch/yaw đầu bút KHÔNG ĐẠT ({moi.name}): {tom_tat(kq)}")
 
 
 def _procrustes_no_rot_err_mm(xy_new: np.ndarray, xy_canon: np.ndarray, scale: float) -> float:
@@ -404,6 +456,35 @@ def _measure_c6_raw_glyph(tok: str, phien_ban: str) -> Dict[str, Any]:
     return out_res
 
 
+def _giay_thuc(qd: QuyDao) -> Dict[str, Any]:
+    """Chỉ lấy thông số đặt giấy, ưu tiên vị trí đã áp dụng cho quỹ đạo."""
+    meta = qd.meta or {}
+    cfg = dict(meta.get("cfg") or {})
+    cfg.update({k: v for k, v in (meta.get("vi_tri_giay") or {}).items() if v is not None})
+    return {
+        "letter_center_robot_mm": cfg.get("letter_center_robot_mm", (400., 0.)),
+        "paper_z_robot_mm": float(cfg.get("paper_z_robot_mm", 0.)),
+        "paper_yaw_deg": float(cfg.get("paper_yaw_deg", 0.)),
+        "paper_plane": cfg.get("paper_plane") or {},
+        "z_offset_mm": float(cfg.get("z_offset_mm", 0.)),
+    }
+
+
+def _ve_giay_chuan(qd, cfg, rpy_dau):
+    """Đảo phép đặt giấy chỉ trên dữ liệu dùng để kiểm đồng dạng."""
+    from .he_truc import giay_sang_base, rpy_deg_sang_R, R_sang_rpy_deg_lien_tuc
+
+    R, tam = giay_sang_base(cfg)
+    tam[2] += cfg["z_offset_mm"]  # dịch theo Z base sau khi đặt giấy
+    if np.array_equal(R, np.eye(3)):
+        xy, z = _robot_to_reading_canon(qd.xyz_mm, tam[:2], tam[2])
+        return xy, z, qd.rpy_deg
+    local = (qd.xyz_mm - tam) @ R
+    xy, z = _robot_to_reading_canon(local, (0., 0.), 0.)
+    rpy = R_sang_rpy_deg_lien_tuc(R.T @ rpy_deg_sang_R(qd.rpy_deg), rpy_dau)
+    return xy, z, rpy
+
+
 def _measure_scaled_b1(
     qd: QuyDao,
     phien_ban: str,
@@ -424,6 +505,7 @@ def _measure_scaled_b1(
         letter_data_root=str(gc_mod.XU_LY_ANH_V424_ROOT),
         firmware_max_segments=300000,
     )
+    cfg.update(_giay_thuc(qd), dry_run=False)
     data = np.column_stack([qd.xyz_mm, qd.rpy_deg, qd.t_s - qd.t_s[0]])
     ref = data if dense_ref is None else dense_ref
     step_used = float(d1_step_mm)
@@ -461,6 +543,7 @@ def xuat_bo_excel_theo_co_chu(
     v_max_rps: Optional[float] = None,
     a_max_rps2: Optional[float] = None,
     progress_cb: Optional[Callable[[int, int, str], None]] = None,
+    thoi_gian_thuc_10ms: bool = False,
 ) -> Dict[str, Any]:
     """Xuất bộ Excel 34 ký tự (hoặc danh sách `tokens` chỉ định) theo `co_chu_mm` nhập từ người dùng.
 
@@ -486,6 +569,11 @@ def xuat_bo_excel_theo_co_chu(
     cfg_tbl = doc_cau_hinh_ti_le_chu_viet()
     lay_he_so_chu_cao_u(cfg_tbl)
     ik_mod, _ = gc_mod._load_giao_dien_ik(nguon_eff)
+    fk_mod = None
+    if thoi_gian_thuc_10ms:
+        # 20/12 Claude: xuat chuoi tu the dau but theo thoi gian thuc 10 ms (FK v461 cua khop noi suy nhu MOVE)
+        from .nguon_dong_hoc import nap_modules_nguon
+        fk_mod = nap_modules_nguon(nguon_eff)["dh_thuan"]
 
     out_root = Path(out_dir)
     excel_root = out_root / "file_excel_bang_chu"
@@ -543,11 +631,11 @@ def xuat_bo_excel_theo_co_chu(
             tl = qd.meta["ti_le_chu_viet"]
             rec = tl["char_records"][0]
             g_base = lay_ky_tu_chuan(rec["base_tok"], ver)
-            xy_r, z_r = _robot_to_reading_canon(qd.xyz_mm, paper_xy, 0.0)
+            xy_r, z_r, rpy_r = _ve_giay_chuan(qd, _giay_thuc(qd), g_base["rpy_deg"][0])
             i0, i1 = rec["base_idx_range"]
             err_proc = _procrustes_no_rot_err_mm(xy_r[i0:i1], g_base["xy_read"], rec["scale_factor"]) if dong_dang_check else 0.0
             dz = float(np.max(np.abs(z_r[i0:i1] - g_base["z_abs"])))
-            drpy = float(np.max(np.abs(qd.rpy_deg[i0:i1] - g_base["rpy_deg"])))
+            drpy = float(np.max(np.abs(rpy_r[i0:i1] - g_base["rpy_deg"])))
 
             if kiem_c6_day_du:
                 c6_raw = _measure_c6_raw_glyph(tok, ver)
@@ -581,6 +669,17 @@ def xuat_bo_excel_theo_co_chu(
         ik_ok = bool(qd.meta["ik"]["ok"]) and int(qd.meta["ik"]["jump_count"]) == 0
         reach_ok = bool(qd.meta["tam_voi_robot"]["trong_tam_voi_hinh_hoc"])
         z_min = float(np.min(qd.xyz_mm[:, 2]))
+        # 19/12 (Claude): do an but tinh theo MAT GIAY that (paper_z / paper_plane + z_offset), khong theo z = 0.
+        # 19/12 09:35: vi tri giay that nam o meta["vi_tri_giay"] (ti_le_chu_viet/ghep_chu); meta["cfg"] chi la du phong.
+        _cfg = _giay_thuc(qd)
+        _pl = _cfg.get("paper_plane") or {}
+        if _pl.get("enabled"):
+            _z_mat = (float(_pl.get("a", 0.0)) * qd.xyz_mm[:, 0] + float(_pl.get("b", 0.0)) * qd.xyz_mm[:, 1]
+                      + float(_pl.get("c", 0.0)))
+        else:
+            _z_mat = np.full(len(qd.xyz_mm), float(_cfg.get("paper_z_robot_mm", 0.0)))
+        _z_mat = _z_mat + float(_cfg.get("z_offset_mm", 0.0))
+        do_an_but_max = float(np.max(_z_mat - qd.xyz_mm[:, 2]))
 
         c6_ok = (b3x_max <= 1.0 + 1e-9) and (not dung_2c) and (b1_z_raw <= 1.60 + 1e-9) and (b1_z_scaled <= 1.60 + 1e-9)
         dong_dang_ok = (err_proc <= 0.01) and (dz <= 1e-6) and (drpy <= 1e-6)
@@ -599,8 +698,8 @@ def xuat_bo_excel_theo_co_chu(
             ly_do.append("Vuot_tam_voi")
         if max_tilt > 45.0 + 1e-6:
             ly_do.append(f"Tilt={max_tilt:.2f}°>45°")
-        if z_min < -8.0 - 1e-6:
-            ly_do.append(f"z_min={z_min:.2f}<-8mm")
+        if do_an_but_max > 8.0 + 1e-6:
+            ly_do.append(f"an_but={do_an_but_max:.2f}mm>8mm duoi mat giay (z_min={z_min:.2f})")
         if not chieu_cao_ok:
             ly_do.append(f"Sai_cao={sai_so_h:.2f}mm")
         if not khe_ho_ok:
@@ -637,8 +736,40 @@ def xuat_bo_excel_theo_co_chu(
                 ly_do.append(str(rt.get("reason", "Loi doc nguoc")))
                 if xlsx_path.exists():
                     xlsx_path.unlink()
+            elif fk_mod is not None:
+                from .thoi_gian_thuc import (doc_nguoc_thoi_gian_thuc, ghi_xlsx_thoi_gian_thuc,
+                                             kiem_tu_the_dau_but, tao_chuoi_thoi_gian_thuc)
+                try:
+                    if qd_export.q_deg is None:
+                        raise RuntimeError("thieu q_deg")
+                    giay_z = _z_mat if len(_z_mat) == len(qd_export.xyz_mm) else float(np.median(_z_mat))
+                    kt = kiem_tu_the_dau_but(qd_export.xyz_mm, qd_export.rpy_deg, qd_export.q_deg, fk_mod, giay_z_mm=giay_z)
+                    ch = tao_chuoi_thoi_gian_thuc(qd_export.q_deg, qd_export.t_s, fk_mod, rpy_dau_deg=qd_export.rpy_deg[0])
+                    ghi_xlsx_thoi_gian_thuc(xlsx_path, ch, spec["header"], spec["sheet_name"], spec.get("number_format"))
+                    rt2 = doc_nguoc_thoi_gian_thuc(xlsx_path, ch, spec["sheet_name"])
+                    tg_ok = bool(kt["dat"] and rt2["ok"])
+                    cot_t_meta = dict(cot_t_meta, thoi_gian_thuc_10ms=True, so_dong_10ms=rt2["rows"],
+                                      dau_but_lech_mm=kt["lech_vi_tri_mm"], dau_but_lech_deg=kt["lech_huong_deg"],
+                                      truc_but_xuong=kt["truc_but_huong_xuong"])
+                    if not tg_ok:
+                        raise RuntimeError(f"kiem dau but/doc nguoc 10 ms truot: {kt} {rt2}")
+                    doc_nguoc_xyz = float(rt2["max_lech"])
+                    _kiem_rpy_hoac_loi(xlsx_path, None, spec, nguon_eff, cot_t_meta)
+                    exported_files.append(xlsx_path)
+                except Exception as exc_tg:
+                    dat_tat_ca = False
+                    doc_nguoc_ok = False
+                    ly_do.append(f"Thoi_gian_thuc_10ms: {exc_tg}")
+                    if xlsx_path.exists():
+                        xlsx_path.unlink()
             else:
-                exported_files.append(xlsx_path)
+                try:
+                    _kiem_rpy_hoac_loi(xlsx_path, qd_export.q_deg, spec, nguon_eff, cot_t_meta)
+                    exported_files.append(xlsx_path)
+                except Exception as exc_rpy:
+                    dat_tat_ca = False
+                    doc_nguoc_ok = False
+                    ly_do.append(f"RPY_dau_but: {exc_rpy}")
 
         rows_report.append(
             {
@@ -677,8 +808,15 @@ def xuat_bo_excel_theo_co_chu(
                 "dz_s_mm": "" if "max_dz_s_mm" not in cot_t_meta else round(float(cot_t_meta["max_dz_s_mm"]), 6),
                 "dxy_s_mm": "" if "max_dxy_s_mm" not in cot_t_meta else round(float(cot_t_meta["max_dxy_s_mm"]), 6),
                 "doc_nguoc_ok": doc_nguoc_ok,
+                "thoi_gian_thuc_10ms": bool(cot_t_meta.get("thoi_gian_thuc_10ms", False)),
+                "so_dong_10ms": cot_t_meta.get("so_dong_10ms", ""),
+                "dau_but_lech_mm": "" if "dau_but_lech_mm" not in cot_t_meta else f"{cot_t_meta['dau_but_lech_mm']:.2e}",
+                "dau_but_lech_deg": "" if "dau_but_lech_deg" not in cot_t_meta else f"{cot_t_meta['dau_but_lech_deg']:.2e}",
                 "doc_nguoc_max_xyz_mm": "" if np.isnan(doc_nguoc_xyz) else f"{doc_nguoc_xyz:.2e}",
                 "doc_nguoc_max_t_s": "" if np.isnan(doc_nguoc_t) else f"{doc_nguoc_t:.2e}",
+                "rpy_dau_but_ok": cot_t_meta.get("rpy_dau_but_ok", ""),
+                "rpy_lech_huong_deg": "" if "rpy_lech_huong_deg" not in cot_t_meta else f"{cot_t_meta['rpy_lech_huong_deg']:.2e}",
+                "rpy_lech_vi_tri_mm": "" if "rpy_lech_vi_tri_mm" not in cot_t_meta else f"{cot_t_meta['rpy_lech_vi_tri_mm']:.2e}",
                 "da_xuat_xlsx": dat_tat_ca,
                 "dat_tat_ca": dat_tat_ca,
                 "ly_do_truot": "; ".join(ly_do),
@@ -697,7 +835,8 @@ def xuat_bo_excel_theo_co_chu(
 
     zip_out: Optional[Path] = None
     if tao_zip and exported_files:
-        zip_out = Path(zip_path) if zip_path is not None else (out_root / f"file_excel_bang_chu_co{u_mm:g}.zip")
+        _hau_to = "_thoi_gian_thuc_10ms" if thoi_gian_thuc_10ms else ""
+        zip_out = Path(zip_path) if zip_path is not None else (out_root / f"file_excel_bang_chu_co{u_mm:g}{_hau_to}.zip")
         zip_out.parent.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(zip_out, "w", compression=zipfile.ZIP_DEFLATED) as zout:
             zout.writestr("file_excel_bang_chu/", b"")
@@ -712,6 +851,7 @@ def xuat_bo_excel_theo_co_chu(
         "co_chu_mm": u_mm,
         "he_so_rong": w_scale,
         "che_do_lap_lich_cot_t": che_do_lap_lich_cot_t,
+        "thoi_gian_thuc_10ms": bool(thoi_gian_thuc_10ms),
         "total": total,
         "passed": passed,
         "failed": total - passed,

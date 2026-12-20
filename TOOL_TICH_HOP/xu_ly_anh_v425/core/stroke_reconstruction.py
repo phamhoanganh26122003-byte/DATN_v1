@@ -72,9 +72,8 @@ def _quat_to_R(qx: float, qy: float, qz: float, qw: float) -> np.ndarray:
 
 
 def _rpy_deg(R: np.ndarray) -> Tuple[float, float, float]:
-    sy = math.hypot(R[0, 0], R[1, 0])
-    return (math.degrees(math.atan2(R[2, 1], R[2, 2])), math.degrees(math.atan2(-R[2, 0], sy)),
-            math.degrees(math.atan2(R[1, 0], R[0, 0])))
+    from tich_hop.he_truc import R_sang_rpy_deg_lien_tuc
+    return tuple(R_sang_rpy_deg_lien_tuc(R))
 
 
 # ------------------------------------------------------------------ 1. paper plane

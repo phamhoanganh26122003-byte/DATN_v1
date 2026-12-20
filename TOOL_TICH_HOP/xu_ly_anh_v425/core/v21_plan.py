@@ -1135,7 +1135,9 @@ def refine_mixed_d1_for_z_safety(
         keep_d[-1] = True
     D_u = D[keep_d]
     s_d = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(D_u[:, :3], axis=0), axis=1))]
-    A_d = _axes_from_rpy(D_u[:, 3:6])
+    from tich_hop.he_truc import giay_sang_base
+    placement, _ = giay_sang_base(cfg)
+    A_d = _axes_from_rpy(D_u[:, 3:6]) @ placement
     rpy_d = np.degrees(np.unwrap(np.radians(D_u[:, 3:6]), axis=0))
     t_d = D_u[:, 6] if D_u.shape[1] > 6 else np.linspace(0.0, 1.0, len(D_u))
     s_end = float(s_d[-1])
@@ -1201,7 +1203,7 @@ def refine_mixed_d1_for_z_safety(
         ds_seg = float(s_d[j_s + 1] - s_d[j_s])
         frac = float(np.clip((s_q - float(s_d[j_s])) / ds_seg, 0.0, 1.0)) if ds_seg > 1e-9 else 0.0
         a_mid = _slerp_unit(A_d[j_s], A_d[j_s + 1], frac)
-        rpy_raw = R_to_rpy(tool_R_for_axis(a_mid))
+        rpy_raw = R_to_rpy(placement @ tool_R_for_axis(a_mid))
         rpy_use = _unwrap_to_ref(rpy_raw, r0[3:6])
         t_use = float(np.interp(s_q, s_d, t_d))
         if t_use <= float(r0[6]) or t_use >= float(r1[6]):

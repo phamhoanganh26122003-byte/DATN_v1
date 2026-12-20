@@ -12,12 +12,8 @@ def curve_data(curve):
     """XYZ/RPY/time from FK; full orientation retained, not inferred from axis."""
     if not curve or not curve.get('status','').startswith(('V21_OFFLINE','FALLBACK_OFFLINE')):
         return None
-    from scipy.spatial.transform import Rotation
-    import warnings
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore',UserWarning)
-        rpy=Rotation.from_matrix(curve['R']).as_euler('xyz',degrees=True)
-    rpy=np.degrees(np.unwrap(np.radians(rpy),axis=0))
+    from tich_hop.he_truc import R_sang_rpy_deg_lien_tuc
+    rpy = R_sang_rpy_deg_lien_tuc(curve['R'])
     t=np.asarray(curve['firmware_t_s']);t=t-t[0]
     return np.c_[curve['xyz'],rpy,t]
 

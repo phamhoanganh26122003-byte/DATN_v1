@@ -24,6 +24,7 @@ import unicodedata
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
+from .he_truc import rpy_deg_sang_R, R_sang_rpy_deg_lien_tuc, giay_sang_base
 
 from .dinh_thoi_v425 import ap_dung_dinh_thoi_quydao, tach_che_do_va_w_ref
 from .quy_dao import QuyDao
@@ -1349,18 +1350,19 @@ def chuyen_sang_he_robot_cung(
     # Reading (+x phải, +y xuống) -> robot trước xoay: x_0 = -y_read, y_0 = -x_read
     x0 = -xy_r[:, 1]
     y0 = -xy_r[:, 0]
-    th = math.radians(float(paper_yaw_deg))
-    ct, st = math.cos(th), math.sin(th)
-    xr_rob = float(letter_center_robot_mm[0]) + (ct * x0 - st * y0)
-    yr_rob = float(letter_center_robot_mm[1]) + (st * x0 + ct * y0)
-
-    zr_rob = float(paper_z_robot_mm) + float(z_offset_mm) + z_abs
-    if rde_mod is not None and cfg_plane is not None and cfg_plane.get("paper_plane"):
-        zr_rob = zr_rob + np.asarray(rde_mod.paper_plane_dz(xr_rob, yr_rob, cfg_plane), dtype=np.float64)
-
-    rpy_out = rpy_c.copy()
-    rpy_out[:, 2] = rpy_out[:, 2] + float(paper_yaw_deg)
-    xyz_out = np.column_stack([xr_rob, yr_rob, zr_rob])
+    cfg = dict(cfg_plane or {}, letter_center_robot_mm=letter_center_robot_mm,
+               paper_z_robot_mm=paper_z_robot_mm, paper_yaw_deg=paper_yaw_deg)
+    R, center = giay_sang_base(cfg)
+    if (cfg.get("paper_plane") or {}).get("enabled"):
+        xyz_out = np.column_stack([x0, y0, z_abs]) @ R.T + center
+        xyz_out[:, 2] += z_offset_mm
+        rpy_out = R_sang_rpy_deg_lien_tuc(R @ rpy_deg_sang_R(rpy_c), rpy_c[0] if len(rpy_c) else None)
+    else:
+        ct, st = R[0, 0], R[1, 0]
+        xyz_out = np.column_stack([center[0] + (ct*x0 - st*y0), center[1] + (st*x0 + ct*y0),
+                                   center[2] + z_offset_mm + z_abs])
+        rpy_out = rpy_c.copy()
+        rpy_out[:, 2] += float(paper_yaw_deg)
     return xyz_out, rpy_out
 
 
@@ -1387,7 +1389,7 @@ def kiem_tra_tam_voi_va_ik_ti_le(
         ),
     }
     q0_rad = np.radians([float(s) for s in ik_mod.Q0_MAC_DINH.split(",")])
-    Rs = ik_mod.rpy_sang_R_nhieu(np.radians(rpy_deg))
+    Rs = rpy_deg_sang_R(rpy_deg)
     Q_rad, loi_ik, nhay_ik = ik_mod.ik_lien_tuc(Rs, xyz_mm, q0_rad)
 
     q_min_margin_deg: Optional[float] = None
@@ -1833,12 +1835,10 @@ def tao_quy_dao_ti_le_chu_viet(
         tao_quy_dao_fn=tao_quy_dao_fn,
     )
 
-    th_p = math.radians(paper_yaw)
-    c_p, s_p = math.cos(th_p), math.sin(th_p)
-    Rz_p = np.array([[c_p, -s_p, 0.0], [s_p, c_p, 0.0], [0.0, 0.0, 1.0]], dtype=np.float64)
-    Rw_p = np.array([[0.0, -1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, -1.0]], dtype=np.float64)
-    R_rob_paper = (Rz_p @ Rw_p).round(9).tolist()
-    t_rob_paper = [round(float(center_robot[0]), 6), round(float(center_robot[1]), 6), round(float(paper_z), 6)]
+    placement, origin = giay_sang_base(cfg_eff)
+    reading = np.array([[0., -1., 0.], [-1., 0., 0.], [0., 0., -1.]])
+    R_rob_paper = (placement @ reading).tolist()
+    t_rob_paper = origin.tolist()
     b1_z_vals = [float(t["glyph"]["b1_z_max_mm"]) for t in bc["tokens"] if t.get("kind") == "CHAR" and t["glyph"].get("b1_z_max_mm") is not None]
     kc_u_eff = float(bc_def["khe_ho_ky_tu_u"]) if k_chu_u is None else float(k_chu_u)
     kt_u_eff = float(bc_def["khoang_cach_tu_u"]) if k_tu_u is None else float(k_tu_u)
@@ -1855,6 +1855,7 @@ def tao_quy_dao_ti_le_chu_viet(
             "letter_center_robot_mm": center_robot,
             "paper_z_robot_mm": paper_z,
             "paper_yaw_deg": paper_yaw,
+            "paper_plane": dict(cfg_eff.get("paper_plane") or {}),
             "z_offset_mm": z_offset,
             "kho_giay": kho_giay_chon,
             "sheet": kho_giay_chon if kho_giay_chon != "FREE" else lay_eff.get("sheet"),

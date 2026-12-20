@@ -124,40 +124,14 @@ def slerp_quat(q0: np.ndarray, q1: np.ndarray, alpha: float) -> np.ndarray:
 
 
 def rot_to_zyx_euler_deg(R: np.ndarray, prev_rpy_deg: Optional[Tuple[float, float, float]] = None) -> Tuple[float, float, float, bool]:
-    sp = max(-1.0, min(1.0, -float(R[2, 0])))
-    pitch = math.degrees(math.asin(sp))
-    cos_p = math.sqrt(max(0.0, 1.0 - sp * sp))
-    gimbal = cos_p < 1e-4
-    if not gimbal:
-        roll = math.degrees(math.atan2(float(R[2, 1]), float(R[2, 2])))
-        yaw = math.degrees(math.atan2(float(R[1, 0]), float(R[0, 0])))
-        if prev_rpy_deg is not None:
-            c1 = (roll, pitch, yaw)
-            c2 = (roll + 180.0, 180.0 - pitch, yaw + 180.0)
-            if sum(abs(((c2[i] - prev_rpy_deg[i] + 180.0) % 360.0) - 180.0) for i in range(3)) < sum(
-                abs(((c1[i] - prev_rpy_deg[i] + 180.0) % 360.0) - 180.0) for i in range(3)
-            ):
-                roll, pitch, yaw = c2
-    else:
-        sign_s = 1.0 if sp > 0 else -1.0
-        prev_r = prev_rpy_deg[0] if prev_rpy_deg else 0.0
-        roll = prev_r
-        if sign_s > 0:
-            yaw = roll - math.degrees(math.atan2(float(R[0, 1]), float(R[1, 1])))
-        else:
-            yaw = math.degrees(math.atan2(-float(R[0, 1]), float(R[1, 1]))) - roll
-    return float(roll), float(pitch), float(yaw), gimbal
+    from tich_hop.he_truc import R_sang_rpy_deg_lien_tuc
+    angles = R_sang_rpy_deg_lien_tuc(R, prev_rpy_deg)
+    return (*angles, math.hypot(R[0, 0], R[1, 0]) < 1e-4)
 
 
 def zyx_euler_deg_to_rot(roll_deg: float, pitch_deg: float, yaw_deg: float) -> np.ndarray:
-    ar, ap, ay = math.radians(roll_deg), math.radians(pitch_deg), math.radians(yaw_deg)
-    cr, sr = math.cos(ar), math.sin(ar)
-    cp, sp = math.cos(ap), math.sin(ap)
-    cy, sy = math.cos(ay), math.sin(ay)
-    Rx = np.array([[1.0, 0.0, 0.0], [0.0, cr, -sr], [0.0, sr, cr]], dtype=np.float64)
-    Ry = np.array([[cp, 0.0, sp], [0.0, 1.0, 0.0], [-sp, 0.0, cp]], dtype=np.float64)
-    Rz = np.array([[cy, -sy, 0.0], [sy, cy, 0.0], [0.0, 0.0, 1.0]], dtype=np.float64)
-    return Rz @ Ry @ Rx
+    from tich_hop.he_truc import rpy_deg_sang_R
+    return rpy_deg_sang_R([roll_deg, pitch_deg, yaw_deg])
 
 
 def unwrap_angle_deg(cur_deg: float, prev_deg: Optional[float]) -> float:

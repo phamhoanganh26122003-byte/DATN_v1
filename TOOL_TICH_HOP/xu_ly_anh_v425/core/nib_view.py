@@ -14,9 +14,8 @@ import numpy as np
 
 def _axes_from_rpy(rpy_deg: np.ndarray) -> np.ndarray:
     """Tool z axis (pen direction, holder -> tip) for each row; R = Rz*Ry*Rx like v2_1."""
-    rx, ry, rz = np.radians(rpy_deg).T
-    cx, sx, cy, sy, cz, sz = np.cos(rx), np.sin(rx), np.cos(ry), np.sin(ry), np.cos(rz), np.sin(rz)
-    return np.c_[cz * sy * cx + sz * sx, sz * sy * cx - cz * sx, cy * cx]
+    from tich_hop.he_truc import rpy_deg_sang_R
+    return rpy_deg_sang_R(rpy_deg)[:, :, 2]
 
 
 def render_nib(data: np.ndarray, path: Path, paper_z: float = 0.0, title: str = "", sheet: Optional[Dict[str, Any]] = None,
