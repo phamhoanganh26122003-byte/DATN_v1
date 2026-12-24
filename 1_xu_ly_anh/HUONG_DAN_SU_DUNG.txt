@@ -1,0 +1,103 @@
+﻿HƯỚNG DẪN SỬ DỤNG CHO NGƯỜI MỚI - XỬ LÝ ẢNH
+(từ ảnh chữ viết tay ra đường đi của bút)
+Mở file này bằng Notepad. Phần kỹ thuật chi tiết nằm ở README.md.
+
+
+1. PHẦN NÀY LÀM GÌ
+   Đưa vào : ảnh chụp tờ giấy có một chữ thư pháp.
+   Lấy ra  : file Excel ghi đường đi của bút (vị trí X Y Z và góc bút) và một ảnh kiểm tra.
+   Có sẵn 34 chữ và dấu:
+     A Ă Â B C D Đ E Ê G H I K L M N O Ô Ơ P Q R S T U Ư V X Y
+     SẮC HUYỀN HỎI NGÃ NẶNG
+
+
+2. CẦN CÀI GÌ (làm một lần)
+   Python 3.11 trở lên, tải ở https://www.python.org/downloads/ . Khi cài nhớ tích
+   "Add python.exe to PATH".
+   Thư viện: CHAY_XU_LY_ANH.cmd tự tải lần đầu (cần Internet, vài phút).
+   Nếu đã cài tool ở 2_tool_dieu_khien thì dùng chung, không tải lại.
+
+
+3. CÁCH CHẠY
+   Bước 1. Bấm đúp  CHAY_XU_LY_ANH.cmd
+   Bước 2. Gõ chữ cần xử lý rồi nhấn Enter. Ví dụ:
+             A                 một chữ
+             A Ư HỎI           nhiều chữ, cách nhau bằng dấu cách
+             --het             cả 34 chữ và dấu (khoảng 20 giây)
+   Bước 3. Mở thư mục  ket_qua  để xem kết quả.
+   Không bấm Run trực tiếp các file b1... đến b8... trong cac_buoc; mỗi file đó chỉ là một bước.
+
+
+4. ĐỌC KẾT QUẢ
+   Mỗi chữ có 2 file, ví dụ chữ A:
+   a) A_tung_buoc.png  -  mở bằng Photos, xem 4 ô từ trái sang phải:
+        ô 1  ảnh giấy gốc
+        ô 2  phần mực máy tách được (màu đen)
+        ô 3  đường bút: chấm tròn có số = chỗ đặt bút, mũi tên = chiều đi,
+             số 1, 2 = nét thứ nhất, thứ hai
+        ô 4  chữ tô lại theo đúng chuỗi tọa độ trong file Excel:
+             XANH = khớp mực thật, ĐỎ = tô thừa, XÁM = còn thiếu
+   b) A.xlsx  -  mở bằng Excel, mỗi dòng là một điểm bút đi qua:
+        X, Y (mm)          vị trí trên giấy, gốc ở giữa chữ
+        Z (mm)             độ cao: âm = đang ấn bút, dương = nhấc bút
+        Roll, Pitch, Yaw   góc bút (độ)
+        But                "viet" hoặc "nhac"
+        t (s)              thời điểm bút tới điểm đó, cách đều 0,02 giây
+        v (mm/s)           tốc độ bút; tăng giảm từ từ thì tay máy không giật
+
+   Bảng chữ hiện trên màn hình:
+        phủ mực %    phần mực thật được tô lại theo nét tìm được, càng gần 100 càng tốt
+        tràn %       phần tô ra ngoài mực, càng gần 0 càng tốt
+        chuỗi: phủ/tràn %   như hai cột trên, nhưng tô theo đúng chuỗi tọa độ trong file Excel
+        rộng x cao   cỡ chữ robot sẽ viết (mm)
+        lệch tim     bút cách giữa nét bao nhiêu mm; số lớn nhất có thể cao ở
+                     chỗ đặt bút của chữ có đầu nét to (C, E), không phải lỗi
+        ấn max       độ ấn bút lớn nhất, không quá 8 mm
+        t s          thời gian viết xong chữ (giây)
+        nhảy v       tốc độ đổi nhiều nhất giữa hai điểm liền nhau; càng nhỏ càng êm
+        a max        gia tốc lớn nhất của đầu bút
+   Kết quả đã đo 23/12/2026: 34/34 chữ chạy được. Theo nét: phủ mực 97,3 %, tràn 2,1 %.
+   Theo chuỗi tọa độ cuối: phủ 95,2 % (thấp nhất 88,8 % ở P), tràn 4,5 % (cao nhất 8,0 % ở E).
+   Nhảy v nhiều nhất 9,5 mm/s, trung bình 10,6 giây một chữ.
+
+
+5. TÁM BƯỚC BÊN TRONG (đọc khi viết thuyết minh; các file nằm trong thư mục cac_buoc)
+   b1_doc_anh.py           đọc ảnh giấy, xoay cho chữ đứng đúng chiều
+   b2_tach_muc.py          tách mực khỏi giấy
+   b3_xuong_net.py         tìm đường giữa nét
+   b4_thu_tu_net.py        xếp thứ tự, chiều đi của nét theo tay người viết trong video
+   b5_goc_but_do_an.py     góc bút, độ ấn, bề rộng nét theo vết mực, chữ nào cũng đậm như nhau
+   b6_quy_dao.py           làm tròn góc gãy, thêm nhấc bút, tính thời gian cho êm
+   b7_xuat_excel.py        ghi Excel
+   b8_kiem_tra.py          tô lại chữ, so với mực thật
+   chung.py                đường dẫn và hàm dùng chung
+   chay_tat_ca.py          gọi lần lượt 8 bước (nằm ngoài cac_buoc)
+
+
+6. MUỐN ĐỔI THÌ ĐỔI Ở ĐÂU
+   Mở cửa sổ lệnh tại thư mục này rồi gõ:
+     python chay_tat_ca.py A --cao 60          cỡ chữ 60 mm (mặc định 40). Cỡ chữ là chiều cao
+                                               chữ a, o như trong tool; b, h, g cao gấp 2,5 lần
+     python chay_tat_ca.py A --dt 0.01         điểm cách nhau 0,01 giây (mặc định 0,02)
+     python chay_tat_ca.py A --khong-luu       chỉ xem số, không ghi file
+   Nếu báo thiếu thư viện, thay chữ "python" bằng
+     .venv\Scripts\python      hoặc   ..\2_tool_dieu_khien\.venv\Scripts\python
+
+
+7. LỖI THƯỜNG GẶP
+   "Chua co Python 3.11 tro len"
+        Cài Python như mục 2 rồi chạy lại.
+   "No module named cv2" (hoặc numpy, scipy, openpyxl)
+        Xóa thư mục .venv ở đây rồi bấm lại CHAY_XU_LY_ANH.cmd.
+   "Chưa có dữ liệu chữ ..."
+        Chữ đó không nằm trong 34 chữ ở mục 1 (ví dụ F, J, W, Z).
+   "Permission denied"
+        File Excel đang mở. Đóng Excel rồi chạy lại.
+
+
+8. CẦN BIẾT
+   - File Excel ở đây để học và viết báo cáo. Muốn robot viết thật, dùng
+     2_tool_dieu_khien\CHAY_TOOL.cmd: tool dùng cùng bộ nét chữ, có thêm bước làm mịn
+     và kiểm giới hạn khớp.
+   - Phần này không nối robot, không gửi gì xuống STM32.
+   - Chưa nhận ảnh chữ mới tùy ý: chữ mới cần video quay tay viết để biết thứ tự nét.

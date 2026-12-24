@@ -1,0 +1,8 @@
+# Thư viện của tool. CAI_DAT.cmd tự cài vào .venv; Python 3.11 trở lên, có tkinter.
+numpy>=1.26
+scipy>=1.11
+matplotlib>=3.8
+openpyxl>=3.1
+pillow>=10.0
+opencv-python>=4.8
+pyserial>=3.5

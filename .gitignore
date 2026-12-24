@@ -1,16 +1,20 @@
+# môi trường Python và file tạm
 .venv/
-venv/
 __pycache__/
 *.pyc
+.cache_*/
 ~$*
 .DS_Store
 Thumbs.db
 # kết quả sinh ra khi chạy
-/code/xu_ly_anh/ket_qua/
-/LQR/matlab/ket_qua/
-/code/TOOL_TICH_HOP/.cache_*/
-/code/TOOL_TICH_HOP/tich_hop/lqg/*.dll
-/code/TOOL_TICH_HOP/tich_hop/lqg/*.so
-# mã của Nvtalibaba (LICENSE giữ mọi quyền): không đưa lên khi chưa có phép của tác giả
-/code/TOOL_TICH_HOP/nguon_v461/
-/code/xu_ly_anh/.venv/
+ket_qua/
+*.dll
+*.so
+*.exe
+# cấu hình riêng của từng máy
+/2_tool_dieu_khien/configs/bang_stm32.json
+/2_tool_dieu_khien/configs/nap_firmware.json
+# phần mềm robot của tác giả khác (giữ mọi quyền): không đưa lên
+/2_tool_dieu_khien/nguon_v461/
+/3_stm32_lqr_lqg/build/
+/3_stm32_lqr_lqg/Core/Src/main.c
