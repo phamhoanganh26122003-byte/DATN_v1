@@ -16,7 +16,8 @@ Code nhúng STM32 tương ứng nằm ở `../../firmware_stm32_lqr_lqg/`.
 | `tich_hop/` | lõi: ghép chữ, lập lịch PVT, kiểm firmware, mô phỏng; `tich_hop/lqg/` là LQR/LQG (`lqg_toi_uu.py`); `du_lieu_robot.py` là kênh 0x30/0x31/0x96/0x97 + ghi/so sánh dữ liệu robot thật |
 | `xu_ly_anh_v425/` | xử lý ảnh V42.5 (ghép nét, điểm sạch, nối thẳng) |
 | `du_lieu_chu/` | dữ liệu 34 chữ (catalog + kết quả trích nét) và bộ lập lịch ROBOT_V2_2, chép từ gói xu_ly_anh |
-| `nguon_v461/python/` | bảng STM32 v461 (`realtime.py`) và các module động học / giao thức của robot thật |
+| `tich_hop/nguon_mo/` | động học, lập lịch tự viết; tool tự dùng khi không có `nguon_v461` (bản tải từ GitHub): đủ cho Tab 1–4, không nối robot thật |
+| `nguon_v461/python/` (không kèm trên GitHub) | bảng STM32 v461 (`realtime.py`) và các module động học / giao thức của robot thật |
 | `results/lq*_gains_v461.h` | hằng số encoder / bước của v461 |
 | `configs/` | cấu hình tỉ lệ chữ Việt, độ đậm nét |
 | `results/robot_that/` | log robot thật 1 kHz; `results/sao_luu_firmware/` là firmware đọc từ board ngay trước lần nạp gần nhất |
