@@ -1,0 +1,11 @@
+# TOOL_TICH_HOP — thư viện cần để chạy giao diện điều khiển LQR/LQG (app.py) và kiểm thử.
+# Cài tự động: bấm đúp CAI_DAT_MOI_TRUONG.cmd (tạo TOOL_TICH_HOP\.venv). Python 3.11 trở lên (đã chạy 3.14), có tkinter.
+numpy>=1.26
+scipy>=1.11
+matplotlib>=3.8
+openpyxl>=3.1
+pillow>=10.0
+opencv-python>=4.8
+pyserial>=3.5
+pytest>=8.0
+# Tùy chọn (chỉ cần khi xử lý VIDEO trong xu_ly_anh; giao diện điều khiển không cần): av>=12
