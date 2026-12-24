@@ -1,24 +1,26 @@
-# DATN_v1 — Hệ thống Robot 6-DOF Viết Thư Pháp & Điều Khiển LQG 1 kHz
+# Robot 6 bậc viết thư pháp: xử lý ảnh và LQR/LQG
 
-Kho lưu trữ tổng hợp toàn bộ mã nguồn thiết kế cơ khí, xử lý ảnh trích xuất quỹ đạo, điều khiển tối ưu LQR/LQG 1 kHz, giao diện điều khiển thời gian thực STM32 và tài liệu thực nghiệm.
+Nhánh này chỉ có hai phần của đồ án: xử lý ảnh chữ viết tay ra quỹ đạo bút, và bộ điều khiển LQR/LQG giảm rung.
 
----
+```text
+code/
+├── xu_ly_anh/                       # Xử lý ảnh 8 bước, đọc và chạy độc lập: b1_doc_anh … b8_kiem_tra
+├── TOOL_TICH_HOP/
+│   ├── xu_ly_anh_v425/              # Bộ xử lý ảnh, video mà tool đang dùng (ArUco, tư thế bút, nét, quỹ đạo)
+│   ├── du_lieu_chu/CHUONG_TRINH/    # Ảnh và số đo của 34 chữ, dấu
+│   ├── tich_hop/lqg/                # Mô hình robot, thiết kế và mô phỏng LQR/LQG (Python)
+│   ├── tich_hop/so_sanh_rung.py     # So rung KHÔNG bù / LQR / LQG
+│   ├── configs/, results/           # Bảng cỡ chữ; hằng số xung, encoder
+└── STM32/nhung_lqr_encoder/         # Module C để nhúng LQR/LQG vào firmware có sẵn bộ bù encoder
+firmware_stm32_lqr_lqg/Core/         # Chỉ lõi LQR/LQG: lqg_rung_khau_v461.c và .h (K, L, giới hạn u)
+LQR/matlab/                          # Thiết kế, mô phỏng, đối chiếu với mã STM32: CHAY_TAT_CA.m
+```
 
-## Cấu trúc thư mục
+## Chạy
+| Phần | Cách chạy | Cần |
+|---|---|---|
+| Xử lý ảnh | `code\xu_ly_anh\CHAY_XU_LY_ANH.cmd`, hoặc `python chay_tat_ca.py --het` | Python 3.11+, `pip install numpy scipy opencv-python openpyxl` |
+| LQR/LQG trên MATLAB | mở `LQR\matlab`, gõ `CHAY_TAT_CA` | MATLAB R2016b+, không cần toolbox |
+| LQR/LQG bằng Python | trong `code\TOOL_TICH_HOP`: `from tich_hop.so_sanh_rung import tinh_so_sanh` | thêm `matplotlib` |
 
-| Thư mục | Nội dung chính |
-| :--- | :--- |
-| **`xu_ly_anh/`** | Hệ thống xử lý ảnh thư pháp (`GOI_THU_PHAP_V42_4_20261213`): trích xuất nét chữ, tối ưu quỹ đạo đầu bút, sinh dữ liệu 34 chữ và tài liệu tham khảo PDF. |
-| **`LQR_LQG_Robot_6DOF_v2/`** | Gói mô phỏng Simscape Multibody + thiết kế Kalman/LQR 1 kHz + firmware STM32H723 (`v461`, `N = [18, 70, 100, 33, 21, 1]`), kiểm tra Python 72/72 và bộ quỹ đạo mẫu 29 chữ. |
-| **`giao_dien_dieu_khien_stm32/`** | Giao diện Python điều khiển robot thời gian thực qua UART 460800 baud (`realtime.py`, giải động học thuận/nghịch, phát quỹ đạo, ghi telemetry `.jsonl`). |
-| **`co_khi_solidworks_cad/`** | Bộ lắp ghép SolidWorks 3D (`canh_tay_robot_6dof.SLDASM`), các khâu/động cơ/hộp số, bản vẽ kỹ thuật 2D (`PDF`/`SLDDRW`), bảng cân khối lượng thực tế (`18,1066 kg`) và công cụ cập nhật khối lượng vào SolidWorks. |
-| **`cam_bien_imu/`** | Mã đọc cảm biến IMU ICM20602 và script ghi log UDP dùng cho đo kiểm nghiệm quỹ đạo/rung động đầu bút. |
-| **`bo_in_29_chu_A4_thuc_nghiem/`** | Bộ bản in 29 chữ cái khổ A4 tỷ lệ 1:1 dùng để căn chỉnh mặt phẳng giấy và đối chiếu sai số viết thực nghiệm. |
-| **`bao_cao_hang_tuan/`** | Báo cáo tiến độ đồ án tốt nghiệp từ tuần 1 đến tuần 7. |
-
----
-
-## Luồng làm việc tổng quát
-1. **Xử lý ảnh → Quỹ đạo khớp:** `xu_ly_anh/` tạo quỹ đạo Excel/CSV (`time_s`, `q1_deg..q6_deg`).
-2. **Mô phỏng & Tinh chỉnh LQG:** `LQR_LQG_Robot_6DOF_v2/` chạy kiểm chứng Simscape, tự tính `(K, L)` và xuất `lqg_gains.h` + biên dịch firmware STM32 `v461`.
-3. **Chạy robot thật & Phân tích:** `giao_dien_dieu_khien_stm32/` truyền quỹ đạo xuống STM32 và ghi `run_*.jsonl`, sau đó đưa lại vào `LQR_LQG_Robot_6DOF_v2/02_XU_LY_STM32.cmd` để đối chiếu.
+Hướng dẫn cho người mới: `HUONG_DAN_SU_DUNG.txt` trong từng thư mục. Các số giảm rung là kết quả **mô phỏng**, chưa đo trên robot thật.
