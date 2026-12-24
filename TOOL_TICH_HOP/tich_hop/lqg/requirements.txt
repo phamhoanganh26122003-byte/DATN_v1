@@ -1,4 +1,0 @@
-numpy
-scipy
-matplotlib
-# Tests: pytest; optional MATLAB v7.3 import: h5py

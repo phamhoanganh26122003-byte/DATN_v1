@@ -1,9 +1,0 @@
-V42.4 composed 106 8.325134637625318
-V42.4 plan 10.0 D2 359.72 n 17987
-V42.4 plan 50.0 D2 111.12 n 5557
-V42.4 display checks {'line295_b1_status': {'pass': True}, 'line296_b3x_status': {'pass': True}, 'line297_b3x_p95_le_0p1': {'pass': True}, 'line298_meets_v31': {'pass': True}, 'line301_reading_width_gt30': {'pass': True}, 'line302_reading_height_gt30': {'pass': True}, 'C6_b3x_max_le1': {'pass': False, 'error': "AssertionError('1.373 not less than or equal to 1.0')"}, 'C6_B1_Z_le1p6': {'pass': True}}
-V42.4 full_d2 BT False KHONG 0.11150637357387631
-V42.4 full_d2 BT True KHONG 0.0716455453321112
-V42.4 DONE
-
-EXIT_CODE=0

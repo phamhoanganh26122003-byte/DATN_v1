@@ -1,11 +1,16 @@
-# Python virtual environments & cache
 .venv/
 venv/
 __pycache__/
 *.pyc
-*.pyo
-
-# Office / OS temporary files
 ~$*
 .DS_Store
 Thumbs.db
+# kết quả sinh ra khi chạy
+/code/xu_ly_anh/ket_qua/
+/LQR/matlab/ket_qua/
+/code/TOOL_TICH_HOP/.cache_*/
+/code/TOOL_TICH_HOP/tich_hop/lqg/*.dll
+/code/TOOL_TICH_HOP/tich_hop/lqg/*.so
+# mã của Nvtalibaba (LICENSE giữ mọi quyền): không đưa lên khi chưa có phép của tác giả
+/code/TOOL_TICH_HOP/nguon_v461/
+/code/xu_ly_anh/.venv/

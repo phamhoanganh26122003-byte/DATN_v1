@@ -1,5 +1,0 @@
-H H
-Rung đo bằng encoder 5–40 Hz (J1–J5): KHONG 0.191 mrad (+0.0%)   LQR 0.192 mrad (-0.0%)   LQG ghép 0.111 mrad (+42.0%)
-R R
-{'csv': 'E:\\GitHub\\DATN_v1\\TOOL_TICH_HOP\\results\\so_sanh_rung\\R_20261220_222653_bang.csv', 'tong_quan': 'E:\\GitHub\\DATN_v1\\TOOL_TICH_HOP\\results\\so_sanh_rung\\R_20261220_222653_tong_quan.png', 'rung_tung_encoder': 'E:\\GitHub\\DATN_v1\\TOOL_TICH_HOP\\results\\so_sanh_rung\\R_20261220_222653_rung_tung_encoder.png', 'pho_rung': 'E:\\GitHub\\DATN_v1\\TOOL_TICH_HOP\\results\\so_sanh_rung\\R_20261220_222653_pho_rung.png'}
-EXIT_CODE= 0

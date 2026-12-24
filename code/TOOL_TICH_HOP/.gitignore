@@ -1,0 +1,30 @@
+# TOOL_TICH_HOP — C33 (21/12/2026): CHỈ đưa lên GitHub phần cần để CHẠY giao diện điều khiển + xử lý (bản mới nhất).
+# Log robot, firmware sao lưu, kết quả chạy chỉ nằm trên máy.
+/*
+!/.gitignore
+!/README.md
+!/requirements.txt
+!/app.py
+!/CHAY_TOOL_TICH_HOP.cmd
+!/CAI_DAT_MOI_TRUONG.cmd
+!/configs/
+!/tich_hop/
+!/nguon_v461/
+!/xu_ly_anh_v425/
+!/du_lieu_chu/
+!/results/
+/results/*
+!/results/lqg_gains_v461.h
+!/results/lqr_gains_v461.h
+!/scripts/
+!/tests/
+# đường dẫn riêng của từng máy
+/configs/nap_firmware.json
+/configs/bang_stm32.json
+/xu_ly_anh_v425/outputs/
+/du_lieu_chu/**/_cache/
+/du_lieu_chu/**/_ghep_chu/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
