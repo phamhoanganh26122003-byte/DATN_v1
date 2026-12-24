@@ -48,7 +48,7 @@ Bấm **Code → Download ZIP** (hoặc `git clone`), giải nén cả repo rồ
 | Tính K, L và mô phỏng trên MATLAB | mở `LQR\matlab`, gõ `CHAY_TAT_CA` | MATLAB R2016b+ hoặc GNU Octave, không cần toolbox | khớp mã STM32 |
 | Lõi LQR/LQG cho STM32 | thêm 2 file trong `firmware_stm32_lqr_lqg/Core` vào dự án của bạn; kiểm trên máy tính theo dòng đầu `code/STM32/nhung_lqr_encoder/kiem_thu/test_ghep.c` | trình biên dịch C | 7/7 phép kiểm |
 
-Các lần thử làm trên Linux với bản tải sạch; hai file `.cmd` dành cho Windows.
+Không có Python thì cài từ [python.org](https://www.python.org/downloads/), nhớ tích **Add python.exe to PATH**. Lần đầu chạy tool tải khoảng 120 MB thư viện vào `.venv` trong chính thư mục đó; xóa `.venv` là gỡ sạch.
 
 ## Tình trạng (24/12/2026)
 - Xử lý ảnh: 34/34 chữ và dấu chạy được; tô lại từ chuỗi tọa độ cuối phủ đúng mực trung bình 95,2 %.

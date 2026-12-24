@@ -10,14 +10,14 @@ rem ==== C31 (Claude 21/12/2026): tao moi truong Python RIENG cho tool trong TOO
 rem Chay duoc tren moi may Windows co Python 3.11+ (python.org, co tick tcl/tk) va Internet. Khong mo COM, khong nap firmware.
 echo [1/4] Kiem du lieu di kem trong TOOL_TICH_HOP...
 set "THIEU=0"
-for %%D in ("TOOL_TICH_HOP\nguon_v461\python\modules\protocol.py" "TOOL_TICH_HOP\xu_ly_anh_v425\core\robot_compose.py" "TOOL_TICH_HOP\xu_ly_anh_v425\data\net_but_mau.json" "TOOL_TICH_HOP\du_lieu_chu\CHUONG_TRINH\data\danh_muc_ky_tu.json" "TOOL_TICH_HOP\du_lieu_chu\ROBOT_V2_2\tinh_quy_dao.py" "TOOL_TICH_HOP\tich_hop\lqg\he_so\physics_M2026.mat") do (
+for %%D in ("TOOL_TICH_HOP\tich_hop\nguon_mo\trajectory.py" "TOOL_TICH_HOP\xu_ly_anh_v425\core\robot_compose.py" "TOOL_TICH_HOP\xu_ly_anh_v425\data\net_but_mau.json" "TOOL_TICH_HOP\du_lieu_chu\CHUONG_TRINH\data\danh_muc_ky_tu.json" "TOOL_TICH_HOP\du_lieu_chu\ROBOT_V2_2\tinh_quy_dao.py" "TOOL_TICH_HOP\tich_hop\lqg\he_so\physics_M2026.mat") do (
     if not exist "%REPO_DIR%\%%~D" (
         echo    [THIEU] %REPO_DIR%\%%~D
         set "THIEU=1"
     )
 )
 if "%THIEU%"=="1" (
-    echo [LOI] Thieu file cua repo. Hay clone day du: git clone https://github.com/phamhoanganh26122003-byte/DATN_v1.git
+    echo [LOI] Thieu file cua repo. Hay tai lai ca repo ^(Code - Download ZIP^) va giai nen het, khong tach rieng thu muc nay: https://github.com/phamhoanganh26122003-byte/DATN_v1
     if "%NO_PAUSE%"=="0" pause
     exit /b 2
 )
