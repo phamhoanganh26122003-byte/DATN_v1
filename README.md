@@ -54,7 +54,4 @@ Không có Python thì cài từ [python.org](https://www.python.org/downloads/)
 - Xử lý ảnh: 34/34 chữ và dấu chạy được; tô lại từ chuỗi tọa độ cuối phủ đúng mực trung bình 95,2 %.
 - LQR/LQG: bản C55, mã hệ số `A9C779F9`. Các số phần trăm giảm rung trong repo là **mô phỏng**; số đo trên robot thật sẽ bổ sung sau.
 
-## Phần không kèm theo
-Điều khiển **robot thật** (Tab 5) và nạp STM32 cần mã của [Nvtalibaba/DATN](https://github.com/Nvtalibaba/DATN). LICENSE ở đó giữ mọi quyền nên không đưa lên đây; ai cần thì hỏi phép tác giả:
-- `code/TOOL_TICH_HOP/nguon_v461/`: động học, giao thức và giao diện robot. Thiếu thư mục này, tool dùng `tich_hop/nguon_mo/` (tự viết): góc khớp trùng với bản gốc, chỉ ghép chữ và mô phỏng, không mở cổng COM.
-- phần còn lại của `firmware_stm32_lqr_lqg/`: phát xung, UART, an toàn.
+
