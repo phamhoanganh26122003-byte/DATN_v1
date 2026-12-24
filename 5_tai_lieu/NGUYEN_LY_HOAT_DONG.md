@@ -35,7 +35,7 @@ Thư mục `tich_hop/b_lap_lich`, `tich_hop/c_kiem_an_toan`, `tich_hop/dung_chun
 
 **Động học thuận** (bảng DH chuẩn) cho vị trí và hướng đầu bút từ 6 góc khớp:
 
-$$ {}^{j-1}T_j = R_z(\theta_j)\,T_z(d_j)\,T_x(a_j)\,R_x(\alpha_j), \qquad {}^0T_6 = {}^0T_1\,{}^1T_2\cdots{}^5T_6 $$
+$$ {}^{j-1}T_j = R_z(\theta_j) T_z(d_j) T_x(a_j) R_x(\alpha_j), \qquad {}^0T_6 = {}^0T_1 {}^1T_2\cdots{}^5T_6 $$
 
 **Động học ngược** tách cổ tay: ba trục cuối cắt nhau tại một điểm nên tâm cổ tay $p_w = p - d_6 z_6$ cho $\theta_1,\theta_2,\theta_3$, hướng bút cho $\theta_4,\theta_5,\theta_6$. Có tối đa 8 nghiệm, tool chọn nghiệm gần điểm trước nhất để tay không giật.
 
