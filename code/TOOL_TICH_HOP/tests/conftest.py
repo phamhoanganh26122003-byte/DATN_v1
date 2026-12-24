@@ -37,7 +37,33 @@ _TEST_CU = {
 }
 
 
+# Bản tải từ GitHub không kèm nguon_v461, firmware đầy đủ và giao diện điều khiển (mã của tác giả khác): bỏ qua ca kiểm cần các phần đó.
+_CAN_NGUON = {
+    "test_c20_chuan_he_truc.py": {"test_hang_so_chuan_trung_v461_va_he_truc", "test_fk_v461_va_quy_uoc_rpy"},
+    "test_c21_gop_giao_dien.py": {"test_repo_la_v460_cu_khoa_com", "test_mo_bang_dua_quy_dao_mot_chu_com"},
+    "test_c29_du_lieu_robot.py": {"test_crc_va_khung_trung_protocol_v461", "test_bo_cham_giu_khung_tool_va_chuyen_nguyen_ven_khung_khac",
+                                  "test_lop_bo_giai_ma_co_cham_thay_streamunpacker"},
+    "test_c48_code_ko_encoder.py": {"test_chi_thay_dung_ban_do_thi_cu"},
+    "test_c51_giao_dien_gon.py": {"test_tu_dung_giao_dien_datn_code_goc"},
+    "test_ti_le_chu_dong_dang.py": {"test_gui_mac_dinh_hoa_40_he_so_rong_va_topp"},
+}
+_CAN_FIRMWARE = {
+    "test_c29_du_lieu_robot.py": {"test_ma_thiet_ke_header_firmware_khop"},
+    "test_c37_net_tay_va_nap_firmware.py": {"test_nut_nap_trong_tool", "test_firmware_ngat_bu_khi_nan"},
+    "test_c40_tre_driver.py": {"test_header_firmware_dung_tre_trong_tool"},
+    "test_c49_lqr_khong_ngat_encoder.py": {"test_ngat_bu_theo_tung_che_do", "test_main_dung_dung_ham_va_giu_bao_ve_khac"},
+}
+
+
 def pytest_collection_modifyitems(config, items) -> None:  # noqa: ARG001
+    from tich_hop.duong_dan import FIRMWARE
+    thieu = [(_CAN_NGUON, "bản tải về không kèm nguon_v461")] if not (TOOL_ROOT / "nguon_v461").is_dir() else []
+    thieu += [(_CAN_FIRMWARE, "bản tải về không kèm firmware đầy đủ")] if not (FIRMWARE / "Core" / "Src" / "main.c").is_file() else []
+    for it in items:
+        ten = getattr(it, "originalname", None) or it.name
+        for bang, ly in thieu:
+            if ten in bang.get(it.path.name, ()):
+                it.add_marker(pytest.mark.skip(reason=ly))
     if os.environ.get("CHAY_TEST_CU") == "1":
         return
     for it in items:

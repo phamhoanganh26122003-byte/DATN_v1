@@ -125,7 +125,8 @@ def tim_realtime(uu_tien: Optional[Path] = None) -> NguonRealtime:
                 gc = ("Không nhận diện được phiên bản (thong_so_robot.py không trùng v461/v460). "
                       "Khóa COM thật để an toàn.")
             return NguonRealtime(p, pb, nguon, ok_com, gc, da_thu)
-    raise FileNotFoundError(f"Không tìm thấy realtime.py (đã thử: {da_thu})")
+    raise FileNotFoundError("Bản tải về không kèm giao diện điều khiển robot (mã của tác giả khác). Tab 1–4 vẫn dùng được; "
+                            f"muốn chạy robot thật xem mục 'Phần không kèm theo' trong README. (đã thử: {da_thu})")
 
 
 class _DoThiMoi(importlib.abc.MetaPathFinder):

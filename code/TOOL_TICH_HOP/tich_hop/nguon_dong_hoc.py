@@ -9,6 +9,7 @@ Nguyên tắc:
 from __future__ import annotations
 
 from dataclasses import dataclass
+import importlib
 import importlib.util
 import os
 from pathlib import Path
@@ -23,6 +24,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 TOOL_ROOT = Path(__file__).resolve().parents[1]
 
 V461_MOD_DIR = TOOL_ROOT / "nguon_v461" / "python" / "modules"
+NGUON_MO_DIR = Path(__file__).resolve().parent / "nguon_mo"      # bản tự viết, dùng khi repo tải về không có nguon_v461
 DATN_V1_ROOT = REPO_ROOT / "giao_dien_dieu_khien_stm32"
 DATN_V1_MOD_DIR = DATN_V1_ROOT / "modules"
 
@@ -97,6 +99,11 @@ def chuan_hoa_nguon_datn(nguon: Optional[str] = None) -> str:
     raise ValueError(f"Nguồn DATN không hợp lệ: {nguon!r}; chỉ hỗ trợ {NGUON_HOP_LE}")
 
 
+def dang_dung_nguon_mo() -> bool:
+    """True: không có nguon_v461, tool đang chạy bằng `nguon_mo`. Khi đó chỉ ghép chữ và mô phỏng, không nối robot thật."""
+    return not V461_MOD_DIR.is_dir()
+
+
 def lay_nguon_datn_mac_dinh() -> str:
     """Trả về nguồn DATN mặc định hiện hành (mặc định `'v461'`)."""
     return chuan_hoa_nguon_datn(None)
@@ -109,6 +116,9 @@ def nap_modules_nguon(nguon: Optional[str] = None) -> Dict[str, Any]:
         return _MOD_CACHE[key]
     with _LOAD_LOCK:
         if key in _MOD_CACHE:
+            return _MOD_CACHE[key]
+        if key == "v461" and dang_dung_nguon_mo():
+            _MOD_CACHE[key] = {n: importlib.import_module(f".nguon_mo.{n}", __package__) for n in ("thong_so_robot", "dh_thuan", "dh_nghich", "protocol", "trajectory")}
             return _MOD_CACHE[key]
         mod_dir = V461_MOD_DIR if key == "v461" else DATN_V1_MOD_DIR
         if not mod_dir.is_dir():
@@ -246,9 +256,11 @@ def lay_thong_so_nguon(nguon: Optional[str] = None) -> ThongSoNguon:
             baud_choices = tuple(str(int(b)) for b in getattr(proto, "SUPPORTED_BAUDS", (460800, 921600, 2000000)))
             def_paper = DEFAULT_PAPER_CENTER_V461_MM
             ten = "DATN v461 mới nhất (d6=258, 4000 xung/vòng, PVT 200/50kHz)"
+            if dang_dung_nguon_mo():
+                ten = "Robot v461, động học tự viết (chỉ ghép chữ và mô phỏng)"
             ho_tro_pvt = True
             lech_nhan = _lay_ten_lech_nhan_dh(ts)
-            mod_dir = V461_MOD_DIR
+            mod_dir = NGUON_MO_DIR if dang_dung_nguon_mo() else V461_MOD_DIR
         else:
             # Trên datn_v1 giữ tham số cũ để đối chiếu: 400 xung/vòng, trần 50k/20k, queue 16
             safe_rps = (float(fw_move_rate) / pulses,) * 6
@@ -328,6 +340,7 @@ __all__ = [
     "V461_SAFE_MOTOR_RPS_45V",
     "cap_nhat_vi_tri_giay_mac_dinh_v461",
     "chuan_hoa_nguon_datn",
+    "dang_dung_nguon_mo",
     "kiem_tra_fk_home",
     "lay_nguon_datn_mac_dinh",
     "lay_thong_so_nguon",

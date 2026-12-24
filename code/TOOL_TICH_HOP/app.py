@@ -71,7 +71,7 @@ from tich_hop.dieu_khien import (
     tao_quy_dao_kem_hien_thi,
 )
 from tich_hop.ghep_chu import lay_phien_ban_xla_mac_dinh
-from tich_hop.nguon_dong_hoc import NGUON_DATN_MAC_DINH, chuan_hoa_nguon_datn, lay_thong_so_nguon
+from tich_hop.nguon_dong_hoc import NGUON_DATN_MAC_DINH, chuan_hoa_nguon_datn, dang_dung_nguon_mo, lay_thong_so_nguon
 from tich_hop.lqg.gains import (
     DEFAULT_LQG_V461_HEADER,
     DEFAULT_LQR_V461_HEADER,
@@ -1096,7 +1096,7 @@ class AppTichHop(TabRobotThat):
         self.cmb_plan_mode = ttk.Combobox(
             self.frm_adv_body,
             textvariable=self.var_plan_mode,
-            values=(
+            values=(self.PLAN_SMOOTH_LABEL, self.PLAN_FAST_LABEL) if dang_dung_nguon_mo() else (
                 self.PLAN_FAST_LABEL,
                 self.PLAN_SMOOTH_LABEL,
                 self.PLAN_MOVE_SAFE_LABEL,

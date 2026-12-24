@@ -31,6 +31,7 @@ from .nguon_dong_hoc import (
     V461_SAFE_MOTOR_ACCEL_RPS2_45V,
     V461_SAFE_MOTOR_RPS_45V,
     chuan_hoa_nguon_datn,
+    dang_dung_nguon_mo,
     lay_thong_so_nguon,
     nap_modules_nguon,
 )
@@ -1541,6 +1542,8 @@ class DieuKhienSTM32:
     def ket_noi_com(self, port: str, baudrate: int = DEFAULT_BAUDRATE) -> None:
         if self.gia_lap:
             raise RuntimeError("Đang bật chế độ GIẢ LẬP — tắt GIẢ LẬP trước khi mở cổng COM thật")
+        if dang_dung_nguon_mo():
+            raise RuntimeError("Bản tải về chỉ ghép chữ và mô phỏng. Muốn nối robot thật cần thư mục nguon_v461 (xem README).")
         if not port:
             raise ValueError("Chưa chọn tên cổng COM")
         try:

@@ -31,6 +31,8 @@ EXCEL_HEADER: List[str] = [
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _THONG_SO_PATH = Path(__file__).resolve().parents[1] / "nguon_v461" / "python" / "modules" / "thong_so_robot.py"  # C33: v461 (robot that)
+if not _THONG_SO_PATH.is_file():
+    _THONG_SO_PATH = Path(__file__).resolve().parent / "nguon_mo" / "thong_so_robot.py"      # repo tải về: cùng giới hạn khớp
 _JOINT_LIMITS_CACHE: Optional[Tuple[np.ndarray, np.ndarray]] = None
 
 
@@ -54,8 +56,8 @@ def _get_joint_limits_deg() -> Tuple[np.ndarray, np.ndarray]:
         finally:
             sys.dont_write_bytecode = old_dwb
     # Du phong dung bang thong so robot chuan neu khong tim thay file
-    q_min = np.array([-170.0, 0.0, -60.0, -180.0, -120.0, -360.0], dtype=np.float64)
-    q_max = np.array([170.0, 150.0, 90.0, 180.0, 120.0, 360.0], dtype=np.float64)
+    q_min = np.array([-170.0, 30.0, -60.0, -180.0, -120.0, -360.0], dtype=np.float64)
+    q_max = np.array([170.0, 130.0, 90.0, 180.0, 120.0, 360.0], dtype=np.float64)
     _JOINT_LIMITS_CACHE = (q_min, q_max)
     return _JOINT_LIMITS_CACHE
 

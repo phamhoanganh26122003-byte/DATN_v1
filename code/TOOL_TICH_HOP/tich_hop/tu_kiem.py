@@ -22,11 +22,13 @@ def main() -> int:
     for p in (TOOL / "du_lieu_chu" / "CHUONG_TRINH" / "data" / "danh_muc_ky_tu.json",
               TOOL / "du_lieu_chu" / "ROBOT_V2_2" / "tinh_quy_dao.py",
               TOOL / "xu_ly_anh_v425" / "data" / "net_but_mau.json",
-              TOOL / "nguon_v461" / "python" / "realtime.py",
               TOOL / "tich_hop" / "lqg" / "he_so" / "physics_M2026.mat"):
         if not p.is_file():
             loi.append(f"thiếu {p}")
     print("[2] Dữ liệu đi kèm:", "OK" if not loi else loi)
+    from tich_hop.nguon_dong_hoc import dang_dung_nguon_mo
+    if dang_dung_nguon_mo():
+        print("    Không có nguon_v461: ghép chữ, kiểm khả thi và mô phỏng chạy bằng động học tự viết; Tab 5 (robot thật) không dùng được.")
     from tich_hop.ghep_chu import tao_quy_dao
     from tich_hop.dieu_khien import kiem_tra_quy_dao
     qd = tao_quy_dao("HOA", 40.0)
