@@ -62,3 +62,4 @@ Khi robot khác mô hình (dấu hỏi), LQR / LQG: khối lượng +25 %: 69,1 
 Vòng kín ổn định: ρ(A−BK) = 0,9768, ρ(Kalman) = 0,9855. K, K₂, K_τ, L, A, B, E và giới hạn u trùng với header firmware, sai lệch tương đối lớn nhất 3,8·10⁻⁸ (làm tròn số thực 32 bit). Chuỗi u của chữ A (16 981 mẫu) so với mã C của STM32: LQR giống hệt ở 98,9 % số mẫu, LQG 93,5 %, chỗ khác nhau lệch 1 bước.
 
 Đã chạy bằng GNU Octave 8; **chưa chạy trên MATLAB thật**. Ba quỹ đạo mẫu đi từ HOME, viết rồi về HOME, với lịch êm ngày 23/12, chưa qua lớp lọc 109 ms và 84 ms thêm ngày 24/12. Sau khi thêm lớp lọc, rung khi KHÔNG bù đã nhỏ hơn nhiều nên phần trăm giảm trên lịch mới thấp hơn bảng trên (xem `5_tai_lieu/NGUYEN_LY_HOAT_DONG.md`, mục 6). MATLAB chưa có phần khử gợn khớp 4; trọng lực của robot mô phỏng tính phi tuyến theo tư thế. Mã hệ số `0xDE7C2A6B`. Mô hình rung tuyến tính quanh một tư thế viết, chưa có độ rơ hộp số và lực bút–giấy.
+
