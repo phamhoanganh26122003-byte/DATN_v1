@@ -25,14 +25,11 @@ DATN_v1/
 ├── 4_matlab_lqr_lqg/       thiết kế, mô phỏng LQG trên matlab 
 │   ├── CHAY_TAT_CA.m           Sử dụng các khối để mô hình hóa hệ thống của bộ điều khiển trên matlab
 │   ├── cac_buoc/               Các bước thực hiện từ xuất file simulink từ file solidwork đến hoàn thiện bộ điều khiển.
-│   └── du_lieu/                Dữ liệu các chữ bao sau khi xuất để chạy thử mô phỏng trên hệ thống.
+│   └── du_lieu/                Dữ liệu các chữ  sau khi xuất để chạy thử mô phỏng trên hệ thống.
 └── 5_tai_lieu/
     ├── NGUYEN_LY_HOAT_DONG.md  nguyên lý từng khối, công thức, file tương ứng
     └── tham_khao/              34 bài báo theo chủ đề, kèm PDF của 8 bài được phép chia sẻ
 
 
-## Tình trạng (24/12/2026)
-- Xử lý ảnh: 34/34 chữ và dấu chạy được. Tô lại từ chuỗi tọa độ cuối phủ đúng mực trung bình 95,2 %.
-- Bộ hệ số LQR/LQG đang dùng: `0xDE7C2A6B`. Tool, mã C và MATLAB dùng cùng một bộ.
-- Mọi con số giảm rung, sai số trong repo là **mô phỏng**. Số đo trên robot thật sẽ bổ sung sau.
+
 
