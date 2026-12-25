@@ -1,0 +1,7 @@
+# v2
+# CubeIDE generated Debug/makefile includes this before compiling main.c.
+# Version SSOT is Core/Inc/robot_app_version.h (validated read-only; never overwritten from main.c).
+APP_VERSION_SYNC := $(shell python -B ../tools/sync_app_version.py)
+ifneq ($(APP_VERSION_SYNC),OK)
+$(error Invalid ROBOT_APP_VERSION in Core/Inc/robot_app_version.h)
+endif
