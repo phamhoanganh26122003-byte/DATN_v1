@@ -1,3 +1,4 @@
+```
 # Robot 6 bậc viết thư pháp chữ Việt
 
 Đồ án sử dụng đầu vào là video viết chữ thư pháp được nhóm viết 34 kí tự ứng với 34 chữ và dấu của bảng chữ cái tiếng việt. Sau khi sử dụng sử lý ảnh để tạo ra chuỗi quỹ đạo của từng kí tự nhóm thực hiện ghép kí tự lại thành các từ có nghĩa. Thiết kế mạch điều khiển sử dụng vi điều khiển STM32 để điều khiển ra lệnh cho robot đúng quỹ đạo mong muốn. Áp dụng bộ điều khiển lqg để giảm rung cho cánh tay 6 bậc.
@@ -29,7 +30,4 @@ DATN_v1/
 └── 5_tai_lieu/
     ├── NGUYEN_LY_HOAT_DONG.md  nguyên lý từng khối, công thức, file tương ứng
     └── tham_khao/              34 bài báo theo chủ đề, kèm PDF của 8 bài được phép chia sẻ
-
-
-
-
+```
