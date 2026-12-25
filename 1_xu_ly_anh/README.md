@@ -57,3 +57,4 @@ Trước đợt sửa này: chữ xuất ra bị ngược 180°, mọi chữ đ�
 - Quỹ đạo robot đang viết lấy từ `2_tool_dieu_khien` (`xu_ly_net_chu`, đã qua nối thẳng, làm mịn, kiểm khả thi). Thư mục này trình bày đúng chuỗi xử lý bằng code ngắn để đọc và thuyết minh, không thay thế tool.
 - Đo tư thế bút từ video (giải PnP 24 mặt) nằm ở `2_tool_dieu_khien/xu_ly_net_chu/core/do_the_but_tu_video/polyhedral24.py` và `se3_refinement.py`; ở đây dùng kết quả đã đo.
 - Hiệu chuẩn camera đang ghi `PROVISIONAL_CALIBRATION`.
+
