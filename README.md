@@ -62,3 +62,4 @@ Tab 5 của tool dùng để nối robot thật. Tab này cần giao diện đi�
 - Xử lý ảnh: 34/34 chữ và dấu chạy được. Tô lại từ chuỗi tọa độ cuối phủ đúng mực trung bình 95,2 %.
 - Bộ hệ số LQR/LQG đang dùng: `0xDE7C2A6B`. Tool, mã C và MATLAB dùng cùng một bộ.
 - Mọi con số giảm rung, sai số trong repo là **mô phỏng**. Số đo trên robot thật sẽ bổ sung sau.
+
