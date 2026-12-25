@@ -42,3 +42,4 @@ Hai bộ điều khiển không được cùng sửa một sai số:
 Sửa trọng số trong `2_tool_dieu_khien/tich_hop/d_lqr_lqg/lqg_toi_uu.py`, rồi ở thư mục `2_tool_dieu_khien` chạy `.venv\Scripts\python -m tich_hop.d_lqr_lqg.xuat_lqg_rung_khau`. Đối chiếu lại bằng `4_matlab_lqr_lqg/CHAY_TAT_CA.m`.
 
 Phần còn lại của firmware (phát xung, UART, an toàn) là mã của tác giả khác nên không kèm.
+
