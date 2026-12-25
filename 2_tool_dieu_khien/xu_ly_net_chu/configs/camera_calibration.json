@@ -1,0 +1,123 @@
+{
+  "schema_version": "1.0",
+  "calibration_status": "PROVISIONAL_CALIBRATION",
+  "calibration_source": "REAL_CANON_COMBINED_VIDEOS_MVI_3360_3361",
+  "selected_model": "FIX_K2_FIX_K3",
+  "camera_model": "Canon EOS Kiss X8i",
+  "lens_spec": "18-250mm",
+  "focal_focus_lock_note": "Same resolution 1920x1080@29.97fps verified; MVI_3360 solo fx=1846.967 vs MVI_3361 solo fx=1607.495 (diff=13.86%).",
+  "image_size": [
+    1920,
+    1080
+  ],
+  "checkerboard_inner_corners": [
+    9,
+    6
+  ],
+  "square_size_mm_nominal": 20.0,
+  "views_mvi_3360": 29,
+  "views_mvi_3361": 23,
+  "views_total": 52,
+  "coverage_mvi_3360_pct": 53.33,
+  "coverage_mvi_3361_pct": 75.0,
+  "coverage_combined_pct": 75.0,
+  "rms_error_px": 0.8949,
+  "cross_val_rms_px": 0.9369,
+  "cross_video_3360_on_3361_px": 1.4144,
+  "cross_video_3361_on_3360_px": 1.1329,
+  "camera_matrix": [
+    [
+      1843.5797856441775,
+      0.0,
+      968.7723795716767
+    ],
+    [
+      0.0,
+      1872.4035702069618,
+      544.6106789645962
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "dist_coeffs": [
+    [
+      -0.09854992631587457,
+      0.0,
+      -0.005037568526633938,
+      0.00026812980147784165,
+      0.0
+    ]
+  ],
+  "aruco_sensitivity": {
+    "visible_ids": [
+      10
+    ],
+    "perturbations": [
+      {
+        "perturbation": "fx_+std",
+        "delta_pos_mm": 2.828,
+        "delta_z_mm": 2.828,
+        "delta_rot_deg": 0.05
+      },
+      {
+        "perturbation": "fx_-std",
+        "delta_pos_mm": 2.828,
+        "delta_z_mm": 2.828,
+        "delta_rot_deg": 0.05
+      },
+      {
+        "perturbation": "cx_+std",
+        "delta_pos_mm": 1.012,
+        "delta_z_mm": 0.024,
+        "delta_rot_deg": 0.148
+      }
+    ]
+  },
+  "video_sources": [
+    {
+      "file": "MVI_3358.MP4",
+      "path": "E:\\datn\\RPY_ARUCO_SCAN_FINAL\\10_VALIDATION\\MVI_3358.MP4",
+      "size_bytes": 29635385,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.97,
+      "frame_count": 229,
+      "duration_s": 7.64,
+      "fourcc": "h264",
+      "camera_model": "Canon EOS Kiss X8i",
+      "lens_spec": "18-250mm",
+      "canon_tag": "CNCVCanonMP4_002/05.00.00/00.00.02"
+    },
+    {
+      "file": "MVI_3360.MP4",
+      "path": "E:\\datn\\roll_p_y\\MVI_3360.MP4",
+      "size_bytes": 118177493,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.97,
+      "frame_count": 939,
+      "duration_s": 31.33,
+      "fourcc": "h264",
+      "camera_model": "Canon EOS Kiss X8i",
+      "lens_spec": "18-250mm",
+      "canon_tag": "CNCVCanonMP4_002/05.00.00/00.00.02"
+    },
+    {
+      "file": "MVI_3361.MP4",
+      "path": "E:\\datn\\roll_p_y\\MVI_3361.MP4",
+      "size_bytes": 161551798,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.97,
+      "frame_count": 1313,
+      "duration_s": 43.81,
+      "fourcc": "h264",
+      "camera_model": "Canon EOS Kiss X8i",
+      "lens_spec": "18-250mm",
+      "canon_tag": "CNCVCanonMP4_002/05.00.00/00.00.02"
+    }
+  ]
+}

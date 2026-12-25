@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0",
+  "category": "KY_TU",
+  "char_label": "A",
+  "folder_slug": "A",
+  "mau_id": "mau_002",
+  "confirmation_status": "DA_XAC_NHAN",
+  "proposed_candidates": [],
+  "evidence_note": "Viet but long muc den chu 'a' (xoay 180 theo goc nguoi viet); f695 ro net.",
+  "preexisting_ink_note": "Co net chi manh/vet mo dinh huong rat nhat duoi day net muc o f208-f347; co 4 vach goc giay.",
+  "history": [
+    {
+      "timestamp": "2026-12-03T11:20:02.909456+07:00",
+      "action": "CREATED",
+      "category": "KY_TU",
+      "char_label": "A",
+      "confirmation_status": "DA_XAC_NHAN",
+      "note": "Viet but long muc den chu 'a' (xoay 180 theo goc nguoi viet); f695 ro net."
+    }
+  ]
+}

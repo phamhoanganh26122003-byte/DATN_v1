@@ -1,0 +1,19 @@
+{
+  "video_name": "video_chu_s.MP4",
+  "source_path": "E:\\roll_p_y\\video_chu_s.MP4",
+  "sha256": "1ded618c9fe2574d37f9f87ba702158c0ca337a1c84e4f1321d3d27cbc80bc58",
+  "width": 1920,
+  "height": 1080,
+  "fps": 29.97,
+  "frame_count": 572,
+  "time_base": "1/30000",
+  "evidence_frame_id": 570,
+  "evidence_pts": 570570,
+  "evidence_time_base": "1/30000",
+  "evidence_timestamp_s": 19.019,
+  "original_preserved": true,
+  "linked_runs": [
+    "outputs\\S\\mau_001\\run_20261204_113421_f7ad"
+  ],
+  "created_at": "2026-12-04T11:54:44.352010+07:00"
+}

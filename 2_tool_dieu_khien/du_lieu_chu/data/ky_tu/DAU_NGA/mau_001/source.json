@@ -1,0 +1,14 @@
+{
+  "video_name": "video_dấu_ngã.MP4",
+  "source_path": "E:\\roll_p_y\\video_dấu_ngã.MP4",
+  "sha256": "18d5c9bcef0e6471cdec871423809d0efc3dd78312382e4a79be86cd46a3cd17",
+  "width": 1920,
+  "height": 1080,
+  "fps": 29.97,
+  "frame_count": 479,
+  "time_base": "1/30000",
+  "evidence_frame_id": 474,
+  "evidence_pts": null,
+  "evidence_time_base": "1/30000",
+  "evidence_timestamp_s": 0.0
+}

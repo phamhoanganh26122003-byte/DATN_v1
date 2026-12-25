@@ -1,0 +1,26 @@
+{
+  "video_name": "video_chu_b.MP4",
+  "source_path": "E:\\roll_p_y\\video_chu_b.MP4",
+  "sha256": "3e0840da5d232ed4b921725956f67901a3d3cb007b5da2f54a621061eb876c49",
+  "width": 1920,
+  "height": 1080,
+  "fps": 29.97,
+  "frame_count": 555,
+  "time_base": "1/30000",
+  "evidence_frame_id": 553,
+  "evidence_pts": 553553,
+  "evidence_time_base": "1/30000",
+  "evidence_timestamp_s": 18.451767,
+  "original_preserved": true,
+  "linked_runs": [
+    "outputs\\B\\mau_001\\run_20261204_114647_8d6d"
+  ],
+  "created_at": "2026-12-04T11:56:49.500119+07:00",
+  "replaced_previous_source": {
+    "video_name": "MVI_3372.MP4",
+    "source_path": "E:\\roll_p_y\\MVI_3372.MP4",
+    "sha256": "49781a7ce8423d7a2d7e2838d2d2ccd5ded7b12bcc494375171e3c9f7c926142",
+    "frame_count": 559,
+    "created_at": "2026-12-02T23:06:35.017301+07:00"
+  }
+}

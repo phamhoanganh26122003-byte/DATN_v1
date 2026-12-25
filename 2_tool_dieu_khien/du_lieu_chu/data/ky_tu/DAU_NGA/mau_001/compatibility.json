@@ -1,0 +1,19 @@
+{
+  "video_name": "video_dấu_ngã.MP4",
+  "sha256": "18d5c9bcef0e6471cdec871423809d0efc3dd78312382e4a79be86cd46a3cd17",
+  "category": "KY_TU",
+  "char_label": "DAU_NGA",
+  "block_type": "COMPACT_24_FACE_WHITE_D9_35MM",
+  "pose_reproj_med_px": 0.72,
+  "pose_reproj_p95_px": 1.641,
+  "sticker_version": "TRANSFERRED_40_47_NOT_REMEASURED",
+  "recommended_geometry": "marker_geometry_24face_transfer_40_47.json",
+  "calibration_status": "PROVISIONAL_CALIBRATION (1920x1080@29.97fps)",
+  "session_focal_fx_px": 1592.3221249381968,
+  "z_status": "CORRECTED_SESSION_FOCAL_VERIFIED_BY_A4_AND_EXIF",
+  "compatibility_status": "PROVISIONAL",
+  "eligible_for_pose": true,
+  "lock_reason": "",
+  "assessed_from_run": "outputs\\DAU_NGA\\mau_001\\run_20261207_143833_9857",
+  "assessed_at": "2026-12-07T15:14:03.743686+07:00"
+}

@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "default_profile": "DATN_VENV_DEFAULT",
+  "profiles": {
+    "DATN_VENV_DEFAULT": {
+      "label": "Robot 6DOF — DH mặc định (E:\\datn\\.venv\\thong_so_robot.py)",
+      "source_file": "core/tinh_quy_dao_runtime/thong_so_robot.py",
+      "source_sha256": "8801ab109c6ba2d5b6b94848fed5221ef56815d61e7005c4184e0c6bac20c100",
+      "dh_convention": "STANDARD_DH: A_i = Rz(q_i) * Tz(d_i) * Tx(a_i) * Rx(alpha_i)",
+      "units": {"length": "mm", "angle": "deg"},
+      "a_mm": [55.0, 320.0, 0.0, 0.0, 0.0, 0.0],
+      "d_mm": [130.0, 0.0, 0.0, 360.0, 0.0, 295.0],
+      "alpha_deg": [90.0, 0.0, 90.0, -90.0, 90.0, 0.0],
+      "q_min_deg": [-170.0, 0.0, -60.0, -180.0, -120.0, -360.0],
+      "q_max_deg": [170.0, 150.0, 90.0, 180.0, 120.0, 360.0],
+      "q_home_deg": [0.0, 90.0, 0.0, 0.0, -90.0, 0.0],
+      "end_effector_frame_F": "T06_DH_END_EFFECTOR_WITH_D6_295MM_NO_PHYSICAL_CAL",
+      "note": "T06 bao gồm d6=295.0 mm dọc trục +Z6 so với tâm cổ tay O4/O5."
+    },
+    "DATN_ROOT_SLDASM_2024": {
+      "label": "Robot 6DOF — CAD SolidWorks 2024 (E:\\datn\\thong_so_robot.py)",
+      "source_file": "E:\\datn\\thong_so_robot.py (read-only snapshot params)",
+      "source_sha256": "2bd26726c0e062289c0afda5c704704f7ff0bf67f873d9dd529ad04152898244",
+      "dh_convention": "STANDARD_DH: A_i = Rz(q_i) * Tz(d_i) * Tx(a_i) * Rx(alpha_i)",
+      "units": {"length": "mm", "angle": "deg"},
+      "a_mm": [55.0, 330.0, 0.0, 0.0, 0.0, 0.0],
+      "d_mm": [131.0, 0.0, 0.0, 365.0, 0.0, 258.62],
+      "alpha_deg": [90.0, 0.0, 90.0, -90.0, 90.0, 0.0],
+      "q_min_deg": [-170.0, 0.0, -60.0, -180.0, -120.0, -360.0],
+      "q_max_deg": [170.0, 150.0, 90.0, 180.0, 120.0, 360.0],
+      "q_home_deg": [0.0, 90.0, 0.0, 0.0, -90.0, 0.0],
+      "end_effector_frame_F": "T06_DH_END_EFFECTOR_WITH_D6_258_62MM_NO_PHYSICAL_CAL",
+      "note": "Thông số đo từ canh_tay_robot_6dof.SLDASM; khác d6 36.38 mm so với bản .venv."
+    }
+  }
+}

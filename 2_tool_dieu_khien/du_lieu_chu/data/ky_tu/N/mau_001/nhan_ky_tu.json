@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "category": "KY_TU",
+  "char_label": "N",
+  "folder_slug": "N",
+  "mau_id": "mau_001",
+  "confirmation_status": "DA_XAC_NHAN",
+  "proposed_candidates": [],
+  "evidence_note": "Video mới người dùng cung cấp 2026-12-04 (video_chu_n.MP4); mỗi video đúng 1 chữ; khung cuối f528 thấy rõ nét mực.",
+  "preexisting_ink_note": "",
+  "history": [
+    {
+      "timestamp": "2026-12-02T23:06:36.200299+07:00",
+      "action": "CREATED",
+      "category": "KY_TU",
+      "char_label": "N",
+      "confirmation_status": "DA_XAC_NHAN",
+      "note": "Viet muc den chu 'n' hai nhip ro theo goc nguoi viet."
+    },
+    {
+      "timestamp": "2026-12-04T11:30:40.537838+07:00",
+      "action": "REPLACED_SOURCE",
+      "category": "KY_TU",
+      "char_label": "N",
+      "confirmation_status": "DA_XAC_NHAN",
+      "note": "Video mới người dùng cung cấp 2026-12-04 (video_chu_n.MP4); mỗi video đúng 1 chữ; khung cuối f528 thấy rõ nét mực. Thay nguồn cũ MVI_3387.MP4 (không còn file)."
+    }
+  ]
+}

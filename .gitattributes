@@ -1,0 +1,8 @@
+* text=auto
+*.cmd text eol=crlf
+*.txt text eol=crlf
+*.py text eol=lf
+*.png binary
+*.pdf binary
+*.npz binary
+*.mat binary

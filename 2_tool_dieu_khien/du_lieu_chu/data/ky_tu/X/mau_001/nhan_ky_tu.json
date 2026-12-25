@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0",
+  "category": "KY_TU",
+  "char_label": "X",
+  "folder_slug": "X",
+  "mau_id": "mau_001",
+  "confirmation_status": "DA_XAC_NHAN",
+  "proposed_candidates": [],
+  "evidence_note": "Viet chu 'x' thu phap 2 net giao nhau; buong but ro o f1096-1206.",
+  "preexisting_ink_note": "Co net manh dinh huong hai net cong chu x o f0.",
+  "history": [
+    {
+      "timestamp": "2026-12-03T13:26:09.750013+07:00",
+      "action": "CREATED",
+      "category": "KY_TU",
+      "char_label": "X",
+      "confirmation_status": "DA_XAC_NHAN",
+      "note": "Viet chu 'x' thu phap 2 net giao nhau; buong but ro o f1096-1206."
+    }
+  ]
+}

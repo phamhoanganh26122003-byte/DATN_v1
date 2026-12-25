@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0",
+  "category": "KY_TU",
+  "char_label": "M",
+  "folder_slug": "M",
+  "mau_id": "mau_001",
+  "confirmation_status": "DA_XAC_NHAN",
+  "proposed_candidates": [],
+  "evidence_note": "Video mới người dùng cung cấp 2026-12-04 (video_chu_m.MP4); mỗi video đúng 1 chữ; khung cuối f629 thấy rõ nét mực.",
+  "preexisting_ink_note": "",
+  "history": [
+    {
+      "timestamp": "2026-12-04T11:30:26.609014+07:00",
+      "action": "CREATED",
+      "category": "KY_TU",
+      "char_label": "M",
+      "confirmation_status": "DA_XAC_NHAN",
+      "note": "Video mới người dùng cung cấp 2026-12-04 (video_chu_m.MP4); mỗi video đúng 1 chữ; khung cuối f629 thấy rõ nét mực."
+    }
+  ]
+}

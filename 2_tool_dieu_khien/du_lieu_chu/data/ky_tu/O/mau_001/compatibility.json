@@ -1,0 +1,19 @@
+{
+  "video_name": "video_chu_o.MP4",
+  "sha256": "bb6e7c8cffe6a623573182b624aff0c1435daaf066493279d6070db16314c044",
+  "category": "KY_TU",
+  "char_label": "O",
+  "block_type": "COMPACT_24_FACE_WHITE_D9_35MM",
+  "pose_reproj_med_px": 0.923,
+  "pose_reproj_p95_px": 1.395,
+  "sticker_version": "TRANSFERRED_40_47_NOT_REMEASURED",
+  "recommended_geometry": "marker_geometry_24face_transfer_40_47.json",
+  "calibration_status": "PROVISIONAL_CALIBRATION (1920x1080@29.97fps)",
+  "session_focal_fx_px": 1600.92,
+  "z_status": "CORRECTED_FOCAL_EXIF_GROUP_REFERENCE",
+  "compatibility_status": "PROVISIONAL",
+  "eligible_for_pose": true,
+  "lock_reason": "",
+  "assessed_from_run": "outputs\\O\\mau_001\\run_20261207_142724_9514",
+  "assessed_at": "2026-12-07T15:14:01.178922+07:00"
+}
