@@ -1,0 +1,27 @@
+cad_base	count	target_g	abs_sldprt_path	note
+de_robot	1	1363.000000	E:\datn\canh_tay_robot_new\cac_khau\k_1\de_robot.SLDPRT	APPLY
+khau_1_tam_duoi	1	819.000000	E:\datn\canh_tay_robot_new\cac_khau\k_1\khau_1_tam_duoi.SLDPRT	APPLY
+khau_1_mat_bich_dc_57	1	45.000000	E:\datn\canh_tay_robot_new\cac_khau\k_1\khau_1_mat_bich_dc_57.SLDPRT	APPLY
+khau_1_bich_hop_so_2	1	347.000000	E:\datn\canh_tay_robot_new\cac_khau\k_1\khau_1_bich_hop_so_2.SLDPRT	APPLY
+khau_1_mat_bich_dc_60	1	42.000000	E:\datn\canh_tay_robot_new\cac_khau\k_1\khau_1_mat_bich_dc_60.SLDPRT	APPLY
+khau_1_mat_bich_dc_60_2	1	92.000000	E:\datn\canh_tay_robot_new\cac_khau\k_1\khau_1_mat_bich_dc_60_2.SLDPRT	APPLY
+khau_2_canh_tay_duoi	1	1074.000000	E:\datn\canh_tay_robot_new\cac_khau\k_2\khau_2_canh_tay_duoi.SLDPRT	APPLY
+khau_3_canh_tay_tren	1	446.000000	E:\datn\canh_tay_robot_new\cac_khau\k_3\khau_3_canh_tay_tren.SLDPRT	APPLY
+khau_3_mat_bich_dc_60	1	92.000000	E:\datn\canh_tay_robot_new\cac_khau\k_3\khau_3_mat_bich_dc_60.SLDPRT	APPLY
+khau_3_bich_hop_so_4	1	116.000000	E:\datn\canh_tay_robot_new\cac_khau\k_3\khau_3_bich_hop_so_4.SLDPRT	APPLY
+khau_4_bich_noi_hop_so_4	1	92.000000	E:\datn\canh_tay_robot_new\cac_khau\k_4\khau_4_bich_noi_hop_so_4.SLDPRT	APPLY
+khau_4_canh_tay_co_tay	1	257.000000	E:\datn\canh_tay_robot_new\cac_khau\k_4\khau_4_canh_tay_co_tay.SLDPRT	APPLY
+khau_5_bich_noi_hop_so_5	1	259.000000	E:\datn\canh_tay_robot_new\cac_khau\k_5\khau_5_bich_noi_hop_so_5.SLDPRT	APPLY
+khau_5_gia_do_dc_khau_6	1	120.000000	E:\datn\canh_tay_robot_new\cac_khau\k_5\khau_5_gia_do_dc_khau_6.SLDPRT	APPLY
+khau_6_tool_ga_but	1	14.000000	E:\datn\canh_tay_robot_new\cac_khau\k_6\khau_6_tool_ga_but.SLDPRT	APPLY
+but_long_thu_phap	1	12.500000	E:\datn\canh_tay_robot_new\cac_khau\k_6\but_long_thu_phap.SLDPRT	APPLY
+dc_khau_1_YK257EC80E1	1	1239.000000	E:\datn\canh_tay_robot_new\dong_co\dc_khau_1_YK257EC80E1.SLDPRT	APPLY
+dc_khau_2_60AM30ED	1	1381.000000	E:\datn\canh_tay_robot_new\dong_co\dc_khau_2_60AM30ED.SLDPRT	APPLY
+dc_khau_3_4_5_57J1880EC	3	1151.333333	E:\datn\canh_tay_robot_new\dong_co\dc_khau_3_4_5_57J1880EC.SLDPRT	APPLY_AVG (3 chiec: [1144/1160/1150] -> TB 1151.3333g, tong 3454g)
+dc_khau_6_YK257EC56E1	1	800.000000	E:\datn\canh_tay_robot_new\dong_co\dc_khau_6_YK257EC56E1.SLDPRT	APPLY
+hop_so_khau_1_GT85C	1	1177.000000	E:\datn\canh_tay_robot_new\hop_so\hop_so_khau_1_GT85C.SLDPRT	APPLY
+hop_so_khau_2_SD64	1	1670.000000	E:\datn\canh_tay_robot_new\hop_so\hop_so_khau_2_SD64.SLDPRT	APPLY
+hop_so_khau_3_CSF17	1	651.000000	E:\datn\canh_tay_robot_new\hop_so\hop_so_khau_3_CSF17.SLDPRT	APPLY
+hop_so_khau_4	1	1012.000000	E:\datn\canh_tay_robot_new\hop_so\hop_so_khau_4.SLDPRT	APPLY
+hop_so_khau_5	1	739.000000	E:\datn\canh_tay_robot_new\hop_so\hop_so_khau_5.SLDPRT	APPLY
+phanh_tu_khau_3	2	400.000000	E:\datn\canh_tay_robot_new\phanh_tu\phanh_tu_khau_3.SLDPRT	APPLY_AVG (2 chiec: [400/400] -> TB 400.0000g, tong 800g)
