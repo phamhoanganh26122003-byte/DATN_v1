@@ -56,3 +56,4 @@ Khi chạy thật phải có người đứng cạnh nút dừng khẩn. Lần �
 | "Thiếu file của repo" | Giải nén lại cả file ZIP, đừng kéo riêng thư mục này ra ngoài |
 | Đường dẫn quá dài khi giải nén | Giải nén vào chỗ gần gốc ổ, ví dụ `D:\DATN` |
 | Tab 5 báo không kèm giao diện robot | Đúng như thiết kế, xem mục trên |
+
