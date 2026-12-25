@@ -120,3 +120,4 @@ Xung bù bị chặn biên độ và tốc độ đổi ở từng khớp, chỉ
 | Trọng số LQR/LQG | `tich_hop/d_lqr_lqg/lqg_toi_uu.py`, rồi `python -m tich_hop.d_lqr_lqg.xuat_lqg_rung_khau` để ghi lại hệ số cho STM32 |
 | Thử tham số trên MATLAB | `4_matlab_lqr_lqg/cac_buoc/b1_tham_so_robot.m` |
 | Kích thước robot, giới hạn khớp | `tich_hop/dung_chung/nguon_mo/thong_so_robot.py` |
+
