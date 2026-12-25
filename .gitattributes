@@ -6,3 +6,4 @@
 *.pdf binary
 *.npz binary
 *.mat binary
+1_xu_ly_anh/du_lieu/data_input/** filter=lfs diff=lfs merge=lfs -text
