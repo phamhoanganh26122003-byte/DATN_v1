@@ -2,7 +2,7 @@
 from pathlib import Path
 import importlib.util,json,struct
 # C33 (21/12/2026): khung UART tu chua (SOF A5 5A | loai | seq | do dai u16 | du lieu | CRC16-CCITT), giong firmware
-# 3_stm32_lqr_lqg va nguon_v461/python/modules/protocol.py; khong con nap giao_dien_dieu_khien_stm32 (ban v460 cu).
+# 4_stm32 va nguon_v461/python/modules/protocol.py; khong con nap giao_dien_dieu_khien_stm32 (ban v460 cu).
 class _GiaoThuc:
  SOF=b'\xa5\x5a'
  @staticmethod
@@ -53,7 +53,7 @@ CTRL_FLAG_IMAGE_B=0x10
 CTRL_FLAG_ALARM_STOP_ENABLED=0x20
 CTRL_FLAG_COMMLOSS_DECEL_ENABLED=0x40
 CTRL_DWT_MHZ=550.0
-CHE_DO={0:'KHONG',1:'LQR',2:'LQG',3:'LQG_GHEP'}  # 3: LQG ghep 6 khop (firmware LQGG, 20/12 Claude)
+CHE_DO={0:'KHONG',1:'LQR',2:'LQG',3:'LQG_GHEP',4:'LQG_NHIN_TRUOC'}  # 3: LQG ghep 6 khop (firmware LQGG, 20/12)
 def set_ctrl_mode_frame(mode=0,ap_dung=0,seq=0):
  if mode not in CHE_DO or ap_dung not in (0,1):raise ValueError('Invalid mode/apply')
  return protocol.frame(SET_CTRL_MODE,seq,bytes([mode,ap_dung]))
@@ -109,6 +109,8 @@ def decode_ctrl_status_v461(payload):
   'alarm_stop_enabled':bool(flags&CTRL_FLAG_ALARM_STOP_ENABLED),
   'commloss_decel_enabled':bool(flags&CTRL_FLAG_COMMLOSS_DECEL_ENABLED),
   'lqr_bo_qua_encoder':bool(has_ext and int(ev[9])&1),  # C49: firmware khong ngat LQR theo encoder
+  'co_c78':bool(has_ext and int(ev[9])&2),  # C78: da sua loi giat 25 Hz
+  'co_c83':bool(has_ext and int(ev[9])&4),  # C83: che do 4 la LQG (LQR nhin truoc trong quy dao + Kalman tren STM32)
  }
 def decode_ctrl_status_v461_frame(raw):
  dec=protocol.Decoder();frames=dec.feed(raw,final=True)

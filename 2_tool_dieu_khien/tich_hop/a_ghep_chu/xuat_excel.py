@@ -1,6 +1,6 @@
 """Xuất quỹ đạo và bộ Excel 34 ký tự tổng quát theo cỡ chữ nhập trên GUI (cấu trúc QUY_DAO 7 cột).
 
-Tổng quát hóa từ `scripts/xuat_bo_excel_bang_chu_co60.py` (không đọc/sửa file mẫu
+Tổng quát hóa từ bản xuất bảng chữ cỡ 60 (không đọc/sửa file mẫu
 file .zip mẫu ngoài việc đọc tham chiếu cấu trúc khi có sẵn).
 Dùng lazy-import `openpyxl` bên trong các hàm xuất để không ảnh hưởng luồng RAM.
 """
@@ -340,7 +340,7 @@ def xuat_quydao_ra_xlsx(
             raise RuntimeError(f"Đọc ngược chuỗi 10 ms thất bại: {rt2}")
         rt = dict(rt, rows=rt2["rows"])
         tgt_meta = {"thoi_gian_thuc_10ms": True, "kiem_dau_but": kt, "so_dong_10ms": rt2["rows"]}
-    # 20/12 Claude: CỔNG BẮT BUỘC — đọc lại chính file vừa ghi, kiểm roll/pitch/yaw = hướng đầu bút (FK chuẩn độc lập).
+    # 20/12: CỔNG BẮT BUỘC — đọc lại chính file vừa ghi, kiểm roll/pitch/yaw = hướng đầu bút (FK chuẩn độc lập).
     from ..c_kiem_an_toan.kiem_rpy_dau_but import danh_dau_file_loi, kiem_file_excel, tom_tat
     krpy = kiem_file_excel(dest, q_deg=None if thoi_gian_thuc_10ms else qd_use.q_deg,
                            sheet_name=spec["sheet_name"], nguon_datn=nguon_datn)
@@ -364,7 +364,7 @@ def xuat_quydao_ra_xlsx(
 
 
 def _kiem_rpy_hoac_loi(xlsx_path: Path, q_deg, spec: Dict[str, Any], nguon_datn: str, meta: Dict[str, Any]) -> None:
-    """20/12 Claude: kiểm roll/pitch/yaw đầu bút trên file vừa ghi; trượt thì đổi tên *_LOI_RPY và báo lỗi."""
+    """20/12: kiểm roll/pitch/yaw đầu bút trên file vừa ghi; trượt thì đổi tên *_LOI_RPY và báo lỗi."""
     from ..c_kiem_an_toan.kiem_rpy_dau_but import danh_dau_file_loi, kiem_file_excel, tom_tat
     kq = kiem_file_excel(xlsx_path, q_deg=q_deg, sheet_name=spec["sheet_name"], nguon_datn=nguon_datn)
     meta["rpy_dau_but_ok"] = bool(kq["dat"])
@@ -445,7 +445,12 @@ def _measure_scaled_b1(
             step_used = 0.0
             curve, _ = d1p.preview(data, {**cfg, "d1_step_mm": 0.0}, None, n_per_knot=12)
         b1 = aa.evaluate_b1_spline_accuracy(data, ref, cfg, step_mm=step_used, precomputed_curve=curve)
-        b3x = aa.evaluate_b3x_vs_processed_angle(data, ref, cfg)
+        duong = d1p.curve_data(curve) if curve else None                       # góc bút của đường robot thật sự chạy, so với chuỗi chữ
+        boi = (len(duong) - 1) / (len(data) - 1) if duong is not None and dense_ref is None else 0.0
+        if boi >= 1.0 and abs(boi - round(boi)) < 1e-9:
+            b3x = aa.evaluate_b3x_vs_processed_angle(duong, data, cfg, vi_tri_ref=np.arange(len(duong)) / boi)
+        else:
+            b3x = aa.evaluate_b3x_vs_processed_angle(data, ref, cfg)
         return {
             "status": str(b1.get("status", "")),
             "b1_z_max_mm": float(((b1.get("z_mm") or {}).get("max")) or 999.0),
@@ -500,7 +505,7 @@ def xuat_bo_excel_theo_co_chu(
     ik_mod, _ = gc_mod._load_giao_dien_ik(nguon_eff)
     fk_mod = None
     if thoi_gian_thuc_10ms:
-        # 20/12 Claude: xuat chuoi tu the dau but theo thoi gian thuc 10 ms (FK v461 cua khop noi suy nhu MOVE)
+        # 20/12: xuat chuoi tu the dau but theo thoi gian thuc 10 ms (FK v461 cua khop noi suy nhu MOVE)
         from ..dung_chung.nguon_dong_hoc import nap_modules_nguon
         fk_mod = nap_modules_nguon(nguon_eff)["dh_thuan"]
 
@@ -592,7 +597,7 @@ def xuat_bo_excel_theo_co_chu(
         ik_ok = bool(qd.meta["ik"]["ok"]) and int(qd.meta["ik"]["jump_count"]) == 0
         reach_ok = bool(qd.meta["tam_voi_robot"]["trong_tam_voi_hinh_hoc"])
         z_min = float(np.min(qd.xyz_mm[:, 2]))
-        # 19/12 (Claude): do an but tinh theo MAT GIAY that (paper_z / paper_plane + z_offset), khong theo z = 0.
+        # 19/12: do an but tinh theo MAT GIAY that (paper_z / paper_plane + z_offset), khong theo z = 0.
         # 19/12 09:35: vi tri giay that nam o meta["vi_tri_giay"] (ti_le_chu_viet/ghep_chu); meta["cfg"] chi la du phong.
         _cfg = _giay_thuc(qd)
         _pl = _cfg.get("paper_plane") or {}

@@ -1,0 +1,76 @@
+{
+ "ket_luan": "ĐẠT",
+ "kiem": [
+  {
+   "kiem": "Góc khớp tính ngược ra X Y Z (mm)",
+   "gia_tri": 0.001,
+   "yeu_cau": "không quá 0.01",
+   "ket_qua": "ĐẠT"
+  },
+  {
+   "kiem": "Góc khớp tính ngược ra Roll Pitch Yaw (độ)",
+   "gia_tri": 0.0,
+   "yeu_cau": "không quá 0.02",
+   "ket_qua": "ĐẠT"
+  },
+  {
+   "kiem": "Chữ bị xoay so với tờ giấy (độ)",
+   "gia_tri": 0.007,
+   "yeu_cau": "không quá 1.0",
+   "ket_qua": "ĐẠT"
+  },
+  {
+   "kiem": "Hướng nghiêng bút lệch so với video (độ)",
+   "gia_tri": 0.377,
+   "yeu_cau": "không quá 15.0",
+   "ket_qua": "ĐẠT"
+  },
+  {
+   "kiem": "Góc bút lệch bước 8 (độ), lớn nhất",
+   "gia_tri": 0.16,
+   "yeu_cau": "không quá 2.0",
+   "ket_qua": "ĐẠT"
+  },
+  {
+   "kiem": "Điểm mực (tâm xoay) lệch nét (mm), lớn nhất",
+   "gia_tri": 0.299,
+   "yeu_cau": "không quá 0.8",
+   "ket_qua": "ĐẠT"
+  },
+  {
+   "kiem": "Số lần dừng giữa nét",
+   "gia_tri": 0.0,
+   "yeu_cau": "không quá 0",
+   "ket_qua": "ĐẠT"
+  },
+  {
+   "kiem": "Tổng góc xoay khi bút đứng yên (độ)",
+   "gia_tri": 0.0,
+   "yeu_cau": "không quá 0.5",
+   "ket_qua": "ĐẠT"
+  },
+  {
+   "kiem": "Độ ấn lớn nhất (mm)",
+   "gia_tri": 6.165,
+   "yeu_cau": "không quá 8.0",
+   "ket_qua": "ĐẠT"
+  },
+  {
+   "kiem": "Nghiêng lớn nhất (độ)",
+   "gia_tri": 36.124,
+   "yeu_cau": "không quá 45.1",
+   "ket_qua": "ĐẠT"
+  }
+ ],
+ "thong_tin": {
+  "thoi_gian_s": 16.92,
+  "v_viet_trung_vi_mm_s": 14.98,
+  "v_viet_thap_nhat_mm_s": 10.99,
+  "toc_do_khong_deu_%": 9.06,
+  "xoay_nhanh_nhat_do_moi_mm": 0.47,
+  "goc_but_lech_video_trung_vi_do": 6.01,
+  "phu_muc_%": 92.03,
+  "tran_%": 7.98,
+  "so_net": 1
+ }
+}

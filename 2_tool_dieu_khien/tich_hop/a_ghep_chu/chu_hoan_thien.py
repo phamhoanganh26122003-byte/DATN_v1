@@ -1,4 +1,8 @@
-"""Dữ liệu 34 chữ/dấu ĐÃ HOÀN THIỆN, đóng gói sẵn trong tool (C47, 23/12/2026, Claude).
+"""Dữ liệu 34 chữ/dấu ĐÃ HOÀN THIỆN, đóng gói sẵn trong tool (C47, 23/12/2026).
+
+C62 (24/12/2026): dữ liệu nay do chuỗi 12 bước trong 1_xu_ly_anh tạo ra (nét, góc, độ ấn đã đơn giản hóa), nạp vào bằng
+    1_xu_ly_anh/CHAY.cmd, gõ  nap              (gọi hàm thay_du_lieu bên dưới)
+Phần dưới đây mô tả cách tính cũ, chỉ còn dùng khi thiếu file dữ liệu.
 
 `xu_ly_net_chu/data/chu_hoan_thien.npz` + `.json`: với mỗi chữ là đúng quỹ đạo tool dùng để ghép (x, y, z, góc bút, t, bút xuống).
 So với quỹ đạo tính thẳng từ video (`lay_ky_tu_tho`):
@@ -24,6 +28,7 @@ from ..dung_chung.he_truc import R_sang_rpy_deg_lien_tuc, rpy_deg_sang_R
 THU_MUC = Path(__file__).resolve().parents[2] / "xu_ly_net_chu" / "data"
 FILE_NPZ, FILE_JSON = THU_MUC / "chu_hoan_thien.npz", THU_MUC / "chu_hoan_thien.json"
 CO_CHU_MM = 40.0
+NGUON_12_BUOC = "xu_ly_anh/chay_chuoi.py"
 CHU = list("ABCDEGHIKLMNOPQRSTUVXY") + list("ĂÂĐÊÔƠƯ")
 DAU = ["DAU_SAC", "DAU_HUYEN", "DAU_HOI", "DAU_NGA", "DAU_NANG"]
 MANG = ("xy_read", "z_abs", "rpy_deg", "t_s", "but_xuong", "body_mask", "diac_mask")
@@ -41,12 +46,17 @@ def ma_nguon() -> str:
     return hashlib.sha256(s.encode("utf-8")).hexdigest()[:16]
 
 
+def dau_file() -> Tuple[int, ...]:
+    """Dấu của hai file dữ liệu chữ. Đổi khi xử lý ảnh vừa nạp chữ mới (1_xu_ly_anh, lệnh nap), kể cả lúc tool đang mở."""
+    return tuple(f.stat().st_mtime_ns if f.is_file() else 0 for f in (FILE_NPZ, FILE_JSON))
+
+
 def _nap_goi() -> Dict[str, Any]:
     if "chu" not in _GOI:
         _GOI["chu"] = {}
         try:
             meta = json.loads(FILE_JSON.read_text("utf-8"))
-            if meta.get("ma_nguon") == ma_nguon():
+            if meta.get("nguon") == NGUON_12_BUOC and meta.get("sha256_npz") == hashlib.sha256(FILE_NPZ.read_bytes()).hexdigest() or meta.get("ma_nguon") == ma_nguon():
                 with np.load(FILE_NPZ) as z:
                     for i, ten in enumerate(meta["thu_tu"]):
                         _GOI["chu"][ten] = {**meta["chu"][ten], **{k: z[f"{i:02d}_{k}"] for k in MANG if f"{i:02d}_{k}" in z.files}}
@@ -104,9 +114,17 @@ def goc_sua(ten: str) -> Optional[Tuple[float, float]]:
     return (float(g[0]), float(g[1])) if g else None
 
 
+def _doc_lai_neu_doi() -> None:
+    """File trên đĩa đã đổi: bỏ bản trong bộ nhớ, đọc lại."""
+    d = dau_file()
+    if _GOI.get("dau") != d:
+        _GOI.clear(); _NHO.clear(); _GOI["dau"] = d
+
+
 def lay(ten: str, ver: str, la_dau: bool, tao_quy_dao_fn: Optional[Callable[..., Any]] = None) -> Dict[str, Any]:
     from . import ti_le_chu_viet as tl
     with _KHOA:
+        _doc_lai_neu_doi()
         if (ver, ten) not in _NHO:
             e = _nap_goi().get(ten) if ver == "V42.5" else None
             if e is None:
@@ -117,5 +135,23 @@ def lay(ten: str, ver: str, la_dau: bool, tao_quy_dao_fn: Optional[Callable[...,
         return copy.deepcopy(_NHO[(ver, ten)])
 
 
+def thay_du_lieu(moi: Dict[str, Dict[str, Any]]) -> Path:
+    """Nạp dữ liệu chữ do chuỗi 12 bước xử lý ảnh tạo ra. `moi`: {tên: dữ liệu một chữ}; chữ không có tên giữ nguyên bản đang dùng."""
+    chu = {ten: (moi[ten] if ten in moi else lay(ten, "V42.5", ten in DAU)) for ten in CHU + DAU}
+    mang = {f"{i:02d}_{k}": np.asarray(chu[ten][k]) for i, ten in enumerate(CHU + DAU) for k in MANG if k in chu[ten]}
+    np.savez_compressed(FILE_NPZ, **mang)
+    FILE_JSON.write_text(json.dumps({"nguon": NGUON_12_BUOC, "sha256_npz": hashlib.sha256(FILE_NPZ.read_bytes()).hexdigest(), "thu_tu": CHU + DAU,
+                                     "chu": {t: {k: v for k, v in e.items() if k not in MANG} for t, e in chu.items()}}, ensure_ascii=False, indent=1), "utf-8")
+    _GOI.clear()
+    _NHO.clear()
+    return FILE_NPZ
 
 
+def dung_tam(ten: str, e: Optional[Dict[str, Any]]) -> None:
+    """Dùng tạm dữ liệu `e` cho một chữ trong RAM (xem thử trước khi nạp vào file). e = None: bỏ, dùng lại file."""
+    with _KHOA:
+        _doc_lai_neu_doi()                                      # làm trước, để lần gọi `lay` đầu tiên không xóa mất dữ liệu tạm
+        if e is None:
+            _NHO.pop(("V42.5", ten), None)
+        else:
+            _NHO[("V42.5", ten)] = copy.deepcopy(e)

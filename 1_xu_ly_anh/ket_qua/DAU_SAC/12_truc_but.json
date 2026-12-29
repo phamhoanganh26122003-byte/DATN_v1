@@ -1,0 +1,15 @@
+{
+ "ket_luan": "ĐẠT",
+ "so_khung": 60,
+ "goc_truc_do": 0.29,
+ "lech_can_mm": 0.13,
+ "lech_mui_mm": 0.34,
+ "mui_dai_them_mm": null,
+ "du_truc_cat_giay_mm": 1.08,
+ "du_co_but_mm": 1.17,
+ "du_tam_xoay_mm": 0.48,
+ "gioi_han": {
+  "goc_truc_do": 1.0,
+  "lech_can_mm": 1.0
+ }
+}

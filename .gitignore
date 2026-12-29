@@ -2,20 +2,52 @@
 .venv/
 __pycache__/
 *.pyc
+.pytest_cache/
 .cache_*/
 ~$*
 .DS_Store
 Thumbs.db
-# kết quả sinh ra khi chạy
-ket_qua/
 *.dll
 *.so
 *.exe
+
+# sinh ra khi biên dịch firmware, dựng bản in
+Debug/
+Release/
+/4_stm32/firmware_stm32_khu_gon/out/
+*.o
+*.elf
+*.map
+/6_ban_ve/in_29_chu_A4/ket_qua/
+
+# video: đã có ở 1_xu_ly_anh/du_lieu/data_input (Git LFS), không để bản thứ hai
+/0_du_lieu_vao/video/*.[mM][pP]4
+/0_du_lieu_vao/video/noi_co_video.txt
+
+# sinh ra khi chạy
+/KET_QUA_KIEM_TRA.txt
+/1_xu_ly_anh/ket_qua/_dang_chay*
+/1_xu_ly_anh/ket_qua/*/01_khung_hinh/
+/1_xu_ly_anh/ket_qua/*/00_video_da_xu_ly.mp4
+/2_tool_dieu_khien/ket_qua/
+/2_tool_dieu_khien/.cache_chu/
+/2_tool_dieu_khien/xu_ly_net_chu/outputs/
+/3_lqg_moi/LQG_matlab/matlab/ket_qua/
+
 # cấu hình riêng của từng máy
 /2_tool_dieu_khien/configs/bang_stm32.json
 /2_tool_dieu_khien/configs/nap_firmware.json
-# phần mềm robot của tác giả khác (giữ mọi quyền): không đưa lên
-/2_tool_dieu_khien/nguon_v461/
-/3_stm32_lqr_lqg/build/
-/3_stm32_lqr_lqg/Core/Src/main.c
 
+# log robot thật
+/3_lqg_moi/log_robot_that/
+/3_lqg_moi/nhieu_do_that_chu_a.npz
+
+# phần của tác giả Nvtalibaba (giấy phép giữ mọi quyền): chỉ để trên máy, không đưa lên
+/2_tool_dieu_khien/nguon_v461/
+/4_stm32/firmware_stm32_khu_gon/Core/Src/main.c
+/4_stm32/firmware_stm32_khu_gon/Core/Src/stm32h7xx_it.c
+/4_stm32/firmware_stm32_khu_gon/Core/Src/stm32h7xx_hal_msp.c
+/4_stm32/firmware_stm32_khu_gon/Core/Inc/main.h
+/4_stm32/firmware_stm32_khu_gon/Core/Inc/stm32h7xx_it.h
+/4_stm32/firmware_stm32_khu_gon/Core/Inc/robot_app_version.h
+/4_stm32/firmware_stm32_khu_gon/build/*.bin

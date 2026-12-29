@@ -45,9 +45,7 @@ from ..e_robot_that.stm32_link import (
     ROBOT_CTRL_STATUS_LEN_V17,
     ROBOT_CTRL_STATUS_REPLY,
     SET_CTRL_MODE,
-    TELEM_CTRL,
     TelemetryDecoder,
-    TelemetryLog,
     ctrl_mode_v461_frame,
     ctrl_status_reply_v461_frame,
     ctrl_status_v461_frame,
@@ -213,9 +211,9 @@ def _kiem_tra_an_toan_nang_cao(
     try:
         do = np.asarray(checked, float)[:, 1:7]
         vung = dh.check_workspace_and_self_collision_batch(np.radians(do))
-        if not vung["all_in_workspace"]:
+        if not np.all(vung["in_workspace"]):
             nhac.append("Đầu bút có lúc ra sát mép vùng làm việc")
-        if not vung["all_no_self_collision"]:
+        if not np.all(vung["no_self_collision"]):
             nhac.append("Bút hoặc cổ tay có lúc lại gần trụ đế")
         con = np.minimum(do - np.asarray(ts.Q_MIN_DO, float), np.asarray(ts.Q_MAX_DO, float) - do).min(axis=0)
         gan = [f"J{j + 1}" for j in range(6) if con[j] < 3.0]
@@ -770,13 +768,24 @@ def kiem_tra_bang_thong_va_hang_doi_16(
     }
 
 
-def kiem_tra_quy_dao(
+def kiem_tra_quy_dao(qd: QuyDao, **kw: Any) -> KeHoachChay:
+    """Lập và kiểm lịch chạy (tham số: xem _kiem_tra_quy_dao). Khi app bật "tự động 10–15 giây mỗi chữ" thì lịch êm được dò tốc độ viết theo thời gian,
+    ở đúng cỡ chữ đang lập; nằm ở đây để robot, Excel, LQG và hồ sơ luôn dùng cùng một lịch."""
+    from . import thoi_gian_chu as tg
+
+    chuoi = qd.meta.get("chuoi") if isinstance(qd.meta, dict) else None
+    if tg.TU_DONG[0] and chuoi and kw.get("che_do_lap_lich", "em_hon") == "em_hon" and kw.get("part_index") is None:
+        return tg.lap(lambda: _kiem_tra_quy_dao(qd, **kw), str(chuoi))
+    return _kiem_tra_quy_dao(qd, **kw)
+
+
+def _kiem_tra_quy_dao(
     qd: QuyDao,
     *,
     spacing_mm: float = DEFAULT_SPACING_MM,
     dt_s: Optional[float] = None,
-    v_max_rps: Optional[float] = None,
-    a_max_rps2: Optional[float] = None,
+    v_max_rps: Optional[float | Sequence[float]] = None,
+    a_max_rps2: Optional[float | Sequence[float]] = None,
     max_rate: Optional[int | Sequence[int]] = None,
     max_accel: Optional[int | Sequence[int]] = None,
     che_do_lap_lich: str = "em_hon",
@@ -849,12 +858,13 @@ def kiem_tra_quy_dao(
 
     if max_rate is None:
         if v_max_rps is not None:
-            v_req_f = float(v_max_rps)
+            v_req_6 = np.broadcast_to(np.asarray(v_max_rps, float), 6)       # một số cho cả 6 khớp, hoặc 6 số
+            v_req_f = float(v_req_6.max())
             if nguon_eff == "v461" and v_req_f > float(max(spec_nguon.safe_motor_rps)) + 1e-6:
                 issues.append(
                     f"V max={v_req_f:g} vòng/s vượt giới hạn an toàn NEMA23 45V tối đa {max(spec_nguon.safe_motor_rps):g} vòng/s."
                 )
-            v_req = tuple(int(round(v_req_f * pulses_eff)) for _ in range(6))
+            v_req = tuple(int(round(float(x) * pulses_eff)) for x in v_req_6)
             rates = tuple(min(v_req[j], def_rates[j]) for j in range(6)) if nguon_eff == "v461" else v_req
         else:
             rates = def_rates
@@ -864,12 +874,13 @@ def kiem_tra_quy_dao(
 
     if max_accel is None:
         if a_max_rps2 is not None:
-            a_req_f = float(a_max_rps2)
+            a_req_6 = np.broadcast_to(np.asarray(a_max_rps2, float), 6)
+            a_req_f = float(a_req_6.max())
             if nguon_eff == "v461" and a_req_f > float(max(spec_nguon.safe_motor_accel_rps2)) + 1e-6:
                 issues.append(
                     f"A max={a_req_f:g} vòng/s² vượt giới hạn an toàn NEMA23 45V tối đa {max(spec_nguon.safe_motor_accel_rps2):g} vòng/s²."
                 )
-            a_req = tuple(int(round(a_req_f * pulses_eff)) for _ in range(6))
+            a_req = tuple(int(round(float(x) * pulses_eff)) for x in a_req_6)
             accels = tuple(min(a_req[j], def_accels[j]) for j in range(6)) if nguon_eff == "v461" else a_req
         else:
             accels = def_accels
@@ -916,6 +927,10 @@ def kiem_tra_quy_dao(
     n_ik_fail = int(ik_meta.get("failed_count", ik_meta.get("n_failed", 0)) or 0) if isinstance(ik_meta, dict) else 0
     if n_ik_fail > 0:
         issues.append(f"Quỹ đạo có {n_ik_fail} điểm lỗi IK ngoài tầm với.")
+    if qd_use.q_deg is None:                                # không giải được khớp thì không có gì để lập lịch: trả lý do, đừng văng lỗi ở bước sau
+        return _tao_ke_hoach_loi(issues=issues + ["Có chỗ trong chuỗi chữ nằm ngoài tầm với của tay robot: giảm cỡ chữ, chia dòng, hoặc dời tâm giấy."], warnings=warnings, info=info, spacing_mm=float(spacing_mm),
+                                 dt_s=dt_use_s, dt_us_thuc_te=dt_us_cfg, che_do_lap_lich=che_do_lap_lich, v_max_rps=v_rps_eff, a_max_rps2=a_rps2_eff, rates=rates, accels=accels, nguon_datn=nguon_eff,
+                                 kieu_lenh="PVT_Q46" if is_pvt_mode else "MOVE", scales=scales_eff)
 
     # C25 (20/12/2026): làm mịn Descartes trước lập lịch → giữa hai điểm, đầu bút vẫn đúng đoạn thẳng XYZ và
     # phép quay đều RPY (lệch ≤ 0,002 mm / 0,02° khi bút xuống). Tắt: TOOL_TICH_HOP_LAM_MIN=0.
@@ -924,15 +939,31 @@ def kiem_tra_quy_dao(
         try:
             from ..a_ghep_chu.lam_min_quy_dao import lam_min_quy_dao
 
-            if che_do_lap_lich == "em_hon":          # C53: bỏ góc gãy giữa các điểm trước khi lập lịch
+            lien_mach = None
+            if che_do_lap_lich == "em_hon" and part_index is None:          # C62: đường liền mạch, không dừng để hạ bút, nhấc bút hay xoay bút
+                from . import duong_lien_mach as dlm
+
+                tc_lm = dlm.tuy_chon()
+                if tc_lm["bat"]:
+                    try:
+                        qd_use, info["duong_lien_mach"] = dlm.dung_lai(qd_use, cfg_giay=dlm.cfg_giay_tu_meta(qd_use.meta), tc=tc_lm, q_min_do=ts_mod.Q_MIN_DO, q_max_do=ts_mod.Q_MAX_DO)
+                        qd_use.validate()
+                        lien_mach = tc_lm
+                    except Exception as exc:
+                        info["duong_lien_mach"] = {"bat": False, "loi": f"{type(exc).__name__}: {exc}"}
+                        warnings.append(f"Không dựng được đường liền mạch ({exc}): dùng cách làm tròn nét cũ, vẫn chạy được nhưng tốc độ kém đều hơn.")
+            if che_do_lap_lich == "em_hon" and lien_mach is None:          # C53: bỏ góc gãy giữa các điểm trước khi lập lịch
                 from ..a_ghep_chu.lam_tron_net import lam_tron_net
 
                 qd_use, info["lam_tron_net"] = lam_tron_net(qd_use, q_min_do=ts_mod.Q_MIN_DO, q_max_do=ts_mod.Q_MAX_DO)
                 qd_use.validate()
                 if not info["lam_tron_net"].get("bat"):
                     warnings.append(f"Không làm tròn được chuỗi tọa độ ({info['lam_tron_net'].get('ly_do')}): vẫn chạy được nhưng giật hơn.")
-            qd_min, lm_info = lam_min_quy_dao(qd_use, q_min_do=ts_mod.Q_MIN_DO, q_max_do=ts_mod.Q_MAX_DO)
-            qd_min.validate()
+            if lien_mach is None:
+                qd_min, lm_info = lam_min_quy_dao(qd_use, q_min_do=ts_mod.Q_MIN_DO, q_max_do=ts_mod.Q_MAX_DO)
+                qd_min.validate()
+            else:                                    # điểm đã cách nhau 0,4 mm và giải khớp từng điểm
+                qd_min, lm_info = qd_use, {"bat": True, "so_ik_loi": 0, "kieu": "lien_mach"}
             qd_goc_c25 = qd_use
             qd_use = qd_min
             info["lam_min_descartes"] = lm_info
@@ -985,21 +1016,29 @@ def kiem_tra_quy_dao(
             loc_eff = _loc_tuy_chon()
 
         max_seg_lim = MAX_SEGMENTS_TIMER4 if GIOI_HAN_DOAN_CU else 0
-        kh_topp = lap_ke_hoach_khong_deu(
-            qd_use,
-            bat_co=True,
-            spacing_mm=float(spacing_mm),
-            dt_s=dt_use_s,
-            max_rate=rates,
-            max_accel=accels,
-            auto_nang_dt=True,
-            max_segments_file=max_seg_lim,
-            v_giay_max_mm_s=v_cap,
-            t_giat_s=t_giat_eff,
-            nguon_datn=nguon_eff,
-            che_do_xuat=xuat_eff,
-            loc_quy_dao=loc_eff,
-        )
+        for he_so in (1.0, 0.85, 0.7, 0.55, 0.4) if is_pvt_mode else (1.0,):
+            kh_topp = lap_ke_hoach_khong_deu(
+                qd_use,
+                bat_co=True,
+                spacing_mm=float(spacing_mm),
+                dt_s=dt_use_s,
+                max_rate=rates,
+                max_accel=accels,
+                auto_nang_dt=True,
+                max_segments_file=max_seg_lim,
+                v_giay_max_mm_s=v_cap,
+                t_giat_s=t_giat_eff,
+                nguon_datn=nguon_eff,
+                che_do_xuat=xuat_eff,
+                loc_quy_dao=loc_eff,
+                lien_mach=locals().get("lien_mach"),
+                he_so_lap=he_so,
+            )
+            if kh_topp.ok or not any("Gia tốc xung" in x for x in kh_topp.issues):
+                break
+        kh_topp.info["he_so_lap"] = he_so
+        if "duong_lien_mach" in info:
+            kh_topp.info["duong_lien_mach"] = info["duong_lien_mach"]
         kh_topp.che_do_lap_lich = che_do_lap_lich
         kh_topp.info["che_do_lap_lich"] = che_do_lap_lich
         kh_topp.info["t_giat_s"] = t_giat_eff
@@ -1008,7 +1047,7 @@ def kiem_tra_quy_dao(
             kh_topp.info["lam_tron_net"] = info["lam_tron_net"]
         if "lam_min_descartes" in info:
             kh_topp.info["lam_min_descartes"] = info["lam_min_descartes"]
-            kh_topp.warnings.extend(w_ for w_ in warnings if w_.startswith(("Làm mịn Descartes", "Không làm tròn được")))
+            kh_topp.warnings.extend(w_ for w_ in warnings if w_.startswith(("Làm mịn Descartes", "Không làm tròn được", "Không dựng được đường")))
         # C25: đo lệch vị trí + hướng đầu bút dọc pha viết đã lập lịch so với đường Descartes của QuyDao gốc
         try:
             if kh_topp.ok and kh_topp.points_goc is not None and len(kh_topp.points_goc):
@@ -1020,7 +1059,7 @@ def kiem_tra_quy_dao(
                 duong_ = kh_topp.points_goc if kh_topp.points_but is None else kh_topp.points_but      # C56: đo trên đường tay máy đi, không phải lệnh phát sớm
                 gh_ = 0.05 if kh_topp.points_but is None else 0.30
                 ld = do_lech_duong(duong_[i0_:i1_, 1:7], np.asarray(kh_topp.but_xuong_planned[i0_:i1_], bool),
-                                   locals().get("qd_goc_c25", qd_use), chen_giua=1)
+                                   locals().get("qd_goc_c25", qd_use), chen_giua=1, theo_thu_tu=bool(locals().get("lien_mach")))
                 kh_topp.info["lech_duong_dau_but"] = ld
                 if ld.get("lech_vi_tri_max_mm", 0.0) > gh_ or ld.get("lech_huong_max_do", 0.0) > 0.5:
                     kh_topp.warnings.append(
@@ -1377,59 +1416,6 @@ def liet_ke_cong_com() -> List[str]:
     return [str(p.device) for p in list_ports.comports()]
 
 
-def _pack_telem21_schema2_page0(
-    *,
-    seq: int,
-    t_us: int,
-    mode: int,
-    ap_dung: int,
-    q_ref_rad: np.ndarray,
-    q_enc_rad: np.ndarray,
-    v_enc_rad_s: np.ndarray,
-    u_rad: np.ndarray,
-    xung_bu: np.ndarray,
-    v_ref_rad_s: np.ndarray,
-    gains: Dict[str, Any],
-    flags: int = 0,
-    isr_cycles: int = 420,
-) -> bytes:
-    """Đóng gói 116 byte payload telemetry type 21 schema 2 (chỉ encoder, không IMU)."""
-    payload = bytearray(116)
-    struct.pack_into(
-        "<BBHIBBBBII",
-        payload,
-        0,
-        0,
-        2,
-        seq & 0xFFFF,
-        int(t_us) & 0xFFFFFFFF,
-        int(mode) & 0xFF,
-        int(ap_dung) & 0xFF,
-        0,
-        int(flags) & 0xFF,
-        0,
-        int(isr_cycles) & 0xFFFFFFFF,
-    )
-    dq_step = np.asarray(gains["DQ_STEP"], dtype=np.float64)
-    d_enc = np.asarray(gains["DELTA_ENC"], dtype=np.float64)
-    sgn = np.asarray(gains["ENC_SIGN"], dtype=np.float64)
-
-    ref_steps = [int(round(float(q_ref_rad[j] / dq_step[j]))) for j in range(6)]
-    enc_counts = [int(round(float(q_enc_rad[j] / (d_enc[j] * sgn[j])))) for j in range(6)]
-    v_enc_mr = [int(np.clip(round(float(v_enc_rad_s[j] * 1000.0)), -32768, 32767)) for j in range(6)]
-    u_urad = [int(np.clip(round(float(u_rad[j] * 1_000_000.0)), -32768, 32767)) for j in range(6)]
-    xb_i16 = [int(np.clip(int(xung_bu[j]), -32768, 32767)) for j in range(6)]
-    v_ref_mr = [int(np.clip(round(float(v_ref_rad_s[j] * 1000.0)), -32768, 32767)) for j in range(6)]
-
-    struct.pack_into("<6i", payload, 20, *ref_steps)
-    struct.pack_into("<6i", payload, 44, *enc_counts)
-    struct.pack_into("<6h", payload, 68, *v_enc_mr)
-    struct.pack_into("<6h", payload, 80, *u_urad)
-    struct.pack_into("<6h", payload, 92, *xb_i16)
-    struct.pack_into("<6h", payload, 104, *v_ref_mr)
-    return bytes(payload)
-
-
 class DieuKhienSTM32:
     """Bộ điều khiển giao thức STM32 hỗ trợ chế độ Giả lập (không COM) và COM thật."""
 
@@ -1520,7 +1506,7 @@ class DieuKhienSTM32:
             self._ghi_log(f"Không hỏi được phiên bản firmware: {exc}")
 
     def hoi_phien_ban_com(self, cho_s: float = 0.6) -> Optional[int]:
-        """19/12 (Claude): gửi APP_VERSION_QUERY (12) qua COM thật, chờ APP_VERSION_REPLY (13) và ghi nhật ký.
+        """19/12: gửi APP_VERSION_QUERY (12) qua COM thật, chờ APP_VERSION_REPLY (13) và ghi nhật ký.
 
         Chỉ là lệnh đọc. Trả về số phiên bản (vd 461) hoặc None; nhật ký ghi rõ trường hợp lỗi
         (không có byte / có byte nhưng không ra khung = sai baud / có khung khác).
@@ -1699,7 +1685,7 @@ class DieuKhienSTM32:
         req_seq = self._next_seq()
         req = ctrl_status_v461_frame(seq=req_seq)
         if not self.gia_lap and self.connected and self._serial is not None:
-            # 19/12 (Claude): bo byte cu con trong bo dem truoc khi hoi, de dem byte nhan cho dung.
+            # 19/12: bo byte cu con trong bo dem truoc khi hoi, de dem byte nhan cho dung.
             try:
                 self._serial.reset_input_buffer()
             except Exception:
@@ -1740,7 +1726,7 @@ class DieuKhienSTM32:
                          "chưa tới RXD của CP2102 / thiếu GND chung")
             elif not kinds_seen:
                 goi_y = (f"nhận {n_byte} byte nhưng không ra khung nào (rác {bad}, lỗi CRC {crc}): sai tốc độ baud — "
-                         "thường do thạch anh board khác 25 MHz; chạy scripts_claude/chan_doan_com.py để dò")
+                         "thường do thạch anh board khác 25 MHz; kiểm lại tốc độ baud và HSE trong firmware")
             else:
                 goi_y = (f"nhận khung loại {sorted(set(kinds_seen))} nhưng không có 0x96: firmware trên board không phải "
                          "bản LENH17 (thiếu lệnh 0x31)")
@@ -1814,7 +1800,7 @@ class DieuKhienSTM32:
         self.fw_cho_phep_ap_dung = bool(decoded.get("image_b", False))
         self._ghi_log(
             f"GIẢ LẬP 0x31->0x96(86B): mode={decoded['mode']} ({decoded['mode_name']}) apply={decoded['apply']} "
-            f"tick={decoded['tick']} max|u|={max(abs(x) for x in decoded['u']) * 1000.0:.3f}mrad "
+            f"tick={decoded['tick']} max|u|={max(abs(x) for x in decoded['u']) * 57.29578:.4f}° "
             f"imgB={int(self.fw_cho_phep_ap_dung)}"
         )
         return decoded
@@ -1862,7 +1848,7 @@ class DieuKhienSTM32:
         """Thực hiện trình tự ARM -> stream gói MOVE (36 B) hoặc PVT Q46 (132 B).
 
         Ở chế độ gia_lap=True: đóng gói thật, kiểm chứng toàn bộ khung qua protocol.Decoder,
-        mô phỏng pacing hàng đợi QUEUE_CAP (64 ô v461 / 16 ô datn_v1) và tùy chọn ghi file run_*.jsonl schema 2.
+        mô phỏng pacing hàng đợi QUEUE_CAP (64 ô v461 / 16 ô datn_v1). Không tạo số đo.
         """
         self._kiem_tra_dieu_kien_chay(ke_hoach, require_homed=require_homed)
         proto = self._mods["protocol"]
@@ -1881,11 +1867,11 @@ class DieuKhienSTM32:
         self._seq = (self._seq + len(motion_frames)) & 0xFF
 
         if not self.gia_lap:
-            # 19/12 (Claude): tool CHƯA có luồng đọc ACK/NACK/STATUS khi stream, nên không biết hàng đợi firmware
+            # 19/12: tool CHƯA có luồng đọc ACK/NACK/STATUS khi stream, nên không biết hàng đợi firmware
             # còn bao nhiêu ô, không phát hiện NACK/FAULT. Stream mù lên robot thật là không an toàn -> chặn hẳn.
             raise RuntimeError(
                 "Chạy robot thật qua TOOL TÍCH HỢP đang bị khóa: tool chưa đọc ACK/STATUS khi stream nên không "
-                "kiểm soát được hàng đợi và lỗi. Dùng Tab 5 để chạy "
+                "kiểm soát được hàng đợi và lỗi. Dùng tab Điều khiển robot để chạy "
                 "robot; tool chỉ dùng cho GIẢ LẬP, đọc trạng thái 0x96 và chọn chế độ 0x30."
             )
             self._gui_khung(arm_frame)
@@ -1974,8 +1960,8 @@ class DieuKhienSTM32:
         self.queue_estimate = 0
 
         saved_log: Optional[str] = None
-        if log_path is not None:
-            saved_log = str(self._ghi_log_gia_lap_schema2(ke_hoach, Path(log_path)))
+        if log_path is not None:      # C75: giả lập không có robot nên không có số đo; bản cũ tự sinh rung theo hệ số đặt sẵn, đã bỏ
+            self._ghi_log("GIẢ LẬP: không có số đo nên không ghi log")
 
         n_phan = int((ke_hoach.info or {}).get("so_phan", 1) or 1)
         part_note = (
@@ -2003,94 +1989,6 @@ class DieuKhienSTM32:
             "mode": self.ctrl_mode,
             "ap_dung": self.ctrl_ap_dung,
         }
-
-    def _ghi_log_gia_lap_schema2(self, ke_hoach: KeHoachChay, out_path: Path) -> Path:
-        """Xuất file run_*.jsonl chuẩn telemetry type 21 schema 2 (chỉ encoder, không IMU)."""
-        from ..d_lqr_lqg.gains import doc_he_so
-        from ..d_lqr_lqg.mo_hinh import kk
-
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        if out_path.exists():
-            out_path.unlink()
-
-        gains = doc_he_so()
-        t_src = ke_hoach.points_goc[:, 0]
-        q_ref_src = np.radians(ke_hoach.points_goc[:, 1:7])
-        # Lấy đoạn 4.0 s bắt đầu từ pha bút xuống để log giả lập thể hiện rõ nét chữ & phổ PSD 1-100 Hz
-        bt_idx = np.flatnonzero(ke_hoach.but_xuong_planned)
-        if len(bt_idx):
-            i0 = max(0, int(bt_idx[0]) - 20)
-            i1 = len(t_src)
-        else:
-            n1, n2, _ = ke_hoach.phase_points
-            i0 = max(0, int(n1) - 1) if n2 > 0 else 0
-            i1 = min(len(t_src), i0 + int(n2)) if n2 > 0 else len(t_src)
-        t_start = float(t_src[i0])
-        t_end = min(float(t_src[i1 - 1]), t_start + 4.0)
-        if t_end <= t_start + 0.1:
-            t_start = float(t_src[0])
-            t_end = min(float(t_src[-1]), t_start + 4.0)
-        n_out = max(120, min(1000, int(round((t_end - t_start) * 250.0)) + 1))
-        t_grid = np.linspace(t_start, t_end, n_out)
-        q_ref = np.column_stack([np.interp(t_grid, t_src, q_ref_src[:, j]) for j in range(6)])
-        v_ref = np.gradient(q_ref, t_grid, axis=0)
-        a_ref = np.gradient(v_ref, t_grid, axis=0)
-
-        # Tạo dao động đàn hồi mô phỏng nhỏ tỷ lệ theo mode (0 > 1 >= 2)
-        mode_scale = {0: 1.0, 1: 0.58, 2: 0.42}.get(self.ctrl_mode, 0.7)
-        if not self.ctrl_ap_dung:
-            mode_scale = 1.0
-        k_arr = np.asarray(kk, dtype=np.float64)
-        torsion = mode_scale * (0.35 * a_ref / k_arr[None, :])
-        ripple = mode_scale * 2.4e-4 * (
-            np.sin(2.0 * np.pi * 14.0 * t_grid) + 0.5 * np.sin(2.0 * np.pi * 32.0 * t_grid)
-        )[:, None]
-        q_enc = q_ref - torsion + ripple * np.array([[0.8, 1.0, 0.9, 0.4, 0.5, 0.2]])
-        v_enc = np.gradient(q_enc, t_grid, axis=0)
-        e_q = q_ref - q_enc
-        e_v = v_ref - v_enc
-
-        if self.ctrl_mode == 0:
-            u_cmd = np.zeros_like(q_ref)
-        else:
-            u_cmd = np.clip(0.35 * e_q + 0.012 * e_v, -0.025, 0.025)
-        dq_step = np.asarray(gains["DQ_STEP"], dtype=np.float64)
-        xung_bu = np.rint(u_cmd / dq_step[None, :]).astype(np.int32)
-
-        meta_header = {
-            "metadata": {
-                "source": "TOOL_TICH_HOP_GIA_LAP",
-                "schema": 2,
-                "imu_enabled": False,
-                "ctrl_mode": int(self.ctrl_mode),
-                "ctrl_mode_name": CHE_DO.get(self.ctrl_mode, str(self.ctrl_mode)),
-                "ap_dung": int(self.ctrl_ap_dung),
-                "created_unix": time.time(),
-            }
-        }
-        with out_path.open("w", encoding="utf-8") as fh:
-            fh.write(json.dumps(meta_header, ensure_ascii=False) + "\n")
-
-        tlog = TelemetryLog(out_path, gains=gains)
-        proto = self._mods["protocol"]
-        buf = bytearray()
-        for k in range(n_out):
-            payload = _pack_telem21_schema2_page0(
-                seq=k,
-                t_us=int(round(float(t_grid[k]) * 1_000_000.0)),
-                mode=self.ctrl_mode,
-                ap_dung=self.ctrl_ap_dung,
-                q_ref_rad=q_ref[k],
-                q_enc_rad=q_enc[k],
-                v_enc_rad_s=v_enc[k],
-                u_rad=u_cmd[k],
-                xung_bu=xung_bu[k],
-                v_ref_rad_s=v_ref[k],
-                gains=gains,
-            )
-            buf.extend(proto.frame(TELEM_CTRL, k & 0xFF, payload))
-        tlog.feed(bytes(buf))
-        return out_path
 
 
 def tinh_psd_ev_1_100hz(e_v: np.ndarray, fs: float) -> Tuple[List[float], List[float]]:
@@ -2169,6 +2067,8 @@ def doc_log_thuc_nghiem(
                 md = row.get("metadata")
                 if isinstance(md, dict):
                     metadata = md
+                    if "GIA_LAP" in str(md.get("source", "")).upper():      # C75: bản tool cũ từng tự sinh loại file này
+                        raise ValueError(f"{file_path.name} do chế độ GIẢ LẬP tạo ra, không phải số đo từ robot: không nạp")
                 continue
             try:
                 parsed = _parse_telem_row(row, gains)
@@ -2566,7 +2466,9 @@ def tao_quy_dao_kem_hien_thi(
                     robot_curve_rpy_deg = np.asarray(c_data[:, 3:6], dtype=np.float64)
                     # C55: đo thẳng góc bút của đường robot (FK) so với góc của chính chuỗi chữ này. Trước đây lấy số lưu sẵn từng chữ trong
                     # .cache_chu, tính từ 15/12, không đổi theo dữ liệu chữ mới (Ê thật ra không tính được mà vẫn hiện ĐẠT).
-                    b3x_out = dict(real_b3x(c_data, ex_rows, cfg_b1) or {})
+                    boi = (len(c_data) - 1) / (len(ex_rows) - 1)                # điểm đường robot chia đều giữa các điểm chuỗi
+                    vi_tri = np.arange(len(c_data)) / boi if abs(boi - round(boi)) < 1e-9 else None
+                    b3x_out = dict(real_b3x(c_data, ex_rows, cfg_b1, vi_tri_ref=vi_tri) or {})
                 elif isinstance(curve_tl, dict) and curve_tl.get("xyz") is not None and len(curve_tl["xyz"]) >= 2:
                     robot_curve_xyz = np.asarray(curve_tl["xyz"], dtype=np.float64)
             except Exception as exc_b1:

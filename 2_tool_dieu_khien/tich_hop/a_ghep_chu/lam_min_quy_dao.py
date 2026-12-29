@@ -1,4 +1,4 @@
-"""C25 (20/12/2026, Claude): làm mịn QuyDao theo đường Descartes để giữ ĐÚNG vị trí + hướng đầu bút giữa các điểm.
+"""C25 (20/12/2026): làm mịn QuyDao theo đường Descartes để giữ ĐÚNG vị trí + hướng đầu bút giữa các điểm.
 
 Vấn đề (đo ở C24): IK chỉ đúng TẠI các điểm QuyDao (lệch ≤ 1e-12 mm / 1e-13°). Bộ lập lịch và firmware nội suy
 góc khớp THẲNG giữa hai điểm, nên giữa hai điểm đầu bút đi lệch khỏi đoạn thẳng XYZ và lệch hướng khỏi phép
@@ -17,7 +17,8 @@ from typing import Any, Dict, Optional, Tuple
 
 import numpy as np
 
-from ..dung_chung.chuan_he_truc import A_MM, ALPHA_DO, D_MM, GIAY_Z_MM, fk_dau_but, goc_lech_do
+from ..dung_chung import chuan_he_truc as cht
+from ..dung_chung.chuan_he_truc import A_MM, ALPHA_DO, GIAY_Z_MM, fk_dau_but, goc_lech_do
 from ..dung_chung.he_truc import R_sang_rpy_deg_lien_tuc, rpy_deg_sang_R
 from ..dung_chung.quy_dao import QuyDao
 
@@ -40,7 +41,7 @@ def _fk1(q: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]
         c, s = math.cos(q[j]), math.sin(q[j])
         al = math.radians(ALPHA_DO[j]); ca, sa = math.cos(al), math.sin(al)
         A = np.array([[c, -s * ca, s * sa, A_MM[j] * c], [s, c * ca, -c * sa, A_MM[j] * s],
-                      [0.0, sa, ca, D_MM[j]], [0.0, 0.0, 0.0, 1.0]])
+                      [0.0, sa, ca, cht.D_MM[j]], [0.0, 0.0, 0.0, 1.0]])
         T = T @ A
     return T[:3, :3], T[:3, 3], zs, os_
 

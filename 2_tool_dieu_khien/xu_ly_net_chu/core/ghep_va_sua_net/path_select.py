@@ -1,6 +1,6 @@
 """Per-letter choice between path variants, judged on the curve the robot will actually draw.
 
-Why: the teardrop widening of blob detours (Antigravity C2) raises the mean IoU along the real v2_1 curve
+Why: the teardrop widening of blob detours raises the mean IoU along the real v2_1 curve
 (+0.003, letter I +0.031) but on some letters it adds review intervals (E, R, Ê, X) or 40-70 s of
 v2_1 writing time (G, U, Ư).  No single global setting is best for every letter, so each letter is built
 both ways and the variant with the best score along the actual 2 mm v2_1 curve is kept:

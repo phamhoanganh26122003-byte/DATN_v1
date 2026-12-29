@@ -1,9 +1,16 @@
 # Tài liệu tham khảo
 
-- **PDF** có sẵn trong `pdf/`: chỉ những bài ghi rõ giấy phép Creative Commons, được phép chia sẻ lại. Giữ nguyên file, ghi nguồn khi dùng.
-- Các bài khác bấm vào link để đọc ở trang của tác giả hoặc nhà xuất bản. Không đưa file lên vì giấy phép không cho phát lại hoặc không ghi rõ.
+34 bài báo, xếp theo phần của đồ án có liên quan. 8 bài có PDF kèm sẵn.
 
-## Bút lông và robot viết thư pháp (liên quan `1_xu_ly_anh/cac_buoc`: góc bút, độ ấn, bề rộng nét)
+- **PDF** trong `pdf/`: chỉ những bài ghi rõ giấy phép Creative Commons, được phép chia sẻ lại. Giữ nguyên file, ghi nguồn khi dùng.
+- **Các bài khác:** bấm vào link để đọc ở trang của tác giả hoặc nhà xuất bản. Không đưa file lên vì giấy phép không cho phát lại hoặc không ghi rõ.
+
+---
+
+## 1. Bút lông và robot viết thư pháp
+
+Liên quan: `1_xu_ly_anh/ma_nguon/giai_doan_3_don_gian`: góc bút, độ ấn, bề rộng nét.
+
 | Bài | Nơi đăng | Đọc |
 |---|---|---|
 | Zingrebe, Gülzow, Deussen. Robotic Writing of Arbitrary Unicode Characters Using Paintbrushes | Robotics 12(3):72, 2023 | [DOI](https://doi.org/10.3390/robotics12030072), [PDF](pdf/Zingrebe_2023_Robotic_Writing_Unicode_Paintbrushes.pdf) CC BY |
@@ -21,7 +28,12 @@
 | Yin và cộng sự. Synthesizing Robotic Handwriting Motion by Learning from Human Demonstrations | chưa thấy DOI | tìm theo tên bài |
 | Qin và cộng sự. Towards Human-Like Robot Handwriting via Contour-Aware Generation | CVPR 2026, bản mở của CVF | tìm theo tên bài |
 
-## Tách nét, thứ tự nét, chữ viết tay (liên quan `1_xu_ly_anh/cac_buoc`: b2–b4)
+---
+
+## 2. Tách nét, thứ tự nét, chữ viết tay
+
+Liên quan: `1_xu_ly_anh/ma_nguon/giai_doan_2_tim_net`.
+
 | Bài | Nơi đăng | Đọc |
 |---|---|---|
 | Diaz và cộng sự. A Survey of Handwriting Synthesis from 2019 to 2024: A Comprehensive Review | Pattern Recognition 162:111357, 2025 | [DOI](https://doi.org/10.1016/j.patcog.2025.111357), [PDF](pdf/Diaz_2025_Survey_Handwriting_Synthesis.pdf) CC BY-NC-ND |
@@ -32,7 +44,12 @@
 | Yao, Shao, Yi. Extracting the Trajectory of Writing Brush in Chinese Character Calligraphy | Eng. Appl. of AI 17(6):631, 2004 | [DOI](https://doi.org/10.1016/j.engappai.2004.08.008) |
 | Carmona-Duarte và cộng sự. Temporal Evolution in Synthetic Handwriting | Pattern Recognition 68:233, 2017 | [DOI](https://doi.org/10.1016/j.patcog.2017.03.019), [arXiv](https://arxiv.org/abs/2401.15472) |
 
-## Đo tư thế bút bằng camera, khối ArUco nhiều mặt (liên quan `xu_ly_net_chu/core/do_the_but_tu_video`)
+---
+
+## 3. Đo tư thế bút bằng camera, khối ArUco nhiều mặt
+
+Liên quan: `1_xu_ly_anh/ma_nguon/giai_doan_1_do_tu_video`.
+
 | Bài | Nơi đăng | Đọc |
 |---|---|---|
 | García-Ruiz và cộng sự. Fiducial Objects: Custom Design and Evaluation | Sensors 23(24):9649, 2023 | [DOI](https://doi.org/10.3390/s23249649), [PDF](pdf/Garcia-Ruiz_2023_Fiducial_Objects.pdf) CC BY |
@@ -44,7 +61,12 @@
 | Munich, Perona. Visual Input for Pen-Based Computers | IEEE TPAMI 24(3):313, 2002 | [DOI](https://doi.org/10.1109/34.990134) |
 | Seok và cộng sự. Tracing Handwriting on Paper Document under Video Camera | ICFHR 2008 | tìm theo tên bài |
 
-## Giảm rung tay máy bằng LQR (liên quan `4_matlab_lqr_lqg`, `3_stm32_lqr_lqg`)
+---
+
+## 4. Giảm rung tay máy bằng LQR
+
+Liên quan: `3_lqg_moi`, `4_stm32`.
+
 | Bài | Nơi đăng | Đọc |
 |---|---|---|
 | Ozsoy, Sims, Ozturk. Investigation of an Actively Controlled Robot Arm for Vibration Suppression in Milling | EURODYN 2020, tr. 4577 | [DOI](https://doi.org/10.47964/1120.9372.19472) |

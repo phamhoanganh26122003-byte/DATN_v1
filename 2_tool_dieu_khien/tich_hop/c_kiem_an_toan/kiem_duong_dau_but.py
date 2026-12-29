@@ -1,4 +1,4 @@
-"""C25 (20/12/2026, Claude): đo lệch VỊ TRÍ + HƯỚNG đầu bút dọc quỹ đạo ĐÃ LẬP LỊCH (robot chạy thật),
+"""C25 (20/12/2026): đo lệch VỊ TRÍ + HƯỚNG đầu bút dọc quỹ đạo ĐÃ LẬP LỊCH (robot chạy thật),
 so với đường Descartes của QuyDao gốc (đoạn thẳng XYZ + quay đều slerp RPY giữa hai điểm).
 
 Khác `kiem_rpy_dau_but` (chỉ đúng TẠI các điểm QuyDao): ở đây kiểm cả các điểm lịch và điểm giữa hai điểm lịch
@@ -30,13 +30,14 @@ def _slerp_mang(Ra, Rb, f):
 
 
 def do_lech_duong(q_lich_deg, pd_lich, qd, *, chen_giua: int = 1, dung_sai_giao_mm: float = 0.05,
-                  tra_mang: bool = False) -> Dict[str, Any]:
+                  tra_mang: bool = False, theo_thu_tu: bool = False) -> Dict[str, Any]:
     """q_lich_deg (N,6) độ, pd_lich (N,) bool: quỹ đạo đã lập lịch (pha d2). qd: QuyDao gốc (xyz, rpy, but_xuong).
 
     Trả lệch vị trí max/p99 (mm), lệch hướng max/p99 (độ) khi bút xuống, ấn bút max (mm), nghiêng max (độ).
     chen_giua: số điểm nội suy khớp chèn giữa hai điểm lịch (như firmware nội suy).
     Mỗi điểm so với đoạn QuyDao bút xuống gần nhất (toàn cục); chỗ nét giao nhau, trong các đoạn cách nhau
     ≤ dung_sai_giao_mm thì lấy đoạn có hướng khớp nhất.
+    theo_thu_tu (C62): lịch đi hết đường một lượt từ đầu tới cuối nên chỉ tìm quanh đoạn vừa khớp; không nhầm sang nét khác đè lên cùng chỗ.
     """
     q = np.asarray(q_lich_deg, float); pd = np.asarray(pd_lich, bool)
     if chen_giua > 0 and len(q) > 1:
@@ -58,7 +59,18 @@ def do_lech_duong(q_lich_deg, pd_lich, qd, *, chen_giua: int = 1, dung_sai_giao_
     out: Dict[str, Any] = {"so_diem_kiem": int(len(q)), "so_diem_but_xuong": int(len(idx_pd))}
     if len(idx_pd):
         e_p = np.empty(len(idx_pd)); e_r = np.empty(len(idx_pd))
-        for s0 in range(0, len(idx_pd), 256):
+        if theo_thu_tu:
+            hien = 0
+            for n, i in enumerate(idx_pd):
+                a0, a1 = max(0, hien - 8), min(len(A), hien + 40)
+                rel = p[i] - A[a0:a1]
+                ff = np.clip(np.einsum("sj,sj->s", rel, D[a0:a1]) / L2[a0:a1], 0.0, 1.0)
+                dd = np.linalg.norm(ff[:, None] * D[a0:a1] - rel, axis=1)
+                j = int(np.argmin(dd + 3e-3 * np.arange(a1 - a0)))
+                hien = a0 + j
+                e_p[n] = dd[j]
+                e_r[n] = float(goc_lech_do(R[i][None], _slerp_mang(Ra_all[hien:hien + 1], Rb_all[hien:hien + 1], ff[j:j + 1]))[0])
+        for s0 in range(0, 0 if theo_thu_tu else len(idx_pd), 256):
             ii = idx_pd[s0:s0 + 256]
             rel = p[ii][:, None, :] - A[None]
             ff = np.clip(np.einsum("nsj,sj->ns", rel, D) / L2[None], 0.0, 1.0)

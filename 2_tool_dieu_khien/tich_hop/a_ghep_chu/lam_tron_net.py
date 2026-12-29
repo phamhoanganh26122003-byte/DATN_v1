@@ -1,4 +1,4 @@
-"""C53 (23/12/2026, Claude): làm tròn chuỗi tọa độ để tay máy không giật.
+"""C53 (23/12/2026): làm tròn chuỗi tọa độ để tay máy không giật.
 
 Quỹ đạo ghép chữ là các điểm cách nhau khoảng 1,2 mm nối bằng đoạn thẳng, trung bình đổi hướng 4–8° ở MỖI điểm và có
 10–24 góc trên 20° mỗi chữ. Mỗi góc bắt khớp đổi vận tốc đột ngột (hoặc hãm lại), lặp lại 10–30 lần/giây, đúng vùng rung của tay máy.

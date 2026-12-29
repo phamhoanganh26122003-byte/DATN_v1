@@ -46,7 +46,7 @@ def _thin(mask: np.ndarray) -> np.ndarray:
     try:
         return cv2.ximgproc.thinning(m, thinningType=cv2.ximgproc.THINNING_ZHANGSUEN) > 0
     except Exception:                                    # không có opencv-contrib: bản NumPy trong dự án
-        from .ink_stroke_extractor import zhang_suen_thinning
+        from ..dung_chung.ham_nho import zhang_suen_thinning
         return zhang_suen_thinning(m > 0) > 0
 
 

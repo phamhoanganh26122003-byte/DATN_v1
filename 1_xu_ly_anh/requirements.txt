@@ -1,4 +1,8 @@
+# Thư viện của phần xử lý ảnh. CHAY.cmd dùng chung Python của tool.
 numpy>=1.26
 scipy>=1.11
 opencv-python>=4.8
 openpyxl>=3.1
+matplotlib>=3.8
+# chỉ cần khi xử lý video mới (bước 1 tới 3)
+av>=12.0

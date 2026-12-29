@@ -1,6 +1,6 @@
 {
   "video_name": "video_chu_ô.MP4",
-  "source_path": "E:\\roll_p_y\\video_chu_ô.MP4",
+  "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_ô.MP4",
   "sha256": "814cd1381c84acef5b2aa2013530f8120efff56046c90e885fcf5962497b7c98",
   "width": 1920,
   "height": 1080,
@@ -12,8 +12,6 @@
   "evidence_time_base": "1/30000",
   "evidence_timestamp_s": 21.688333,
   "original_preserved": true,
-  "linked_runs": [
-    "outputs\\U00D4_O_e22a67\\mau_001\\run_20261204_115002_1aef"
-  ],
+  "linked_runs": [],
   "created_at": "2026-12-03T13:16:05.998888+07:00"
 }

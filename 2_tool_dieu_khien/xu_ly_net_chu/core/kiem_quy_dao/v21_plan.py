@@ -1,8 +1,8 @@
-"""Kiểm tra dữ liệu robot bằng ĐÚNG chuỗi v2_1 Realtime (chỉ đọc E:\\datn, không ghi bytecode vào đó):
+"""Kiểm tra dữ liệu robot bằng ĐÚNG chuỗi v2_1 Realtime (chỉ đọc, không ghi bytecode vào đó):
 XYZ/RPY -> chia lại bước mm (ô "Khoảng cách hai điểm d1") -> IK -> plan_auto_cycle (giới hạn firmware offline).
 
 V26_AG:
-- Cache module v2_1 (chỉ đọc, không ghi .pyc vào E:\\datn) và cache IK theo hash chính xác của mảng đầu vào.
+- Cache module v2_1 (chỉ đọc, không ghi .pyc) và cache IK theo hash chính xác của mảng đầu vào.
 - Sửa dứt điểm lỗi nút d1 ở bước 3/4 mm: ưu tiên kéo dài đoạn nhấc bút cuối theo phương +Z (< 1 bước, trên không)
   khi phần dư dò xuôi >= 2 mm; nếu điểm cuối không ở trên không thì xử lý đầy đủ nhánh dò ngược (remainder_end='đầu').
 - Làm đều độ khó các nút d1 chủ động (equalize_knots / shave_for_one_file) với biên cứng:
@@ -153,7 +153,7 @@ def _v21_source_sig(v21: Path) -> Tuple[Tuple[str, int, int], ...]:
 
 
 def _load_v21_bundle(v21_dir: Path | str, need_lich_xung: bool = False) -> Optional[Dict[str, Any]]:
-    """Read-only cached import of v2_1 modules without writing any bytecode to E:\\datn."""
+    """Read-only cached import of v2_1 modules without writing any bytecode."""
     v21 = Path(v21_dir)
     if not (v21 / "tinh_quy_dao.py").is_file() or not (v21 / "ho_tro" / "realtime.py").is_file():
         return None

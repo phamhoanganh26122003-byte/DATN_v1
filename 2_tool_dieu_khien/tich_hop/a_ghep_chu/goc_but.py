@@ -1,4 +1,4 @@
-"""C46 (23/12/2026, Claude): bút KHÔNG xoay tại chỗ — góc bút chỉ đổi trong lúc đang kéo nét.
+"""C46 (23/12/2026): bút KHÔNG xoay tại chỗ — góc bút chỉ đổi trong lúc đang kéo nét.
 
 Người dùng 23/12: "góc xoay của bút trên cánh tay robot khi chạy là cố định, hạn chế xoay bút tại chỗ, hoặc đồng thời kết hợp
 các đường tì xoay kéo như video, không được xoay tại chỗ".

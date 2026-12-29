@@ -1,4 +1,4 @@
-"""Bộ lập lịch KHÔNG giãn đều (TOPP-RA theo cung đường khớp) — Mốc 2b LENH_ANTIGRAVITY_07.
+"""Bộ lập lịch KHÔNG giãn đều (TOPP-RA theo cung đường khớp).
 
 Đặc tính:
 - Nằm sau cờ cấu hình `CHO_PHEP_LAP_LICH_KHONG_DEU = False` (mặc định TẮT).
@@ -42,9 +42,9 @@ from ..dung_chung.nguon_dong_hoc import chuan_hoa_nguon_datn, lay_thong_so_nguon
 from .pvt_q46 import chuyen_doi_va_kiem_pvt_q46
 from ..dung_chung.quy_dao import QuyDao
 
-# Cờ cấu hình mặc định TẮT theo đúng ràng buộc LENH_ANTIGRAVITY_07
+# Cờ cấu hình mặc định TẮT
 CHO_PHEP_LAP_LICH_KHONG_DEU: bool = False
-# Cờ di sản giới hạn 29 000 đoạn (Timer4 cũ) — mặc định TẮT theo LENH_ANTIGRAVITY_10
+# Cờ di sản giới hạn 29 000 đoạn (Timer4 cũ) — mặc định TẮT
 # vì firmware STM32H723 dùng hàng đợi vòng QUEUE_CAP=16 truyền dạng dòng chảy.
 GIOI_HAN_DOAN_CU: bool = False
 
@@ -981,6 +981,11 @@ def lap_lich_d2_khong_deu(
     }
 
 
+def _lap_lich_lien_mach(qd: QuyDao, sc: np.ndarray, rates: Sequence[float], accels: Sequence[float], dt_us: int, tc: Dict[str, Any]):
+    from .duong_lien_mach import lap_lich
+    return lap_lich(qd, sc, rates, accels, interval_us=dt_us, tc=tc)
+
+
 def lap_ke_hoach_khong_deu(
     qd: QuyDao,
     *,
@@ -1000,6 +1005,8 @@ def lap_ke_hoach_khong_deu(
     nguon_datn: Optional[str] = None,
     che_do_xuat: Optional[str] = None,
     loc_quy_dao: Optional[Dict[str, Any]] = None,
+    lien_mach: Optional[Dict[str, Any]] = None,
+    he_so_lap: float = 1.0,
 ) -> KeHoachChay:
     """Lập lịch KHÔNG giãn đều hoàn chỉnh (`d1 + d2_khong_deu + d3`), trả về `KeHoachChay`.
 
@@ -1008,7 +1015,7 @@ def lap_ke_hoach_khong_deu(
     """
     if not cho_phep_lap_lich_khong_deu(bat_co):
         raise RuntimeError(
-            "Lập lịch không giãn đều đang TẮT mặc định theo LENH_ANTIGRAVITY_07; "
+            "Lập lịch không giãn đều đang TẮT mặc định; "
             "truyền bat_co=True để chạy thử nghiệm."
         )
 
@@ -1180,19 +1187,22 @@ def lap_ke_hoach_khong_deu(
     dt_us_used = dt_us_req
     last_err: Optional[Exception] = None
     kwargs_qt = {"allow_above_hardware": True} if pvt_mode else {}
+    accels_lap = accels if he_so_lap >= 1.0 else tuple(int(a * he_so_lap) for a in accels)      # mức dùng để vẽ lịch; mọi cổng kiểm bên dưới vẫn theo accels
+
+    accels_home = tuple(max(1, int(a * float((lien_mach or {}).get("ty_le_gia_toc_home", 1.0)))) for a in accels_lap)      # đi và về HOME êm hơn (duong_lien_mach.CHAY_EM)
 
     for dt_try in cand_dt_us:
         try:
-            d1_pts, _ = traj._quintic_transition(home, q_d2[0], scales_eff, rates, accels, dt_try, **kwargs_qt)
+            d1_pts, _ = traj._quintic_transition(home, q_d2[0], scales_eff, rates, accels_home, dt_try, **kwargs_qt)
             max_pts_d2 = MAX_POINTS_LIMIT - len(d1_pts) - 50
             if auto_nang_dt and max_seg_eff > 0 and dt_try != cand_dt_us[-1]:
                 max_pts_d2 = min(max_pts_d2, max(100, max_seg_eff - len(d1_pts) - 40))
-            d2_pts, pd_d2, d2_info = lap_lich_d2_khong_deu(
+            d2_pts, pd_d2, d2_info = _lap_lich_lien_mach(qd_use, sc_arr, rates, accels_lap, dt_try, lien_mach) if lien_mach else lap_lich_d2_khong_deu(
                 q_d2,
                 pd_raw,
                 sc_arr,
                 rates,
-                accels,
+                accels_lap,
                 interval_us=dt_try,
                 max_points=max_pts_d2,
                 v_giay_max_mm_s=v_giay_max_mm_s,
@@ -1201,10 +1211,14 @@ def lap_ke_hoach_khong_deu(
                 mods=mods,
                 pvt_mode=pvt_mode,
             )
-            d3_pts, _ = traj._quintic_transition(q_d2[-1], home, scales_eff, rates, accels, dt_try, **kwargs_qt)
+            d3_pts, _ = traj._quintic_transition(q_d2[-1], home, scales_eff, rates, accels_home, dt_try, **kwargs_qt)
 
             d1_arr = np.asarray(d1_pts, dtype=np.float64)
             d3_arr = np.asarray(d3_pts, dtype=np.float64)
+            if pvt_mode and not (loc_quy_dao and loc_quy_dao.get("bat")):      # có lọc thì loc() đặt d1, d3 sau khi lọc
+                from .loc_quy_dao import keo_doan_noi, tuy_chon
+
+                d1_arr, d3_arr = (keo_doan_noi(z, float(dt_try) * 1e-6, tuy_chon()["d1_d3_s"]) for z in (d1_arr, d3_arr))
             off1 = float(d1_arr[-1, 0])
             off2 = off1 + float(d2_pts[-1, 0])
             d2_shift = d2_pts[1:].copy()
@@ -1263,7 +1277,7 @@ def lap_ke_hoach_khong_deu(
         from .loc_quy_dao import LECH_NET_MAX_MM, do_lech_net, loc
 
         try:
-            moi = loc(points_goc, but_xuong_planned, phase_points, float(dt_us_used) * 1e-6, loc_quy_dao)
+            moi = loc(points_goc, but_xuong_planned, phase_points, float(dt_us_used) * 1e-6, loc_quy_dao, tran=(np.asarray(rates, float) / pulses_eff, np.asarray(accels_lap, float) / pulses_eff))
             lech = do_lech_net(points_goc, but_xuong_planned, moi["points_but"], moi["but_xuong"], dh_thuan.fk_batch)
             info["loc_quy_dao"] = {**moi["info"], **lech}
             if lech["lech_net_max_mm"] > LECH_NET_MAX_MM:
@@ -1272,6 +1286,8 @@ def lap_ke_hoach_khong_deu(
             else:
                 points_goc, points_but, but_xuong_planned = moi["points"], moi["points_but"], moi["but_xuong"]
                 phase_points, phase_durations_s = moi["phase_points"], moi["phase_durations_s"]
+                if moi["info"].get("dai_hon_muc"):
+                    warnings.append(f"Đi vào {phase_durations_s[0]:.2f} giây, về HOME {phase_durations_s[2]:.2f} giây, lâu hơn mức cố định vì v/s, v/s² đang đặt không cho nhanh hơn.")
                 info["optimized_durations"], info["phase_points"] = phase_durations_s, phase_points
         except Exception as exc:
             info["loc_quy_dao"] = {"bat": False, "loi": f"{type(exc).__name__}: {exc}"}

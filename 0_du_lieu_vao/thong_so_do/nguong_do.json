@@ -1,0 +1,30 @@
+{
+  "_giai_thich": {
+    "session_focal_from_sheet": "tính lại tiêu cự từng video từ bốn góc tờ A4, vì ống kính zoom",
+    "sheet_size_mm": "khổ giấy A4",
+    "focal_reference_by_exif": "tiêu cự đối chiếu theo số zoom ghi trong file video",
+    "v41_tu_the": "cách làm mượt thử nghiệm, tắt"
+  },
+  "session_focal_from_sheet": true,
+  "sheet_size_mm": [
+    210.0,
+    297.0
+  ],
+  "v41_tu_the": false,
+  "focal_reference_by_exif": {
+    "18.0": {
+      "fx": 1600.92,
+      "method": "median of strictly accepted sheet fits (corner RMS <= 1.5 px, EXIF PASS)",
+      "videos": {
+        "video_chu_a": 1603.36,
+        "video_chu_v": 1589.02,
+        "video_chu_x": 1594.03,
+        "video_chu_y": 1600.92,
+        "video_chu_ô": 1610.14
+      },
+      "spread_pct": 1.32,
+      "date": "2026-12-04",
+      "status": "PROVISIONAL"
+    }
+  }
+}

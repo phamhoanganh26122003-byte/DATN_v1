@@ -1,5 +1,5 @@
-"""Sinh header C `lqg_rung_khau_v461.h` cho STM32 từ thiết kế C26 (đo góc + vận tốc encoder). 20/12 Claude.
-python -m tich_hop.d_lqr_lqg.xuat_lqg_rung_khau [thu_muc_ra]      (mặc định 3_stm32_lqr_lqg/Core/Inc)
+"""Sinh header C `lqg_rung_khau_v461.h` cho STM32 từ thiết kế C26 (đo góc + vận tốc encoder). 20/12.
+python -m tich_hop.d_lqr_lqg.xuat_lqg_rung_khau [thu_muc_ra]      (mặc định 4_stm32/firmware_stm32_khu_gon/Core/Inc)
 
 Tận dụng cấu trúc thưa: hàng 0..23 của A không phụ thuộc q_đc_trước (cột 30..35 = 0) và K cũng vậy (kiểm assert),
 nên chỉ xuất AA[24][30], K[6][30]; L đủ [36][12]."""
@@ -116,6 +116,8 @@ def xuat(ra=None, **tk):
          "    float toc_do_rung[6];    /* toc do khau j (rad/s) = xh[18+j] + xe[18+j] */",
          "    float xoan[6];           /* xoan truyen dong khau j (rad) */",
          "    int32_t hold[6];",
+         "    float ms_z[6], ms_v[LQGRK_N_VONG][6];   /* C83: trang thai ma sat dao chieu -1..1 va bo dem tre cua no */",
+         "    int32_t ms_x[6];",
          "} lqgrk_state_t;",
          "/* C57: bo khu gon. He so a, b giu lai giua cac lan chay; quen khi SET GOC (moc xung doi thi pha gon doi) */",
          "typedef struct {",
@@ -129,6 +131,9 @@ def xuat(ra=None, **tk):
          "void lqgrk_dat_vi_tri(const int32_t xung[6]);   /* vi tri lenh tuyet doi (xung, chua ke phan bu); goi truoc capnhat */",
          "/* C28: 1 = LQG (Kalman hieu chinh bang goc + van toc encoder, che do 3); 0 = LQR (trang thai du bao tu mo hinh, che do 1) */",
          "extern uint8_t lqgrk_hieu_chinh;",
+         "/* C83 (26/12): 1 = LQG (che do 4). Phan LQR da tinh truoc tren may tinh cho CA BAI (LQR nhin truoc, lq_nhin_truoc.py) va nam san trong duong lenh,",
+         " * nen o day khong tinh lai -K*x va K_tau*tau; con Kalman tu encoder: u = -G*(lech + TRE*van toc lech), cong phan khu gon khop 1, 4, 5. */",
+         "extern uint8_t lqgrk_duong_da_bu;",
          "void lqgrk_reset(lqgrk_state_t *s);",
          "void lqgrk_dat_tham_chieu(lqgrk_state_t *s, const float dq_ref[6]);   /* goi truoc capnhat, moi 1 ms */",
          "void lqgrk_capnhat(lqgrk_state_t *s, const float yq[6], const float yw[6], const float tau[6], int32_t hold_out[6]);",

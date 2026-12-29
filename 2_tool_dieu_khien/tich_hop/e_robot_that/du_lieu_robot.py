@@ -1,4 +1,4 @@
-"""Kênh LQR/LQG ↔ STM32 qua Bảng STM32 đầy đủ (realtime.py v461) + ghi / phân tích dữ liệu robot thật. C29, 21/12/2026, Claude.
+"""Kênh LQR/LQG ↔ STM32 qua Bảng STM32 đầy đủ (realtime.py v461) + ghi / phân tích dữ liệu robot thật. C29, 21/12/2026.
 
 Người dùng 21/12: "đồng nhất code bên tool điều khiển và code LQR/LQG lúc nhúng xuống STM32; sau khi nhúng có thể điều
 khiển giảm rung cánh tay, lấy dữ liệu về, và điều khiển cánh tay trên giao diện tool sau khi kết nối COM."
@@ -10,7 +10,7 @@ Thiết kế (một cổng COM, một chủ = Bảng STM32 v461 đã chạy robo
   khung lạ, không tăng đếm lỗi). Đồng thời chép STATUS của bảng (encoder/lệnh 100 Hz) vào file ghi.
 - Tool gửi 0x30 [chế độ, apply, 1 = bật khung 0x97] và 0x31 qua `link.send` của bảng.
 - Mã thiết kế: firmware gửi LQGRK_DESIGN_ID trong mỗi khung 0x97; tool tính lại từ header
-  `3_stm32_lqr_lqg/Core/Inc/lqg_rung_khau_v461.h` (cùng file đã build ảnh nạp) → báo KHỚP / KHÔNG KHỚP.
+  `4_stm32/firmware_stm32_khu_gon/Core/Inc/lqg_rung_khau_v461.h` (cùng file đã build ảnh nạp) → báo KHỚP / KHÔNG KHỚP.
 
 Khung 0x97 (120 byte, little-endian): [0..3] tick mẫu đầu u32 · [4] chế độ · [5] apply · [6] số mẫu n (=7) ·
 [7] cờ (b0 mất mẫu, b1 đang phát PVT, b2 vòng kín đã ngắt, b3 LQR mô hình) · [8..11] mã thiết kế u32 ·
@@ -42,9 +42,10 @@ ROBOT_GET_DISCONNECT_POSE, ROBOT_DISCONNECT_POSE = 0x2D, 0x95   # C48: góc STM3
 ROBOT_CTRL_MODE, ROBOT_CTRL_STATUS, ROBOT_CTRL_STATUS_REPLY, ROBOT_CTRL_TLM = 0x30, 0x31, 0x96, 0x97
 TLM_LEN = 120
 TLM_N = 7
-TEN_CHE_DO = {0: "KHÔNG", 1: "LQR", 2: "LQG v461 cũ", 3: "LQG"}
+TEN_CHE_DO = {0: "KHÔNG", 1: "LQR", 2: "LQG v461 cũ", 3: "LQG cũ", 4: "LQG"}      # 3: bản trước 26/12; 4: LQR nhìn trước cả bài + Kalman
 FS_TLM = 1000.0
 DAI_RUNG_HZ = (5.0, 40.0)
+DO_MOI_MRAD = 180.0 / np.pi / 1e3          # C74 (25/12): mọi biểu đồ và bảng góc hiện bằng độ; khóa *_mrad trong kết quả giữ nguyên để đọc lại file cũ
 
 
 # ---------------------------------------------------------------- khung
@@ -75,6 +76,9 @@ def giai_ma_0x97(p: bytes) -> Dict[str, Any]:
     rung = list(struct.unpack_from("<6h", p, 108))
     return {"tick": tick, "mode": mode, "apply": apply, "n": n, "co": co, "mat_mau": bool(co & 1), "dang_phat": bool(co & 2),
             "da_ngat": bool(co & 4), "da_ve_lqr": bool(co & 16), "ma_thiet_ke": ma, "e": e, "hold": hold, "rung_urad": rung}
+
+
+SO_HIEU_LQG = 2912      # LQGL_SO_HIEU trong lqg_phan_lech_v461.h: STM32 báo ở ô rung khớp 6 của khung 0x97 khi bộ LQG phần lệch đang chạy
 
 
 def dong_goi_0x97(tick, mode, apply, e, hold=(0,) * 6, rung_urad=(0,) * 6, co=0, ma=0) -> bytes:
@@ -294,8 +298,8 @@ class KenhLqg:
     def gui_che_do(self, mode: int, ap_dung: int = 0, *, du_lieu: bool = True, cho_phep_ap_dung: bool = False,
                    cho_s: float = 0.6) -> Dict[str, Any]:
         mode, ap_dung = int(mode), int(ap_dung)
-        if mode not in (0, 1, 3) or ap_dung not in (0, 1):
-            raise ValueError("Chế độ phải là 0 KHÔNG, 1 LQR hoặc 3 LQG; apply 0/1")
+        if mode not in (0, 1, 3, 4) or ap_dung not in (0, 1):
+            raise ValueError("Chế độ phải là 0 KHÔNG, 1 LQR, 4 LQG hoặc 3 LQG cũ; apply 0/1")
         if ap_dung and (mode == 0 or not cho_phep_ap_dung):
             raise ValueError("apply=1 (vòng kín) chỉ khi firmware báo cho phép vòng kín (đọc 0x96 trước) và chế độ ≠ 0")
         payload = bytes([mode, ap_dung, 1]) if du_lieu and self.co_tlm is not False else bytes([mode, ap_dung])
@@ -429,14 +433,19 @@ def _bandpass(x: np.ndarray, fs: float) -> np.ndarray:
 
 
 LECH_HONG_BUOC = (325, 941, 1323, 554, 371, 65)   # C43: = CTRL_INJ_ERR_TRIP của firmware; vượt mức này encoder không còn theo lệnh
-NHAY_MOC_BUOC = 100       # 1 ms: robot nhanh nhất ~56 bước (13,9 vòng/s × 4000); lớn hơn là STM32 lấy lại mốc
+NHAY_MOC_BUOC = 100       # 1 ms: robot nhanh nhất ~56 bước (13,9 vòng/s × 4000)
+
+
+def _cho_lay_lai_moc(e: np.ndarray) -> np.ndarray:
+    """C75 (25/12): STM32 lấy lại mốc thì sai số của CẢ 6 khớp về 0 cùng một mẫu. Bản trước coi mọi bước nhảy trên 100 xung là lấy lại mốc
+    nên xóa mất cả lần khớp trượt thật (khớp 2 tụt 24/12 16:36–16:39). Nhảy mà không về 0 là số đo thật: giữ nguyên."""
+    return np.flatnonzero((np.abs(np.diff(e, axis=0)).max(axis=1) > NHAY_MOC_BUOC) & (np.abs(e[1:]).max(axis=1) <= 5))
 
 
 def _bo_nhay_moc(e: np.ndarray, dq: np.ndarray) -> np.ndarray:
     """C41: STM32 lấy lại mốc giữa file (Gửi chế độ, STOP) làm sai số nhảy một nấc, không phải rung → nối liền lại."""
     d = np.diff(e, axis=0)
-    k = np.flatnonzero(np.abs(d).max(axis=1) > NHAY_MOC_BUOC)      # mốc đổi cho cả 6 khớp cùng một mẫu
-    d[k] = 0.0
+    d[_cho_lay_lai_moc(e)] = 0.0
     x = np.vstack([np.zeros((1, e.shape[1])), np.cumsum(d, axis=0)])
     return (x - np.median(x[:min(len(x), 200)], axis=0)) * dq[None, :]
 
@@ -477,25 +486,14 @@ def _goc_mong_muon(st: List[Dict[str, Any]], doan: Dict[str, Any], dq: np.ndarra
     return np.stack([np.interp(tm, t[g], x[g, j]) for j in range(6)], axis=1) * dq
 
 
-def _jacobian_dau_but(q: np.ndarray, h: float = 1e-6) -> np.ndarray:
+def _jacobian_dau_but(q: np.ndarray, h: float = 1e-6, d_mm: Optional[Sequence[float]] = None) -> np.ndarray:
     """J (N,3,6), mm/rad = µm/mrad: đạo hàm vị trí đầu bút theo từng góc khớp."""
     from ..dung_chung.chuan_he_truc import fk_dau_but
     J = np.empty((len(q), 3, 6))
     for j in range(6):
         d = np.zeros(6); d[j] = h
-        J[:, :, j] = (fk_dau_but(q + d)[1] - fk_dau_but(q - d)[1]) / (2 * h)
+        J[:, :, j] = (fk_dau_but(q + d, d_mm=d_mm)[1] - fk_dau_but(q - d, d_mm=d_mm)[1]) / (2 * h)
     return J
-
-
-def _nen_encoder(q_mm: np.ndarray, e: np.ndarray, dq: np.ndarray, lan: int = 12) -> np.ndarray:
-    """Rung giả (rad RMS) do encoder chỉ đếm số nguyên: cho khớp đi êm tuyệt đối theo góc mong muốn + phần sai lệch chậm (< 5 Hz), làm tròn
-    như bộ đếm thật rồi đo bằng đúng bộ lọc này. Số đo không lớn hơn hẳn nền thì chưa nói được gì."""
-    from scipy.signal import butter, sosfiltfilt
-    x = q_mm / dq
-    cham = sosfiltfilt(butter(4, DAI_RUNG_HZ[0], "lowpass", fs=FS_TLM, output="sos"), e, axis=0)
-    goc, rng = _rms(_bandpass(cham * dq, FS_TLM)), np.random.default_rng(0)
-    v = np.mean([_rms(_bandpass((np.floor(x + cham + rng.random(6)) - np.round(x)) * dq, FS_TLM)) ** 2 for _ in range(lan)], axis=0)
-    return np.sqrt(np.maximum(v - goc ** 2, 0.0))
 
 
 def phan_tich_log(path: Path, dq_step: Optional[Sequence[float]] = None) -> Dict[str, Any]:
@@ -514,27 +512,32 @@ def phan_tich_log(path: Path, dq_step: Optional[Sequence[float]] = None) -> Dict
         doan = _doan_lien(L["tlm"])
         T, ticks, e, chay = doan["T"], doan["tick"], doan["e"], doan["chay"]
         rung = np.asarray([r["rung_urad"] for r in T], float) * 1e-6
+        lqg_moi = 4 in modes and float(np.mean(np.abs(rung[:, 5] * 1e6 - SO_HIEU_LQG) <= 2)) > 0.5
+        if lqg_moi:                                               # C105: bộ LQG phần lệch mượn các ô này để báo số hiệu của nó, không phải rung khâu
+            rung = np.zeros_like(rung)
         q = e * dq[None, :]
         q = q - np.median(q[:min(len(q), 200)], axis=0)
-        q = _bo_nhay_moc(e, dq) if len(e) > 1 and np.abs(np.diff(e, axis=0)).max() > NHAY_MOC_BUOC else q
+        moc = len(e) > 1 and len(_cho_lay_lai_moc(e)) > 0
+        q = _bo_nhay_moc(e, dq) if moc else q
         f = _bandpass(q, FS_TLM)
         m = chay if chay.sum() > 200 else np.ones(len(chay), bool)
         rms = _rms(f[m]) if m.any() else np.zeros(6)
         v = np.gradient(f, 1.0 / FS_TLM, axis=0)                  # vận tốc rung = đạo hàm góc rung ĐÃ lọc; ở 40 Hz sai phân giữa chỉ hụt 1 %
         q_mm = _goc_mong_muon(L["status"], doan, dq)
         if q_mm is not None:
-            J = _jacobian_dau_but(q_mm)
+            d_mm = (134.0, 0.0, 0.0, 373.0, 0.0, float(L["meta"].get("d6_mm", 258.0)))      # chiều dài bút của chính lần chạy đó; log cũ không ghi thì là 258
+            J = _jacobian_dau_but(q_mm, d_mm=d_mm)
             dp = np.einsum("nij,nj->ni", J, f) * 1e3              # µm: δp = J(q)·δq
             from ..dung_chung.chuan_he_truc import fk_dau_but
-            cao = fk_dau_but(q_mm)[1][:, 2]
+            cao = fk_dau_but(q_mm, d_mm=d_mm)[1][:, 2]
             viet = m & (cao < cao[m].min() + 10.0)                # lúc bút ở sát giấy (thấp hơn điểm thấp nhất + 10 mm)
-            kq.update(rung_dau_but_um=float(np.sqrt(np.mean(np.sum(dp[m] ** 2, axis=1)))),
+            kq.update(d6_mm=d_mm[5], rung_dau_but_um=float(np.sqrt(np.mean(np.sum(dp[m] ** 2, axis=1)))),
                       rung_dau_but_viet_um=float(np.sqrt(np.mean(np.sum(dp[viet] ** 2, axis=1)))), _viet=viet,
                       dau_but_tung_khop_um=(np.sqrt(np.mean(np.sum((J * f[:, None, :])[m] ** 2, axis=1), axis=0)) * 1e3).tolist(),
-                      nen_enc_mrad=(_nen_encoder(q_mm[m], (q / dq)[m], dq) * 1e3).tolist(), _dp=dp, _dp_tho=np.einsum("nij,nj->ni", J, q) * 1e3, _q_mm=q_mm)
+                      _dp=dp, _dp_tho=np.einsum("nij,nj->ni", J, q) * 1e3, _q_mm=q_mm)
         kq.update(nguon="0x97 1 kHz", fs=FS_TLM, so_mau=int(len(e)), so_mau_chay=int(m.sum()), dut_quang=doan["dut"],
                   mat_mau=doan["thieu"], che_do=modes, van_toc_rung_mrad_s=(_rms(v[m]) * 1e3).tolist(), _v=v, ten_che_do=" / ".join(TEN_CHE_DO.get(x, str(x)) for x in modes),
-                  ma_fw=sorted({int(r["ma_thiet_ke"]) for r in T}),
+                  ma_fw=sorted({int(r["ma_thiet_ke"]) for r in T}), so_hieu_lqg=SO_HIEU_LQG if lqg_moi else None,
                   rung_enc_mrad=(rms * 1e3).tolist(), rung_enc_tong_mrad=float(np.linalg.norm(rms[:5]) * 1e3),
                   e_max_buoc=np.max(np.abs(e), axis=0).astype(int).tolist(), ngat=bool(any(r["da_ngat"] for r in T)),
                   ve_lqr=bool(any(r.get("da_ve_lqr") for r in T)),   # C53
@@ -542,7 +545,7 @@ def phan_tich_log(path: Path, dq_step: Optional[Sequence[float]] = None) -> Dict
                   co_bu=bool(any(r["apply"] for r in T)),
                   khop_hong=[j + 1 for j in range(6) if np.abs(q[m, j]).max() / dq[j] > LECH_HONG_BUOC[j]
                              or np.abs(e[m, j]).max() >= 32767],          # bão hòa: rung hiện 0 là giả
-                  _t=ticks / FS_TLM, _f=f, _chay=chay, _q=q, _e=e, _dq=dq, _nhay_moc=bool(len(e) > 1 and np.abs(np.diff(e, axis=0)).max() > NHAY_MOC_BUOC),
+                  _t=ticks / FS_TLM, _f=f, _chay=chay, _q=q, _e=e, _dq=dq, _nhay_moc=bool(moc),
                   _t_bu=np.asarray([r["tick"] for r in T], float) / FS_TLM, _bu=np.asarray([r["hold"] for r in T], float),
                   _t_ngat=next((r["tick"] / FS_TLM for r in T if r["da_ngat"]), None))
     elif len(L["status"]) > 64:
@@ -592,55 +595,61 @@ def so_sanh_log(paths: Sequence[Path], dq_step=None) -> List[Dict[str, Any]]:
     for r in rows:
         if b is None or b is r or r["khop_hong"] or b["khop_hong"]:      # C43: encoder hỏng thì không có % nào đúng
             r["giam_%"] = r["giam_goc_%"] = 0.0 if b is r else None
-            r["giam_ktc"] = None
+            r["giam_ktc"] = r["giam_goc_ktc"] = None
             r["giam_khop_%"] = [0.0] * 6 if b is r else [None] * 6
             continue
         r["giam_%"] = 100.0 * (1.0 - r[khoa] / b[khoa]) if b[khoa] > 0 else None
         r["giam_goc_%"] = 100.0 * (1.0 - r["rung_enc_tong_mrad"] / b["rung_enc_tong_mrad"]) if b["rung_enc_tong_mrad"] > 0 else None
         xa, xb = ((o["_dp"] if db else o["_f"][:, :5])[np.asarray(o["_chay"], bool)] for o in (b, r))
         r["giam_ktc"] = _khoang_tin_cay(xa, xb, r["fs"]) if b[khoa] > 0 and r["fs"] == b["fs"] else None
+        ga, gb = (o["_f"][:, :5][np.asarray(o["_chay"], bool)] for o in (b, r))
+        r["giam_goc_ktc"] = _khoang_tin_cay(ga, gb, r["fs"]) if b["rung_enc_tong_mrad"] > 0 and r["fs"] == b["fs"] else None
         r["giam_khop_%"] = [100.0 * (1.0 - a / c) if c > 0 else None for a, c in zip(r["rung_enc_mrad"], b["rung_enc_mrad"])]
     return rows
 
 
 def ve_mot_lan(fig: Any, r: Dict[str, Any], khop: Optional[int] = None) -> None:
-    """Vẽ một lần chạy vào `fig`: sai lệch bám, rung 5–40 Hz, phổ, xung bù. khop = 0..5 hoặc None (mọi khớp có động)."""
+    """Vẽ một lần chạy vào `fig`: sai lệch bám, rung 5–40 Hz, phổ, góc bù. Mọi trục góc là độ. khop = 0..5 hoặc None (mọi khớp có động)."""
     from scipy.signal import welch
     fig.clear()
-    t, f, q = np.asarray(r["_t"], float), r["_f"] * 1e3, r["_q"] * 1e3
+    t, f, q = np.asarray(r["_t"], float), np.degrees(r["_f"]), np.degrees(r["_q"])
+    dq_do = np.degrees(r["_dq"]) if r.get("_dq") is not None else np.ones(6)
     chay = np.asarray(r["_chay"], bool)
     i = np.flatnonzero(chay)
     a, b = (max(0, i[0] - int(0.3 * r["fs"])), min(len(t), i[-1] + int(0.8 * r["fs"]))) if len(i) else (0, len(t))
     tt = t - (t[i[0]] if len(i) else t[0])
     ks = [khop] if khop is not None else [j for j in range(6) if np.ptp(q[a:b, j]) > 0] or list(range(6))
+    bo_j6 = khop is None and len(ks) > 1 and 5 in ks          # C74: 1 xung J6 = 0,09° nên J6 che hết năm khớp kia; muốn xem thì chọn riêng J6
+    ks = [j for j in ks if j != 5] if bo_j6 else ks
     mau = ("#1d4ed8", "#dc2626", "#16a34a", "#d97706", "#7c3aed", "#475569")
     ax = fig.subplots(2, 2)
     hi = min(100.0, 0.45 * r["fs"])
     for j in ks:
         kw = dict(color=mau[j], lw=0.9, label=f"J{j + 1}")
         ax[0, 0].plot(tt[a:b], q[a:b, j], **kw)
-        ax[0, 1].plot(tt[a:b], f[a:b, j], **{**kw, "label": f"J{j + 1}: {r['rung_enc_mrad'][j]:.3f} mrad RMS"})
+        ax[0, 1].plot(tt[a:b], f[a:b, j], **{**kw, "label": f"J{j + 1}: {r['rung_enc_mrad'][j] * DO_MOI_MRAD:.4f}° RMS"})
         x = q[a:b, j][chay[a:b]]
         if len(x) >= 64:
             ff, P = welch(x - x.mean(), fs=r["fs"], nperseg=min(1024, len(x)), detrend="linear")
             m = (ff >= 2) & (ff <= hi)
             ax[1, 0].plot(ff[m], np.sqrt(P[m]), **kw)
         if r.get("_bu") is not None and len(r["_bu"]):
-            ax[1, 1].step(np.asarray(r["_t_bu"]) - (t[i[0]] if len(i) else t[0]), r["_bu"][:, j], where="post", **kw)
-    ax[0, 0].set(title="Góc thực tế − góc mong muốn", xlabel="t (s)", ylabel="mrad")
-    ax[0, 1].set(title=f"Rung {DAI_RUNG_HZ[0]:g}–{DAI_RUNG_HZ[1]:g} Hz đo bằng encoder", xlabel="t (s)", ylabel="mrad")
-    ax[1, 0].set(title="Phổ rung khi robot đang chạy", xlabel="tần số (Hz)", ylabel="mrad/√Hz")
+            ax[1, 1].step(np.asarray(r["_t_bu"]) - (t[i[0]] if len(i) else t[0]), r["_bu"][:, j] * dq_do[j], where="post", **kw)
+    ax[0, 0].set(title="Góc thực tế − góc mong muốn", xlabel="t (s)", ylabel="độ")
+    ax[0, 1].set(title=f"Rung {DAI_RUNG_HZ[0]:g}–{DAI_RUNG_HZ[1]:g} Hz đo bằng encoder", xlabel="t (s)", ylabel="độ")
+    ax[1, 0].set(title="Phổ rung khi robot đang chạy", xlabel="tần số (Hz)", ylabel="độ/√Hz")
     bu, t0, tn = r.get("co_bu"), (t[i[0]] if len(i) else t[0]), r.get("_t_ngat")
     if tn is not None:                                   # C43: sau khi tự ngắt, STM32 vẫn tính nhưng không phát xung bù nữa
         ax[1, 1].axvline(tn - t0, color="k", ls="--", lw=1.2)
-    ax[1, 1].set(title=f"Xung bù STM32 tính; TỰ NGẮT lúc {tn - t0:.2f} s, sau đó KHÔNG phát ra động cơ" if tn is not None and bu else
-                 "Xung bù LQR/LQG " + ("đã đưa vào động cơ" if bu else "STM32 tính, KHÔNG đưa vào động cơ" if bu is False else "(không có dữ liệu)"),
-                 xlabel="t (s)", ylabel="bước")
+    ax[1, 1].set(title=f"Góc bù STM32 tính; TỰ NGẮT lúc {tn - t0:.2f} s, sau đó KHÔNG phát ra động cơ" if tn is not None and bu else
+                 "Góc bù LQR/LQG " + ("đã đưa vào động cơ" if bu else "STM32 tính, KHÔNG đưa vào động cơ" if bu is False else "(không có dữ liệu)"),
+                 xlabel="t (s)", ylabel="độ")
     ax[1, 1].set_xlim(ax[0, 0].get_xlim())
     for o in ax.flat:
         o.grid(alpha=0.3)
         if o.get_legend_handles_labels()[0]:
             o.legend(fontsize=8, loc="upper right")
+    fig.suptitle("J6 không vẽ chung (1 xung đã là 0.09°): chọn khớp J6 để xem riêng" if bo_j6 else "", fontsize=9, x=0.01, ha="left", color="#475569")
     fig.tight_layout()
 
 
@@ -650,15 +659,17 @@ def ve_so_sanh(rows: Sequence[Dict[str, Any]], out_png: Path) -> Path:
 
 
 def bang_chu(rows: Sequence[Dict[str, Any]]) -> str:
-    """Bảng markdown. Giảm % tính theo đầu bút khi mọi file đều có STATUS, nếu không thì theo góc J1–J5."""
+    """Bảng markdown, góc bằng độ. Có đủ STATUS thì kèm rung quy ra đầu bút (µm)."""
     db = bool(rows) and all(r.get("rung_dau_but_um") is not None for r in rows)
-    L = ["| Lần chạy | Chế độ | " + ("Rung đầu bút (µm) | " if db else "") + "Giảm % | Khoảng tin cậy 95 % | Góc rung J1–J5 (mrad) | Vận tốc rung J1–J5 (mrad/s) | Mẫu chạy | Mẫu thiếu | Mã hệ số |"]
+    L = ["| Lần chạy | Chế độ | Rung góc J1–J5 (độ) | Giảm % | Khoảng tin cậy 95 % | " + ("Quy ra đầu bút (µm) | Đầu bút giảm % | " if db else "")
+         + "Góc rung từng khớp J1–J5 (độ) | Vận tốc rung J1–J5 (độ/s) | Mẫu chạy | Mẫu thiếu | Mã hệ số |"]
     L.append("|---" * (L[0].count("|") - 1) + "|")
+    pt = lambda g: "—" if g is None else f"{g:.1f}"
     for r in rows:
-        g, k = r.get("giam_%"), r.get("giam_ktc")
+        k = r.get("giam_goc_ktc")
         km = {True: "KHỚP", False: "KHÔNG KHỚP", None: "—"}[r["khop_ma"]]
-        L.append(f"| {Path(r['file']).name} | {r['ten_che_do']} | " + (f"{r['rung_dau_but_um']:.1f} | " if db else "")
-                 + f"{'—' if g is None else f'{g:.1f}'} | {'—' if k is None else f'{k[0]:.0f} đến {k[1]:.0f}'} | "
-                 + " / ".join(f"{x:.3f}" for x in r["rung_enc_mrad"][:5]) + " | " + " / ".join(f"{x:.2f}" for x in r["van_toc_rung_mrad_s"][:5])
+        L.append(f"| {Path(r['file']).name} | {r['ten_che_do']} | {r['rung_enc_tong_mrad'] * DO_MOI_MRAD:.5f} | {pt(r.get('giam_goc_%'))} | "
+                 + f"{'—' if k is None else f'{k[0]:.0f} đến {k[1]:.0f}'} | " + (f"{r['rung_dau_but_um']:.1f} | {pt(r.get('giam_%'))} | " if db else "")
+                 + " / ".join(f"{x * DO_MOI_MRAD:.5f}" for x in r["rung_enc_mrad"][:5]) + " | " + " / ".join(f"{x * DO_MOI_MRAD:.3f}" for x in r["van_toc_rung_mrad_s"][:5])
                  + f" | {r['so_mau_chay']} | {r['mat_mau']} | {km} |")
     return "\n".join(L)

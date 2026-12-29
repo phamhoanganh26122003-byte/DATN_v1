@@ -1,6 +1,6 @@
 """V40-B V3 — ĐƯỜNG ĐI TRỰC TIẾP TỪ NÉT MẪU ĐÃ ĐĂNG KÝ CHIẾU VÀO TRỤC GIỮA (MEDIAL AXIS) MỰC THẬT.
 
-Nguyên tắc V40 (LENH_V40_CHAY_LAI_TOAN_BO_20261209.md & LENH_V40_B_20261210.md):
+Nguyên tắc V40 (09-10/12/2026):
 1. Đường tâm = nét mẫu đã đăng ký (ICP + RBF từng nét), hút mượt vào trục giữa thật (Medial Axis S_paper
    cùng hướng tiếp tuyến + center_in_section, kẹp chặt trong mặt nạ mực thật không dilate).
 2. Vòng kín đơn thuần (O, vòng Ơ/Ô): đi trọn vòng trục giữa theo đúng điểm đặt bút gần đầu mẫu nhất và đúng
@@ -1096,7 +1096,7 @@ def build_v40_direct_strokes(
 
 
 def count_tiny_loops_exact(P: np.ndarray, W: np.ndarray, ref_pts: Optional[np.ndarray] = None) -> int:
-    """Exact parity with audit_v40._detect_tiny_loops: count abnormal tiny loops not present in reference."""
+    """Count abnormal tiny loops not present in reference."""
     P = np.asarray(P, float)
     W = np.asarray(W, float)
     if len(P) < 8:

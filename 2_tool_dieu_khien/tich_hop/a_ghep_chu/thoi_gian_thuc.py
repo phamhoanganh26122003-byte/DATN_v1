@@ -1,4 +1,4 @@
-"""Chuoi toa do dau but THEO THOI GIAN THUC (luoi 10 ms) + kiem tu the khau cuoi. 20/12/2026, Claude.
+"""Chuoi toa do dau but THEO THOI GIAN THUC (luoi 10 ms) + kiem tu the khau cuoi. 20/12/2026.
 
 Yeu cau nguoi dung 20/12 09:59: toa do XYZ + roll/pitch/yaw khi xu ly phai trung toa do va chieu huong khau cuoi
 dau but; xuat bo Excel 34 chu theo thoi gian thuc lam du lieu thay du lieu cu.

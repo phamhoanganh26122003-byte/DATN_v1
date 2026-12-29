@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """V29 V1 — Phiếu kiểm khả thi chạy robot thật (KHA_THI) dùng chuỗi v2_1 ở chế độ CHỈ ĐỌC.
 
-Không sửa E:\\datn, không ghi .pyc vào E:\\datn (luôn giữ sys.dont_write_bytecode = True).
+Không sửa, không ghi .pyc vào phần mềm robot (luôn giữ sys.dont_write_bytecode = True).
 Mọi giá trị chưa đo vật lý đều giữ rõ nhãn PROVISIONAL.
 """
 from __future__ import annotations
@@ -328,7 +328,7 @@ def evaluate_feasibility(
         )
     if bool(thr.get("warn_if_flat_paper", True)) and not plane_measured:
         warnings.append(
-            "LƯU Ý mặt giấy chưa đo 3 điểm (R4, PROVISIONAL): đang giả định phẳng 1 mốc Z — chạy tools\\do_mat_giay_3_diem.py trước khi viết thật."
+            "LƯU Ý mặt giấy chưa đo 3 điểm (R4, PROVISIONAL): đang giả định phẳng 1 mốc Z — đo ba điểm trên mặt giấy trước khi viết thật."
         )
     if bool(thr.get("warn_if_provisional_brush", True)) and "PROVISIONAL" in str(cfg.get("brush_geometry_status", "PROVISIONAL")):
         warnings.append(

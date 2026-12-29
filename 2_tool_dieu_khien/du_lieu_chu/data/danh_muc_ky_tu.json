@@ -9,7 +9,7 @@
   "entries": [
     {
       "sample_key": "ky_tu/A/mau_002",
-      "sample_dir": "data\\ky_tu\\A\\mau_002",
+      "sample_dir": "data/ky_tu/A/mau_002",
       "category": "KY_TU",
       "char_label": "A",
       "folder_slug": "A",
@@ -19,7 +19,7 @@
       "evidence_note": "Viet but long muc den chu 'a' (xoay 180 theo goc nguoi viet); f695 ro net.",
       "preexisting_ink_note": "Co net chi manh/vet mo dinh huong rat nhat duoi day net muc o f208-f347; co 4 vach goc giay.",
       "video_name": "video_chu_a.MP4",
-      "source_path": "E:\\roll_p_y\\video_chu_a.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_a.MP4",
       "source_exists": true,
       "sha256": "300f108ab72f9812369f03861039f7eeaad9bebac8e353c6143eba884bc49a48",
       "width": 1920,
@@ -32,9 +32,7 @@
       "evidence_timestamp_s": 23.189833,
       "evidence_image": "",
       "strip_image": "",
-      "linked_runs": [
-        "outputs\\A\\mau_002\\run_20261204_114811_1fdd"
-      ],
+      "linked_runs": [],
       "history": [
         {
           "timestamp": "2026-12-03T11:20:02.909456+07:00",
@@ -87,7 +85,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\A\\mau_002\\run_20261204_114811_1fdd",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-04T11:56:50.017872+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -96,7 +94,7 @@
     },
     {
       "sample_key": "ky_tu/B/mau_001",
-      "sample_dir": "data\\ky_tu\\B\\mau_001",
+      "sample_dir": "data/ky_tu/B/mau_001",
       "category": "KY_TU",
       "char_label": "B",
       "folder_slug": "B",
@@ -106,7 +104,7 @@
       "evidence_note": "Video mới người dùng cung cấp 2026-12-04 (video_chu_b.MP4); mỗi video đúng 1 chữ; khung cuối f553 thấy rõ nét mực.",
       "preexisting_ink_note": "",
       "video_name": "video_chu_b.MP4",
-      "source_path": "E:\\roll_p_y\\video_chu_b.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_b.MP4",
       "source_exists": true,
       "sha256": "3e0840da5d232ed4b921725956f67901a3d3cb007b5da2f54a621061eb876c49",
       "width": 1920,
@@ -119,9 +117,7 @@
       "evidence_timestamp_s": 18.451767,
       "evidence_image": "",
       "strip_image": "",
-      "linked_runs": [
-        "outputs\\B\\mau_001\\run_20261204_114647_8d6d"
-      ],
+      "linked_runs": [],
       "history": [
         {
           "timestamp": "2026-12-02T23:06:35.017776+07:00",
@@ -178,7 +174,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\B\\mau_001\\run_20261204_114647_8d6d",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-04T11:56:49.500427+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -187,7 +183,7 @@
     },
     {
       "sample_key": "ky_tu/C/mau_001",
-      "sample_dir": "data\\ky_tu\\C\\mau_001",
+      "sample_dir": "data/ky_tu/C/mau_001",
       "category": "KY_TU",
       "char_label": "C",
       "folder_slug": "C",
@@ -197,7 +193,7 @@
       "evidence_note": "Video mới người dùng cung cấp 2026-12-04 (video_chu_c.MP4); mỗi video đúng 1 chữ; khung cuối f540 thấy rõ nét mực.",
       "preexisting_ink_note": "",
       "video_name": "video_chu_c.MP4",
-      "source_path": "E:\\roll_p_y\\video_chu_c.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_c.MP4",
       "source_exists": true,
       "sha256": "57745542f53d912c8742866548bb4da83d4819fe7725b32b804797e8ce9dfdfe",
       "width": 1920,
@@ -210,9 +206,7 @@
       "evidence_timestamp_s": 18.018,
       "evidence_image": "",
       "strip_image": "",
-      "linked_runs": [
-        "outputs\\C\\mau_001\\run_20261204_115935_137a"
-      ],
+      "linked_runs": [],
       "history": [
         {
           "timestamp": "2026-12-02T23:06:34.876500+07:00",
@@ -268,7 +262,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\C\\mau_001\\run_20261204_115935_137a",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-04T12:06:36.453799+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -277,7 +271,7 @@
     },
     {
       "sample_key": "ky_tu/D/mau_001",
-      "sample_dir": "data\\ky_tu\\D\\mau_001",
+      "sample_dir": "data/ky_tu/D/mau_001",
       "category": "KY_TU",
       "char_label": "D",
       "folder_slug": "D",
@@ -287,7 +281,7 @@
       "evidence_note": "Video mới người dùng cung cấp 2026-12-04 (video_chu_d.MP4); mỗi video đúng 1 chữ; khung cuối f643 thấy rõ nét mực.",
       "preexisting_ink_note": "",
       "video_name": "video_chu_d.MP4",
-      "source_path": "E:\\roll_p_y\\video_chu_d.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_d.MP4",
       "source_exists": true,
       "sha256": "0adb20caa78b33a39ec8aee4284080ef541f037602b87d085329e9f631445448",
       "width": 1920,
@@ -300,9 +294,7 @@
       "evidence_timestamp_s": 21.454767,
       "evidence_image": "",
       "strip_image": "",
-      "linked_runs": [
-        "outputs\\D\\mau_001\\run_20261204_120108_01bb"
-      ],
+      "linked_runs": [],
       "history": [
         {
           "timestamp": "2026-12-02T23:06:35.391452+07:00",
@@ -358,7 +350,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\D\\mau_001\\run_20261204_120108_01bb",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-04T12:06:53.604681+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -367,7 +359,7 @@
     },
     {
       "sample_key": "ky_tu/DAU_HOI/mau_001",
-      "sample_dir": "data\\ky_tu\\DAU_HOI\\mau_001",
+      "sample_dir": "data/ky_tu/DAU_HOI/mau_001",
       "category": "KY_TU",
       "char_label": "DAU_HOI",
       "folder_slug": "DAU_HOI",
@@ -377,7 +369,7 @@
       "evidence_note": "Video V33 (video_dấu_hỏi.MP4, 2026-12-07); xử lý B1 + SE(3)-RTS + tách mực top-down COMPLETE.",
       "preexisting_ink_note": "Giấy A4 trắng sạch, 4 vạch góc tham chiếu.",
       "video_name": "video_dấu_hỏi.MP4",
-      "source_path": "E:\\roll_p_y\\video_dấu_hỏi.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_dấu_hỏi.MP4",
       "source_exists": true,
       "sha256": "aa069b981338d4d051629bacbb521dafeefe5c017b5e3f6c879775c0f98aec50",
       "width": 1920,
@@ -417,7 +409,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\DAU_HOI\\mau_001\\run_20261207_143823_d222",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-07T15:14:03.487990+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -426,7 +418,7 @@
     },
     {
       "sample_key": "ky_tu/DAU_HUYEN/mau_001",
-      "sample_dir": "data\\ky_tu\\DAU_HUYEN\\mau_001",
+      "sample_dir": "data/ky_tu/DAU_HUYEN/mau_001",
       "category": "KY_TU",
       "char_label": "DAU_HUYEN",
       "folder_slug": "DAU_HUYEN",
@@ -436,7 +428,7 @@
       "evidence_note": "Video V33 (video_dấu_huyền.MP4, 2026-12-07); xử lý B1 + SE(3)-RTS + tách mực top-down COMPLETE.",
       "preexisting_ink_note": "Giấy A4 trắng sạch, 4 vạch góc tham chiếu.",
       "video_name": "video_dấu_huyền.MP4",
-      "source_path": "E:\\roll_p_y\\video_dấu_huyền.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_dấu_huyền.MP4",
       "source_exists": true,
       "sha256": "3e29a9308a50b1f7788bc074155db1fcb2d3b81152bff8b79c8f4d9051af45b8",
       "width": 1920,
@@ -476,7 +468,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\DAU_HUYEN\\mau_001\\run_20261207_143644_83dc",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-07T15:14:03.342228+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -485,7 +477,7 @@
     },
     {
       "sample_key": "ky_tu/DAU_NANG/mau_001",
-      "sample_dir": "data\\ky_tu\\DAU_NANG\\mau_001",
+      "sample_dir": "data/ky_tu/DAU_NANG/mau_001",
       "category": "KY_TU",
       "char_label": "DAU_NANG",
       "folder_slug": "DAU_NANG",
@@ -495,7 +487,7 @@
       "evidence_note": "Video V33 (video_dau_chấm.MP4, 2026-12-07); xử lý B1 + SE(3)-RTS + tách mực top-down COMPLETE.",
       "preexisting_ink_note": "Giấy A4 trắng sạch, 4 vạch góc tham chiếu.",
       "video_name": "video_dau_chấm.MP4",
-      "source_path": "E:\\roll_p_y\\video_dau_chấm.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_dau_chấm.MP4",
       "source_exists": true,
       "sha256": "c88adb5555eac0d65a5add118789e87bf29c7498966b922230f416aeec7c1d13",
       "width": 1920,
@@ -535,7 +527,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\DAU_NANG\\mau_001\\run_20261207_143950_5c1f",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-07T15:14:04.035086+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -544,7 +536,7 @@
     },
     {
       "sample_key": "ky_tu/DAU_NGA/mau_001",
-      "sample_dir": "data\\ky_tu\\DAU_NGA\\mau_001",
+      "sample_dir": "data/ky_tu/DAU_NGA/mau_001",
       "category": "KY_TU",
       "char_label": "DAU_NGA",
       "folder_slug": "DAU_NGA",
@@ -554,7 +546,7 @@
       "evidence_note": "Video V33 (video_dấu_ngã.MP4, 2026-12-07); xử lý B1 + SE(3)-RTS + tách mực top-down COMPLETE.",
       "preexisting_ink_note": "Giấy A4 trắng sạch, 4 vạch góc tham chiếu.",
       "video_name": "video_dấu_ngã.MP4",
-      "source_path": "E:\\roll_p_y\\video_dấu_ngã.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_dấu_ngã.MP4",
       "source_exists": true,
       "sha256": "18d5c9bcef0e6471cdec871423809d0efc3dd78312382e4a79be86cd46a3cd17",
       "width": 1920,
@@ -594,7 +586,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\DAU_NGA\\mau_001\\run_20261207_143833_9857",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-07T15:14:03.743686+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -603,7 +595,7 @@
     },
     {
       "sample_key": "ky_tu/DAU_SAC/mau_001",
-      "sample_dir": "data\\ky_tu\\DAU_SAC\\mau_001",
+      "sample_dir": "data/ky_tu/DAU_SAC/mau_001",
       "category": "KY_TU",
       "char_label": "DAU_SAC",
       "folder_slug": "DAU_SAC",
@@ -613,7 +605,7 @@
       "evidence_note": "Video V33 (video_dau_sắc.MP4, 2026-12-07); xử lý B1 + SE(3)-RTS + tách mực top-down COMPLETE.",
       "preexisting_ink_note": "Giấy A4 trắng sạch, 4 vạch góc tham chiếu.",
       "video_name": "video_dau_sắc.MP4",
-      "source_path": "E:\\roll_p_y\\video_dau_sắc.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_dau_sắc.MP4",
       "source_exists": true,
       "sha256": "3f9a3ea7ff78cc3f53e624644e01999298d75be706185de29db60d6b6aed130f",
       "width": 1920,
@@ -653,7 +645,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\DAU_SAC\\mau_001\\run_20261207_143623_9870",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-07T15:14:03.159629+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -662,7 +654,7 @@
     },
     {
       "sample_key": "ky_tu/E/mau_001",
-      "sample_dir": "data\\ky_tu\\E\\mau_001",
+      "sample_dir": "data/ky_tu/E/mau_001",
       "category": "KY_TU",
       "char_label": "E",
       "folder_slug": "E",
@@ -672,7 +664,7 @@
       "evidence_note": "Video mới người dùng cung cấp 2026-12-04 (video_chu_e.MP4); mỗi video đúng 1 chữ; khung cuối f542 thấy rõ nét mực.",
       "preexisting_ink_note": "",
       "video_name": "video_chu_e.MP4",
-      "source_path": "E:\\roll_p_y\\video_chu_e.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_e.MP4",
       "source_exists": true,
       "sha256": "367d40f6b1f1c951b38d092ba3bec150fcfbe9495ed52329da9c411f2b2529ff",
       "width": 1920,
@@ -685,9 +677,7 @@
       "evidence_timestamp_s": 18.084733,
       "evidence_image": "",
       "strip_image": "",
-      "linked_runs": [
-        "outputs\\E\\mau_001\\run_20261204_111427_7154"
-      ],
+      "linked_runs": [],
       "history": [
         {
           "timestamp": "2026-12-02T23:06:35.576783+07:00",
@@ -744,7 +734,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\E\\mau_001\\run_20261204_111427_7154",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-04T11:21:42.310591+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -753,7 +743,7 @@
     },
     {
       "sample_key": "ky_tu/G/mau_001",
-      "sample_dir": "data\\ky_tu\\G\\mau_001",
+      "sample_dir": "data/ky_tu/G/mau_001",
       "category": "KY_TU",
       "char_label": "G",
       "folder_slug": "G",
@@ -763,7 +753,7 @@
       "evidence_note": "Video mới người dùng cung cấp 2026-12-04 (video_chu_g.MP4); mỗi video đúng 1 chữ; khung cuối f690 thấy rõ nét mực.",
       "preexisting_ink_note": "",
       "video_name": "video_chu_g.MP4",
-      "source_path": "E:\\roll_p_y\\video_chu_g.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_g.MP4",
       "source_exists": true,
       "sha256": "06afb385fba8afd37998eb7c07ad3f27c52f0730fa02fb0d96c84cef0ce12f44",
       "width": 1920,
@@ -776,9 +766,7 @@
       "evidence_timestamp_s": 23.023,
       "evidence_image": "",
       "strip_image": "",
-      "linked_runs": [
-        "outputs\\G\\mau_001\\run_20261204_111810_663b"
-      ],
+      "linked_runs": [],
       "history": [
         {
           "timestamp": "2026-12-02T23:06:35.752927+07:00",
@@ -833,7 +821,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\G\\mau_001\\run_20261204_111810_663b",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-04T11:21:59.508871+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -842,7 +830,7 @@
     },
     {
       "sample_key": "ky_tu/H/mau_001",
-      "sample_dir": "data\\ky_tu\\H\\mau_001",
+      "sample_dir": "data/ky_tu/H/mau_001",
       "category": "KY_TU",
       "char_label": "H",
       "folder_slug": "H",
@@ -852,7 +840,7 @@
       "evidence_note": "Video V33 (video_chu_h.MP4, 2026-12-07); xử lý B1 + SE(3)-RTS + tách mực top-down COMPLETE.",
       "preexisting_ink_note": "Giấy A4 trắng sạch, 4 vạch góc tham chiếu.",
       "video_name": "video_chu_h.MP4",
-      "source_path": "E:\\roll_p_y\\video_chu_h.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_h.MP4",
       "source_exists": true,
       "sha256": "df2353dbbccbaac74fd98ea967b29040bcbfb15919dfb1c5f29e8470aed4e2c1",
       "width": 1920,
@@ -892,7 +880,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\H\\mau_001\\run_20261207_143305_447c",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-07T15:14:02.630709+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -901,7 +889,7 @@
     },
     {
       "sample_key": "ky_tu/I/mau_001",
-      "sample_dir": "data\\ky_tu\\I\\mau_001",
+      "sample_dir": "data/ky_tu/I/mau_001",
       "category": "KY_TU",
       "char_label": "I",
       "folder_slug": "I",
@@ -911,7 +899,7 @@
       "evidence_note": "Video mới người dùng cung cấp 2026-12-04 (video_chu_i.MP4); mỗi video đúng 1 chữ; khung cuối f522 thấy rõ nét mực.",
       "preexisting_ink_note": "",
       "video_name": "video_chu_i.MP4",
-      "source_path": "E:\\roll_p_y\\video_chu_i.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_i.MP4",
       "source_exists": true,
       "sha256": "80941d304482314e5b14a8740ae142706bc973c6f3a5e3489d870ce8d9fed826",
       "width": 1920,
@@ -924,9 +912,7 @@
       "evidence_timestamp_s": 17.4174,
       "evidence_image": "",
       "strip_image": "",
-      "linked_runs": [
-        "outputs\\I\\mau_001\\run_20261204_120617_058d"
-      ],
+      "linked_runs": [],
       "history": [
         {
           "timestamp": "2026-12-02T23:06:36.123388+07:00",
@@ -984,7 +970,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\I\\mau_001\\run_20261204_120617_058d",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-04T12:10:10.556877+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -993,7 +979,7 @@
     },
     {
       "sample_key": "ky_tu/K/mau_001",
-      "sample_dir": "data\\ky_tu\\K\\mau_001",
+      "sample_dir": "data/ky_tu/K/mau_001",
       "category": "KY_TU",
       "char_label": "K",
       "folder_slug": "K",
@@ -1003,7 +989,7 @@
       "evidence_note": "Video mới người dùng cung cấp 2026-12-04 (video_chu_k.MP4); mỗi video đúng 1 chữ; khung cuối f600 thấy rõ nét mực.",
       "preexisting_ink_note": "",
       "video_name": "video_chu_k.MP4",
-      "source_path": "E:\\roll_p_y\\video_chu_k.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_k.MP4",
       "source_exists": true,
       "sha256": "7f706113ad5991def89893aacee117eca1f2deee82907d3a582d39fb0d81b287",
       "width": 1920,
@@ -1016,9 +1002,7 @@
       "evidence_timestamp_s": 20.02,
       "evidence_image": "",
       "strip_image": "",
-      "linked_runs": [
-        "outputs\\K\\mau_001\\run_20261204_112101_e204"
-      ],
+      "linked_runs": [],
       "history": [
         {
           "timestamp": "2026-12-04T11:30:01.126186+07:00",
@@ -1061,7 +1045,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\K\\mau_001\\run_20261204_112101_e204",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-04T11:30:01.126287+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -1070,7 +1054,7 @@
     },
     {
       "sample_key": "ky_tu/L/mau_001",
-      "sample_dir": "data\\ky_tu\\L\\mau_001",
+      "sample_dir": "data/ky_tu/L/mau_001",
       "category": "KY_TU",
       "char_label": "L",
       "folder_slug": "L",
@@ -1080,7 +1064,7 @@
       "evidence_note": "Video mới người dùng cung cấp 2026-12-04 (video_chu_l.MP4); mỗi video đúng 1 chữ; khung cuối f401 thấy rõ nét mực.",
       "preexisting_ink_note": "",
       "video_name": "video_chu_l.MP4",
-      "source_path": "E:\\roll_p_y\\video_chu_l.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_l.MP4",
       "source_exists": true,
       "sha256": "ff9670b2308fa24b7886001074649e7b5dc70d4a9db7e1ec56745095dd3ffa8f",
       "width": 1920,
@@ -1093,9 +1077,7 @@
       "evidence_timestamp_s": 13.380033,
       "evidence_image": "",
       "strip_image": "",
-      "linked_runs": [
-        "outputs\\L\\mau_001\\run_20261204_112247_1f9b"
-      ],
+      "linked_runs": [],
       "history": [
         {
           "timestamp": "2026-12-04T11:30:10.887018+07:00",
@@ -1132,7 +1114,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\L\\mau_001\\run_20261204_112247_1f9b",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-04T11:30:10.887106+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -1141,7 +1123,7 @@
     },
     {
       "sample_key": "ky_tu/M/mau_001",
-      "sample_dir": "data\\ky_tu\\M\\mau_001",
+      "sample_dir": "data/ky_tu/M/mau_001",
       "category": "KY_TU",
       "char_label": "M",
       "folder_slug": "M",
@@ -1151,7 +1133,7 @@
       "evidence_note": "Video mới người dùng cung cấp 2026-12-04 (video_chu_m.MP4); mỗi video đúng 1 chữ; khung cuối f629 thấy rõ nét mực.",
       "preexisting_ink_note": "",
       "video_name": "video_chu_m.MP4",
-      "source_path": "E:\\roll_p_y\\video_chu_m.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_m.MP4",
       "source_exists": true,
       "sha256": "3c8783b750e59c95b67630e291f48d5f06e70424f32696c7e14dc6a560fd1251",
       "width": 1920,
@@ -1164,9 +1146,7 @@
       "evidence_timestamp_s": 20.987633,
       "evidence_image": "",
       "strip_image": "",
-      "linked_runs": [
-        "outputs\\M\\mau_001\\run_20261204_112358_d04f"
-      ],
+      "linked_runs": [],
       "history": [
         {
           "timestamp": "2026-12-04T11:30:26.609014+07:00",
@@ -1210,7 +1190,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\M\\mau_001\\run_20261204_112358_d04f",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-04T11:30:26.609074+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -1219,7 +1199,7 @@
     },
     {
       "sample_key": "ky_tu/N/mau_001",
-      "sample_dir": "data\\ky_tu\\N\\mau_001",
+      "sample_dir": "data/ky_tu/N/mau_001",
       "category": "KY_TU",
       "char_label": "N",
       "folder_slug": "N",
@@ -1229,7 +1209,7 @@
       "evidence_note": "Video mới người dùng cung cấp 2026-12-04 (video_chu_n.MP4); mỗi video đúng 1 chữ; khung cuối f528 thấy rõ nét mực.",
       "preexisting_ink_note": "",
       "video_name": "video_chu_n.MP4",
-      "source_path": "E:\\roll_p_y\\video_chu_n.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_n.MP4",
       "source_exists": true,
       "sha256": "f1f62ac08939214600f97174d1983c90353f51804402dd7c2a750a5d7a0476b1",
       "width": 1920,
@@ -1242,9 +1222,7 @@
       "evidence_timestamp_s": 17.6176,
       "evidence_image": "",
       "strip_image": "",
-      "linked_runs": [
-        "outputs\\N\\mau_001\\run_20261204_112542_786b"
-      ],
+      "linked_runs": [],
       "history": [
         {
           "timestamp": "2026-12-02T23:06:36.200299+07:00",
@@ -1295,7 +1273,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\N\\mau_001\\run_20261204_112542_786b",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-04T11:30:40.537922+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -1304,7 +1282,7 @@
     },
     {
       "sample_key": "ky_tu/O/mau_001",
-      "sample_dir": "data\\ky_tu\\O\\mau_001",
+      "sample_dir": "data/ky_tu/O/mau_001",
       "category": "KY_TU",
       "char_label": "O",
       "folder_slug": "O",
@@ -1314,7 +1292,7 @@
       "evidence_note": "Video V33 (video_chu_o.MP4, 2026-12-07); xử lý B1 + SE(3)-RTS + tách mực top-down COMPLETE.",
       "preexisting_ink_note": "Giấy A4 trắng sạch, 4 vạch góc tham chiếu.",
       "video_name": "video_chu_o.MP4",
-      "source_path": "E:\\roll_p_y\\video_chu_o.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_o.MP4",
       "source_exists": true,
       "sha256": "bb6e7c8cffe6a623573182b624aff0c1435daaf066493279d6070db16314c044",
       "width": 1920,
@@ -1354,7 +1332,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\O\\mau_001\\run_20261207_142724_9514",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-07T15:14:01.178922+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -1363,7 +1341,7 @@
     },
     {
       "sample_key": "ky_tu/P/mau_001",
-      "sample_dir": "data\\ky_tu\\P\\mau_001",
+      "sample_dir": "data/ky_tu/P/mau_001",
       "category": "KY_TU",
       "char_label": "P",
       "folder_slug": "P",
@@ -1373,7 +1351,7 @@
       "evidence_note": "Video mới người dùng cung cấp 2026-12-04 (video_chu_p.MP4); mỗi video đúng 1 chữ; khung cuối f659 thấy rõ nét mực.",
       "preexisting_ink_note": "",
       "video_name": "video_chu_p.MP4",
-      "source_path": "E:\\roll_p_y\\video_chu_p.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_p.MP4",
       "source_exists": true,
       "sha256": "2d039a2f266972f34c4588a27f8f326dc49c903e2b4eff874672684fe27dee67",
       "width": 1920,
@@ -1386,9 +1364,7 @@
       "evidence_timestamp_s": 21.988633,
       "evidence_image": "",
       "strip_image": "",
-      "linked_runs": [
-        "outputs\\P\\mau_001\\run_20261204_113015_660d"
-      ],
+      "linked_runs": [],
       "history": [
         {
           "timestamp": "2026-12-04T11:54:06.413033+07:00",
@@ -1431,7 +1407,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\P\\mau_001\\run_20261204_113015_660d",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-04T11:54:06.413097+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -1440,7 +1416,7 @@
     },
     {
       "sample_key": "ky_tu/Q/mau_001",
-      "sample_dir": "data\\ky_tu\\Q\\mau_001",
+      "sample_dir": "data/ky_tu/Q/mau_001",
       "category": "KY_TU",
       "char_label": "Q",
       "folder_slug": "Q",
@@ -1450,7 +1426,7 @@
       "evidence_note": "Video V33 (video_chu_q.MP4, 2026-12-07); xử lý B1 + SE(3)-RTS + tách mực top-down COMPLETE.",
       "preexisting_ink_note": "Giấy A4 trắng sạch, 4 vạch góc tham chiếu.",
       "video_name": "video_chu_q.MP4",
-      "source_path": "E:\\roll_p_y\\video_chu_q.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_q.MP4",
       "source_exists": true,
       "sha256": "8b1d857428916d291875f1ec72049f408da7518a089383e2068b4ec60c7a5861",
       "width": 1920,
@@ -1490,7 +1466,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\Q\\mau_001\\run_20261207_143313_bdb7",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-07T15:14:02.918508+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -1499,7 +1475,7 @@
     },
     {
       "sample_key": "ky_tu/R/mau_001",
-      "sample_dir": "data\\ky_tu\\R\\mau_001",
+      "sample_dir": "data/ky_tu/R/mau_001",
       "category": "KY_TU",
       "char_label": "R",
       "folder_slug": "R",
@@ -1509,7 +1485,7 @@
       "evidence_note": "Video mới người dùng cung cấp 2026-12-04 (video_chu_r.MP4); mỗi video đúng 1 chữ; khung cuối f806 thấy rõ nét mực.",
       "preexisting_ink_note": "",
       "video_name": "video_chu_r.MP4",
-      "source_path": "E:\\roll_p_y\\video_chu_r.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_r.MP4",
       "source_exists": true,
       "sha256": "d486367f845e32ab46ec08a3f5e569598ae9cbf0443cbcdfac7d64d8ddeb21a6",
       "width": 1920,
@@ -1522,9 +1498,7 @@
       "evidence_timestamp_s": 26.893533,
       "evidence_image": "",
       "strip_image": "",
-      "linked_runs": [
-        "outputs\\R\\mau_001\\run_20261204_113209_776a"
-      ],
+      "linked_runs": [],
       "history": [
         {
           "timestamp": "2026-12-04T11:54:28.143953+07:00",
@@ -1573,7 +1547,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\R\\mau_001\\run_20261204_113209_776a",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-04T11:54:28.144030+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -1582,7 +1556,7 @@
     },
     {
       "sample_key": "ky_tu/S/mau_001",
-      "sample_dir": "data\\ky_tu\\S\\mau_001",
+      "sample_dir": "data/ky_tu/S/mau_001",
       "category": "KY_TU",
       "char_label": "S",
       "folder_slug": "S",
@@ -1592,7 +1566,7 @@
       "evidence_note": "Video mới người dùng cung cấp 2026-12-04 (video_chu_s.MP4); mỗi video đúng 1 chữ; khung cuối f570 thấy rõ nét mực.",
       "preexisting_ink_note": "",
       "video_name": "video_chu_s.MP4",
-      "source_path": "E:\\roll_p_y\\video_chu_s.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_s.MP4",
       "source_exists": true,
       "sha256": "1ded618c9fe2574d37f9f87ba702158c0ca337a1c84e4f1321d3d27cbc80bc58",
       "width": 1920,
@@ -1605,9 +1579,7 @@
       "evidence_timestamp_s": 19.019,
       "evidence_image": "",
       "strip_image": "",
-      "linked_runs": [
-        "outputs\\S\\mau_001\\run_20261204_113421_f7ad"
-      ],
+      "linked_runs": [],
       "history": [
         {
           "timestamp": "2026-12-04T11:54:44.352174+07:00",
@@ -1649,7 +1621,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\S\\mau_001\\run_20261204_113421_f7ad",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-04T11:54:44.352247+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -1658,7 +1630,7 @@
     },
     {
       "sample_key": "ky_tu/T/mau_001",
-      "sample_dir": "data\\ky_tu\\T\\mau_001",
+      "sample_dir": "data/ky_tu/T/mau_001",
       "category": "KY_TU",
       "char_label": "T",
       "folder_slug": "T",
@@ -1668,7 +1640,7 @@
       "evidence_note": "Video V33 (video_chu_t.MP4, 2026-12-07); xử lý B1 + SE(3)-RTS + tách mực top-down COMPLETE.",
       "preexisting_ink_note": "Giấy A4 trắng sạch, 4 vạch góc tham chiếu.",
       "video_name": "video_chu_t.MP4",
-      "source_path": "E:\\roll_p_y\\video_chu_t.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_t.MP4",
       "source_exists": true,
       "sha256": "1070eeaadc800b6df2c22ad43b7b45a016cec93e59a03acd0757471d35f5717e",
       "width": 1920,
@@ -1708,7 +1680,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\T\\mau_001\\run_20261207_142724_7486",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-07T15:14:01.448222+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -1717,7 +1689,7 @@
     },
     {
       "sample_key": "ky_tu/U/mau_001",
-      "sample_dir": "data\\ky_tu\\U\\mau_001",
+      "sample_dir": "data/ky_tu/U/mau_001",
       "category": "KY_TU",
       "char_label": "U",
       "folder_slug": "U",
@@ -1727,7 +1699,7 @@
       "evidence_note": "Video mới người dùng cung cấp 2026-12-04 (video_chu_u.MP4); mỗi video đúng 1 chữ; khung cuối f989 thấy rõ nét mực.",
       "preexisting_ink_note": "",
       "video_name": "video_chu_u.MP4",
-      "source_path": "E:\\roll_p_y\\video_chu_u.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_u.MP4",
       "source_exists": true,
       "sha256": "53b20a683156d6faf1a6a13ab39a4d15bcfb54ece363739b9c7eae830587b590",
       "width": 1920,
@@ -1740,9 +1712,7 @@
       "evidence_timestamp_s": 32.999633,
       "evidence_image": "",
       "strip_image": "",
-      "linked_runs": [
-        "outputs\\U\\mau_001\\run_20261204_113750_ffec"
-      ],
+      "linked_runs": [],
       "history": [
         {
           "timestamp": "2026-12-04T11:55:25.399392+07:00",
@@ -1783,7 +1753,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\U\\mau_001\\run_20261204_113750_ffec",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-04T11:55:25.399473+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -1792,7 +1762,7 @@
     },
     {
       "sample_key": "ky_tu/V/mau_001",
-      "sample_dir": "data\\ky_tu\\V\\mau_001",
+      "sample_dir": "data/ky_tu/V/mau_001",
       "category": "KY_TU",
       "char_label": "V",
       "folder_slug": "V",
@@ -1802,7 +1772,7 @@
       "evidence_note": "Viet chu 'v' thu phap; but nhac khoi giay ro o f934.",
       "preexisting_ink_note": "Co net manh dinh huong chu v o f0.",
       "video_name": "video_chu_v.MP4",
-      "source_path": "E:\\roll_p_y\\video_chu_v.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_v.MP4",
       "source_exists": true,
       "sha256": "c8b206e4009ab487d2d9f0021331a3a951302150ef46c80c4692cb838ca5df3b",
       "width": 1920,
@@ -1815,9 +1785,7 @@
       "evidence_timestamp_s": 31.164467,
       "evidence_image": "",
       "strip_image": "",
-      "linked_runs": [
-        "outputs\\V\\mau_001\\run_20261204_115152_6708"
-      ],
+      "linked_runs": [],
       "history": [
         {
           "timestamp": "2026-12-03T13:20:31.210591+07:00",
@@ -1870,7 +1838,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\V\\mau_001\\run_20261204_115152_6708",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-04T12:07:13.442399+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -1879,7 +1847,7 @@
     },
     {
       "sample_key": "ky_tu/X/mau_001",
-      "sample_dir": "data\\ky_tu\\X\\mau_001",
+      "sample_dir": "data/ky_tu/X/mau_001",
       "category": "KY_TU",
       "char_label": "X",
       "folder_slug": "X",
@@ -1889,7 +1857,7 @@
       "evidence_note": "Viet chu 'x' thu phap 2 net giao nhau; buong but ro o f1096-1206.",
       "preexisting_ink_note": "Co net manh dinh huong hai net cong chu x o f0.",
       "video_name": "video_chu_x.MP4",
-      "source_path": "E:\\roll_p_y\\video_chu_x.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_x.MP4",
       "source_exists": true,
       "sha256": "28eede085d6de492acf9d7d6a77fed7dad2f6d2c9e431028d8faf578a9dc1bb8",
       "width": 1920,
@@ -1902,9 +1870,7 @@
       "evidence_timestamp_s": 38.371667,
       "evidence_image": "",
       "strip_image": "",
-      "linked_runs": [
-        "outputs\\X\\mau_001\\run_20261204_115417_0c38"
-      ],
+      "linked_runs": [],
       "history": [
         {
           "timestamp": "2026-12-03T13:26:09.750013+07:00",
@@ -1956,7 +1922,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\X\\mau_001\\run_20261204_115417_0c38",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-04T12:07:14.218221+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -1965,7 +1931,7 @@
     },
     {
       "sample_key": "ky_tu/Y/mau_001",
-      "sample_dir": "data\\ky_tu\\Y\\mau_001",
+      "sample_dir": "data/ky_tu/Y/mau_001",
       "category": "KY_TU",
       "char_label": "Y",
       "folder_slug": "Y",
@@ -1975,7 +1941,7 @@
       "evidence_note": "Viet chu 'y' thu phap (co net manh dinh huong ban dau, buong but ro o cuoi clip).",
       "preexisting_ink_note": "Co net manh dinh huong hinh chu y o f0.",
       "video_name": "video_chu_y.MP4",
-      "source_path": "E:\\roll_p_y\\video_chu_y.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_y.MP4",
       "source_exists": true,
       "sha256": "bf29008f2a115ca783c6cb78bb4b17b44d38f17893bb573223467ecb706f79e6",
       "width": 1920,
@@ -1988,9 +1954,7 @@
       "evidence_timestamp_s": 21.688333,
       "evidence_image": "",
       "strip_image": "",
-      "linked_runs": [
-        "outputs\\Y\\mau_001\\run_20261204_115737_866a"
-      ],
+      "linked_runs": [],
       "history": [
         {
           "timestamp": "2026-12-03T13:09:08.572254+07:00",
@@ -2039,7 +2003,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\Y\\mau_001\\run_20261204_115737_866a",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-04T12:07:14.680015+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -2048,7 +2012,7 @@
     },
     {
       "sample_key": "ky_tu/U00C2_A_93348b/mau_001",
-      "sample_dir": "data\\ky_tu\\U00C2_A_93348b\\mau_001",
+      "sample_dir": "data/ky_tu/U00C2_A_93348b/mau_001",
       "category": "KY_TU",
       "char_label": "Â",
       "folder_slug": "U00C2_A_93348b",
@@ -2058,7 +2022,7 @@
       "evidence_note": "Video V33 (video_chu_â.MP4, 2026-12-07); xử lý B1 + SE(3)-RTS + tách mực top-down COMPLETE.",
       "preexisting_ink_note": "Giấy A4 trắng sạch, 4 vạch góc tham chiếu.",
       "video_name": "video_chu_â.MP4",
-      "source_path": "E:\\roll_p_y\\video_chu_â.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_â.MP4",
       "source_exists": true,
       "sha256": "4f9a4a69d16ff27a1a9e41367ac1771a950ef26016ae3f0f7e587ecb56ee3e1e",
       "width": 1920,
@@ -2098,7 +2062,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\U00C2_A_93348b\\mau_001\\run_20261207_143007_3d84",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-07T15:14:02.121726+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -2107,7 +2071,7 @@
     },
     {
       "sample_key": "ky_tu/U00CA_E_745ed5/mau_001",
-      "sample_dir": "data\\ky_tu\\U00CA_E_745ed5\\mau_001",
+      "sample_dir": "data/ky_tu/U00CA_E_745ed5/mau_001",
       "category": "KY_TU",
       "char_label": "Ê",
       "folder_slug": "U00CA_E_745ed5",
@@ -2117,7 +2081,7 @@
       "evidence_note": "Video mới người dùng cung cấp 2026-12-04 (video_chu_ê.MP4); mỗi video đúng 1 chữ; khung cuối f736 thấy rõ nét mực.",
       "preexisting_ink_note": "",
       "video_name": "video_chu_ê.MP4",
-      "source_path": "E:\\roll_p_y\\video_chu_ê.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_ê.MP4",
       "source_exists": true,
       "sha256": "dbe00d1e266664746df5812d8bf0893ead84a4734fbce9fbc21f44b1b38a5ebd",
       "width": 1920,
@@ -2130,9 +2094,7 @@
       "evidence_timestamp_s": 24.557867,
       "evidence_image": "",
       "strip_image": "",
-      "linked_runs": [
-        "outputs\\U00CA_E_745ed5\\mau_001\\run_20261204_120251_e99d"
-      ],
+      "linked_runs": [],
       "history": [
         {
           "timestamp": "2026-12-02T23:06:35.679493+07:00",
@@ -2184,7 +2146,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\U00CA_E_745ed5\\mau_001\\run_20261204_120251_e99d",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-04T12:07:12.812241+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -2193,7 +2155,7 @@
     },
     {
       "sample_key": "ky_tu/U00D4_O_e22a67/mau_001",
-      "sample_dir": "data\\ky_tu\\U00D4_O_e22a67\\mau_001",
+      "sample_dir": "data/ky_tu/U00D4_O_e22a67/mau_001",
       "category": "KY_TU",
       "char_label": "Ô",
       "folder_slug": "U00D4_O_e22a67",
@@ -2203,7 +2165,7 @@
       "evidence_note": "Viet chu 'ô' thu phap (vong tron + dau mu; buong but ro o f620-683).",
       "preexisting_ink_note": "Co net manh dinh huong chu o va dau mu o f0.",
       "video_name": "video_chu_ô.MP4",
-      "source_path": "E:\\roll_p_y\\video_chu_ô.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_ô.MP4",
       "source_exists": true,
       "sha256": "814cd1381c84acef5b2aa2013530f8120efff56046c90e885fcf5962497b7c98",
       "width": 1920,
@@ -2216,9 +2178,7 @@
       "evidence_timestamp_s": 21.688333,
       "evidence_image": "",
       "strip_image": "",
-      "linked_runs": [
-        "outputs\\U00D4_O_e22a67\\mau_001\\run_20261204_115002_1aef"
-      ],
+      "linked_runs": [],
       "history": [
         {
           "timestamp": "2026-12-03T13:16:05.999312+07:00",
@@ -2267,7 +2227,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\U00D4_O_e22a67\\mau_001\\run_20261204_115002_1aef",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-04T11:56:50.494767+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -2276,7 +2236,7 @@
     },
     {
       "sample_key": "ky_tu/U0102_A_8fe48e/mau_001",
-      "sample_dir": "data\\ky_tu\\U0102_A_8fe48e\\mau_001",
+      "sample_dir": "data/ky_tu/U0102_A_8fe48e/mau_001",
       "category": "KY_TU",
       "char_label": "Ă",
       "folder_slug": "U0102_A_8fe48e",
@@ -2286,7 +2246,7 @@
       "evidence_note": "Video mới người dùng cung cấp 2026-12-04 (video_chu_ă.MP4); mỗi video đúng 1 chữ; khung cuối f735 thấy rõ nét mực.",
       "preexisting_ink_note": "",
       "video_name": "video_chu_ă.MP4",
-      "source_path": "E:\\roll_p_y\\video_chu_ă.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_ă.MP4",
       "source_exists": true,
       "sha256": "251afacb4c8ce80614b3491c4e6d569338091d6b8087d0a01892abbe8349e578",
       "width": 1920,
@@ -2299,9 +2259,7 @@
       "evidence_timestamp_s": 24.5245,
       "evidence_image": "",
       "strip_image": "",
-      "linked_runs": [
-        "outputs\\U0102_A_8fe48e\\mau_001\\run_20261204_114458_1f46"
-      ],
+      "linked_runs": [],
       "history": [
         {
           "timestamp": "2026-12-02T23:06:35.178127+07:00",
@@ -2360,7 +2318,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\U0102_A_8fe48e\\mau_001\\run_20261204_114458_1f46",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-04T11:56:34.179617+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -2369,7 +2327,7 @@
     },
     {
       "sample_key": "ky_tu/U0110_D_d190dc/mau_001",
-      "sample_dir": "data\\ky_tu\\U0110_D_d190dc\\mau_001",
+      "sample_dir": "data/ky_tu/U0110_D_d190dc/mau_001",
       "category": "KY_TU",
       "char_label": "Đ",
       "folder_slug": "U0110_D_d190dc",
@@ -2379,7 +2337,7 @@
       "evidence_note": "Video mới người dùng cung cấp 2026-12-04 (video_chu_đ.MP4); mỗi video đúng 1 chữ; khung cuối f678 thấy rõ nét mực.",
       "preexisting_ink_note": "",
       "video_name": "video_chu_đ.MP4",
-      "source_path": "E:\\roll_p_y\\video_chu_đ.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_đ.MP4",
       "source_exists": true,
       "sha256": "c78d99c8a22d2039027a1cf57d7a99ecf6cc9c55605efd77dca49830ed38c358",
       "width": 1920,
@@ -2392,9 +2350,7 @@
       "evidence_timestamp_s": 22.6226,
       "evidence_image": "",
       "strip_image": "",
-      "linked_runs": [
-        "outputs\\U0110_D_d190dc\\mau_001\\run_20261204_111231_281d"
-      ],
+      "linked_runs": [],
       "history": [
         {
           "timestamp": "2026-12-02T23:06:35.477946+07:00",
@@ -2452,7 +2408,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\U0110_D_d190dc\\mau_001\\run_20261204_111231_281d",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-04T11:21:28.831631+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -2461,7 +2417,7 @@
     },
     {
       "sample_key": "ky_tu/U01A0_O_0354c2/mau_001",
-      "sample_dir": "data\\ky_tu\\U01A0_O_0354c2\\mau_001",
+      "sample_dir": "data/ky_tu/U01A0_O_0354c2/mau_001",
       "category": "KY_TU",
       "char_label": "Ơ",
       "folder_slug": "U01A0_O_0354c2",
@@ -2471,7 +2427,7 @@
       "evidence_note": "Video mới người dùng cung cấp 2026-12-04 (video_chu_ơ.MP4); mỗi video đúng 1 chữ; khung cuối f694 thấy rõ nét mực.",
       "preexisting_ink_note": "",
       "video_name": "video_chu_ơ.MP4",
-      "source_path": "E:\\roll_p_y\\video_chu_ơ.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_ơ.MP4",
       "source_exists": true,
       "sha256": "23fb3e0ec86518ccc888ca2f7f3e64c165757f73b4c7ccf7327763608384509e",
       "width": 1920,
@@ -2484,9 +2440,7 @@
       "evidence_timestamp_s": 23.156467,
       "evidence_image": "",
       "strip_image": "",
-      "linked_runs": [
-        "outputs\\U01A0_O_0354c2\\mau_001\\run_20261204_112825_16c4"
-      ],
+      "linked_runs": [],
       "history": [
         {
           "timestamp": "2026-12-04T11:53:49.885469+07:00",
@@ -2533,7 +2487,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\U01A0_O_0354c2\\mau_001\\run_20261204_112825_16c4",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-04T11:53:49.885542+07:00"
       },
       "compatibility_status": "PROVISIONAL",
@@ -2542,7 +2496,7 @@
     },
     {
       "sample_key": "ky_tu/U01AF_U_cf88b2/mau_001",
-      "sample_dir": "data\\ky_tu\\U01AF_U_cf88b2\\mau_001",
+      "sample_dir": "data/ky_tu/U01AF_U_cf88b2/mau_001",
       "category": "KY_TU",
       "char_label": "Ư",
       "folder_slug": "U01AF_U_cf88b2",
@@ -2552,7 +2506,7 @@
       "evidence_note": "Video V33 (video_chu_ư.MP4, 2026-12-07); xử lý B1 + SE(3)-RTS + tách mực top-down COMPLETE.",
       "preexisting_ink_note": "Giấy A4 trắng sạch, 4 vạch góc tham chiếu.",
       "video_name": "video_chu_ư.MP4",
-      "source_path": "E:\\roll_p_y\\video_chu_ư.MP4",
+      "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_ư.MP4",
       "source_exists": true,
       "sha256": "8afd46fb7e6d2d688018daa8ba4d3637bcf59a0d6b4f16c134f42949797fef30",
       "width": 1920,
@@ -2592,7 +2546,7 @@
         "compatibility_status": "PROVISIONAL",
         "eligible_for_pose": true,
         "lock_reason": "",
-        "assessed_from_run": "outputs\\U01AF_U_cf88b2\\mau_001\\run_20261207_143007_1160",
+        "assessed_from_run": "",
         "assessed_at": "2026-12-07T15:14:01.743858+07:00"
       },
       "compatibility_status": "PROVISIONAL",

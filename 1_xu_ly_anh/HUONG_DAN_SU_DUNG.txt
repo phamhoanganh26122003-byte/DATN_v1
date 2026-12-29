@@ -1,11 +1,13 @@
 ﻿HƯỚNG DẪN SỬ DỤNG CHO NGƯỜI MỚI - XỬ LÝ ẢNH
-(từ ảnh chữ viết tay ra đường đi của bút)
+(từ video viết chữ ra dữ liệu cho tool điều khiển robot)
 Mở file này bằng Notepad. Phần kỹ thuật chi tiết nằm ở README.md.
 
 
 1. PHẦN NÀY LÀM GÌ
-   Đưa vào : ảnh chụp tờ giấy có một chữ thư pháp.
-   Lấy ra  : file Excel ghi đường đi của bút (vị trí X Y Z và góc bút) và một ảnh kiểm tra.
+   Đưa vào : video quay tay viết một chữ thư pháp, bút có gắn khối mã 24 mặt.
+             Hoặc chỉ gõ tên chữ: 34 chữ và dấu đã có sẵn số đo, không cần video.
+   Lấy ra  : đường đi của mũi bút robot (X Y Z Roll Pitch Yaw và sáu góc khớp), ảnh kiểm
+             tra, và dữ liệu để nạp vào tool.
    Có sẵn 34 chữ và dấu:
      A Ă Â B C D Đ E Ê G H I K L M N O Ô Ơ P Q R S T U Ư V X Y
      SẮC HUYỀN HỎI NGÃ NẶNG
@@ -14,90 +16,138 @@ Mở file này bằng Notepad. Phần kỹ thuật chi tiết nằm ở README.m
 2. CẦN CÀI GÌ (làm một lần)
    Python 3.11 trở lên, tải ở https://www.python.org/downloads/ . Khi cài nhớ tích
    "Add python.exe to PATH".
-   Thư viện: CHAY_XU_LY_ANH.cmd tự tải lần đầu (cần Internet, vài phút).
-   Nếu đã cài tool ở 2_tool_dieu_khien thì dùng chung, không tải lại.
+   Thư viện: dùng chung với tool (2_tool_dieu_khien\.venv), không tải lại. Máy chưa có
+   thì chương trình hỏi trước khi cài.
+   Giữ nguyên cả thư mục: bước 11 dùng mã của tool ở ..\2_tool_dieu_khien.
 
 
-3. CÁCH CHẠY
-   Bước 1. Bấm đúp  CHAY_XU_LY_ANH.cmd
-   Bước 2. Gõ chữ cần xử lý rồi nhấn Enter. Ví dụ:
-             A                 một chữ
-             A Ư HỎI           nhiều chữ, cách nhau bằng dấu cách
-             --het             cả 34 chữ và dấu (khoảng 20 giây)
-   Bước 3. Mở thư mục  ket_qua  để xem kết quả.
-   Không bấm Run trực tiếp các file b1... đến b8... trong cac_buoc; mỗi file đó chỉ là một bước.
+3. CÁCH CHẠY: chỉ một nút  CHAY.cmd
+   a) Từ video (đầu vào là video, xem kết quả vẽ ngay lên video)
+      Bước 1. Kéo file video thả vào  CHAY.cmd , gõ chữ viết trong video rồi nhấn Enter.
+              Video gốc có trên máy thì bấm đúp  CHAY.cmd , gõ  video L  (L là chữ cần chạy).
+      Bước 2. Cửa sổ hiện khung hình đang xử lý và 12 bước đang chạy. Chờ 3 tới 5 phút.
+      Bước 3. Chạy xong, cửa sổ phát lại video. Kéo thanh trượt để xem từng khung hình, bấm
+              vào từng ô để bật tắt từng lớp vẽ. Lần sau xem lại: gõ  xem L .
+      Bước 4. Mở  ket_qua\<chữ>\00_12_buoc.png , nhìn kỹ ô 6 (thứ tự nét).
+      Bỏ dở giữa chừng thì kết quả cũ của chữ đó còn nguyên.
+
+   b) Tính lại chữ đã có số đo, không cần video: bấm đúp  CHAY.cmd , gõ
+                A                 một chữ, khoảng 5 giây
+                A Ư HỎI           nhiều chữ, cách nhau bằng dấu cách
+                het               cả 34 chữ và dấu, khoảng 3 phút
+
+   c) Đưa kết quả vào tool: gõ  nap . Chỉ chữ ĐẠT mới được nạp, chương trình hỏi lại trước
+      khi ghi. Chạy xong một video thì chương trình tự hỏi bước này. Tool đang mở cũng
+      được: bấm  Tạo & xem  là thấy chữ mới. Mở được từ tool: Tab 1, nút  Xử lý ảnh từ video .
+
+   d) Sửa thứ tự nét bằng chuột (khi ô 6 sai, hoặc màn hình báo "CẦN XEM LẠI")
+      Bước 1. Gõ  sua K  (K là chữ cần sửa).
+      Bước 2. Chọn việc ở cột trái rồi bấm lên hình; dòng vàng phía trên nhắc bước kế
+              tiếp. Có: đổi chiều nét, đánh lại thứ tự, nối hai nét, cắt nét, vẽ lại một
+              đoạn, vẽ nét mới, xóa nét. Bấm nhầm thì Ctrl+Z.
+      Bước 3. Bấm  Xem thử bút chạy , đúng thì bấm  LƯU  rồi đóng cửa sổ. Chương trình
+              tự chạy tiếp bước 7 đến 12.
+      Xem thêm  tai_lieu\HUONG_DAN_SUA_NET.md .
+
+   e) Chạy lại nhiều video:  video T NẶNG  hoặc  video het  (cả 34, khoảng 3 giờ). Chương
+      trình in dung lượng sẽ ghi rồi chờ gõ CHAY. Tắt máy giữa chừng thì lần sau gõ lại
+      đúng lệnh cũ, chữ đã xong được bỏ qua.
+
+   f) Xem mà không cần chạy gì
+      Đầu vào : ..\0_du_lieu_vao\DANH_SACH_VIDEO.xlsx , có hình cắt từ 34 video.
+      Kết quả : ket_qua\DANH_MUC.xlsx , rồi vào thư mục từng chữ, ví dụ  ket_qua\A .
 
 
-4. ĐỌC KẾT QUẢ
-   Mỗi chữ có 2 file, ví dụ chữ A:
-   a) A_tung_buoc.png  -  mở bằng Photos, xem 4 ô từ trái sang phải:
-        ô 1  ảnh giấy gốc
-        ô 2  phần mực máy tách được (màu đen)
-        ô 3  đường bút: chấm tròn có số = chỗ đặt bút, mũi tên = chiều đi,
-             số 1, 2 = nét thứ nhất, thứ hai
-        ô 4  chữ tô lại theo đúng chuỗi tọa độ trong file Excel:
-             XANH = khớp mực thật, ĐỎ = tô thừa, XÁM = còn thiếu
-   b) A.xlsx  -  mở bằng Excel, mỗi dòng là một điểm bút đi qua:
-        X, Y (mm)          vị trí trên giấy, gốc ở giữa chữ
-        Z (mm)             độ cao: âm = đang ấn bút, dương = nhấc bút
-        Roll, Pitch, Yaw   góc bút (độ)
-        But                "viet" hoặc "nhac"
-        t (s)              thời điểm bút tới điểm đó, cách đều 0,02 giây
-        v (mm/s)           tốc độ bút; tăng giảm từ từ thì tay máy không giật
+4. MƯỜI HAI BƯỚC: MỖI BƯỚC NHẬN GÌ, RA GÌ
+   Tất cả nằm trong ket_qua\<chữ>\ . Số đầu tên file là số của bước tạo ra nó.
+   File .csv mở bằng Excel, .json mở bằng Notepad.
 
-   Bảng chữ hiện trên màn hình:
-        phủ mực %    phần mực thật được tô lại theo nét tìm được, càng gần 100 càng tốt
-        tràn %       phần tô ra ngoài mực, càng gần 0 càng tốt
-        chuỗi: phủ/tràn %   như hai cột trên, nhưng tô theo đúng chuỗi tọa độ trong file Excel
-        rộng x cao   cỡ chữ robot sẽ viết (mm)
-        lệch tim     bút cách giữa nét bao nhiêu mm; số lớn nhất có thể cao ở
-                     chỗ đặt bút của chữ có đầu nét to (C, E), không phải lỗi
-        ấn max       độ ấn bút lớn nhất, không quá 8 mm
-        t s          thời gian viết xong chữ (giây)
-        nhảy v       tốc độ đổi nhiều nhất giữa hai điểm liền nhau; càng nhỏ càng êm
-        a max        gia tốc lớn nhất của đầu bút
-   Kết quả đã đo 23/12/2026: 34/34 chữ chạy được. Theo nét: phủ mực 97,3 %, tràn 2,1 %.
-   Theo chuỗi tọa độ cuối: phủ 95,2 % (thấp nhất 88,8 % ở P), tràn 4,5 % (cao nhất 8,0 % ở E).
-   Nhảy v nhiều nhất 9,5 mm/s, trung bình 10,6 giây một chữ.
+   Bước 1   nhận  video
+            ra    01_khung_hinh.csv        thời điểm từng khung hình, mỗi giây một ảnh
+   Bước 2   nhận  video
+            ra    02_tu_the_but.csv        vị trí, hướng của khối mã trên bút (máy quay nhìn)
+   Bước 3   nhận  video, bước 2
+            ra    03_giay.png              tờ giấy nắn phẳng, nhìn thẳng từ trên xuống
+   Bước 4   nhận  bước 3
+            ra    04_muc.png, 04_tim_net.csv       vết mực, đường giữa nét, bề rộng nét
+   Bước 5   nhận  bước 2, 3, 4
+            ra    05_but_tren_giay.csv     X Y Z Roll Pitch Yaw của mũi bút trên tờ giấy
+   Bước 6   nhận  bước 4, 5
+            ra    06_thu_tu_net.json       nét nào trước, nét nào sau, đi chiều nào
+   Bước 7   nhận  bước 6
+            ra    07_net_don_gian.json     đường cong trơn thay cho hàng trăm điểm
+   Bước 8   nhận  bước 5, 7
+            ra    08_goc_but.csv           góc bút đổi chậm theo quãng đường kéo
+   Bước 9   nhận  bước 6, 7
+            ra    09_luc_an.csv            độ ấn của bút dọc nét
+   Bước 10  nhận  bước 7, 8, 9
+            ra    10_du_lieu_tool.npz      dữ liệu đúng dạng tool đọc
+   Bước 11  nhận  bước 10
+            ra    11_quy_dao_robot.xlsx    chuỗi robot sẽ chạy: X Y Z, góc, sáu góc khớp
+   Bước 12  nhận  bước 4, 7, 8, 9, 11
+            ra    12_kiem_tra.json, .png   từng mục: giá trị, yêu cầu, ĐẠT hay KHÔNG ĐẠT
+
+   Code nằm trong  ma_nguon , chia bốn giai đoạn, tên file bắt đầu bằng số của bước:
+     giai_doan_1_do_tu_video    b01 b02 b03    video ra số đo
+     giai_doan_2_tim_net        b04 b05 b06    vết mực, tim nét, thứ tự nét
+     giai_doan_3_don_gian       b07 b08 b09    nét, góc bút, độ ấn cho robot
+     giai_doan_4_ra_robot       b10 b11 b12    dữ liệu tool, quỹ đạo sáu khớp, kiểm tra
 
 
-5. TÁM BƯỚC BÊN TRONG (đọc khi viết thuyết minh; các file nằm trong thư mục cac_buoc)
-   b1_doc_anh.py           đọc ảnh giấy, xoay cho chữ đứng đúng chiều
-   b2_tach_muc.py          tách mực khỏi giấy
-   b3_xuong_net.py         tìm đường giữa nét
-   b4_thu_tu_net.py        xếp thứ tự, chiều đi của nét theo tay người viết trong video
-   b5_goc_but_do_an.py     góc bút, độ ấn, bề rộng nét theo vết mực, chữ nào cũng đậm như nhau
-   b6_quy_dao.py           làm tròn góc gãy, thêm nhấc bút, tính thời gian cho êm
-   b7_xuat_excel.py        ghi Excel
-   b8_kiem_tra.py          tô lại chữ, so với mực thật
-   chung.py                đường dẫn và hàm dùng chung
-   chay_tat_ca.py          gọi lần lượt 8 bước (nằm ngoài cac_buoc)
+5. ĐỌC KẾT QUẢ
+   a) 00_12_buoc.png   : 12 ô, ô số mấy là kết quả của bước số đó.
+        ô 1   hai khung hình của video đầu vào: đang viết và cuối video. Máy quay đặt đối
+              diện người viết nên chữ trong video bị ngược, ô 3 đã xoay lại
+        ô 6   chấm tròn có số = chỗ đặt bút của từng nét, mũi tên = chiều đi
+        ô 7   ô vuông cam = điểm điều khiển, đường xanh = nét đã làm trơn
+        ô 8   chấm cam = góc đo trong video, đường xanh = góc robot dùng
+        ô 12  chữ robot viết: XANH đúng mực, XÁM còn thiếu, ĐỎ tràn ra ngoài
+   b) 12_kiem_tra.png : tốc độ, độ ấn, góc nghiêng theo thời gian.
+        Đường tốc độ phẳng quanh 15 mm/s và không chạm 0 giữa nét là tốt.
+   c) 11_quy_dao_robot.xlsx : mỗi dòng cách nhau 0,02 giây.
+        X, Y, Z (mm)       mũi bút trong hệ trục của robot; giữa tờ giấy là 400, 0, 0;
+                           Z âm = đang ấn bút, dương = nhấc bút
+        Roll, Pitch, Yaw   góc bút (độ); bút đứng thẳng là 180, 0, 0
+        J1 đến J6          góc sáu khớp (độ)
+        but                1 = trên giấy, 0 = nhấc
+        v (mm/s)           tốc độ mũi bút
 
 
 6. MUỐN ĐỔI THÌ ĐỔI Ở ĐÂU
-   Mở cửa sổ lệnh tại thư mục này rồi gõ:
-     python chay_tat_ca.py A --cao 60          cỡ chữ 60 mm (mặc định 40). Cỡ chữ là chiều cao
-                                               chữ a, o như trong tool; b, h, g cao gấp 2,5 lần
-     python chay_tat_ca.py A --dt 0.01         điểm cách nhau 0,01 giây (mặc định 0,02)
-     python chay_tat_ca.py A --khong-luu       chỉ xem số, không ghi file
-   Nếu báo thiếu thư viện, thay chữ "python" bằng
-     .venv\Scripts\python      hoặc   ..\2_tool_dieu_khien\.venv\Scripts\python
+   Mở file bằng Notepad, sửa số, lưu, chạy lại.
+     Tốc độ kéo bút, nhấc bút      ..\2_tool_dieu_khien\configs\ti_le_chu_viet.json , dòng
+                                   "duong_lien_mach": số trong "chay_em" (15 mm/s)
+     Nét trơn hơn hoặc sát hơn     b07_don_gian_net.py : SAI_SO_MM = 0.6
+     Góc bút đổi nhanh hay chậm    b08_don_gian_goc.py : XOAY_TOI_DA = 0.5
+     Lực ấn thay đổi nhiều hay ít  b09_luc_an.py       : BUOC_SONG_MM = 40.0
+     Độ đậm chung của chữ          ..\2_tool_dieu_khien\configs\ti_le_chu_viet.json , be_rong_u
+   Ba file b07, b08, b09 nằm trong  ma_nguon\giai_doan_3_don_gian .
+   Sau khi đổi số: gõ  het  rồi  nap .
 
 
 7. LỖI THƯỜNG GẶP
    "Chua co Python 3.11 tro len"
         Cài Python như mục 2 rồi chạy lại.
-   "No module named cv2" (hoặc numpy, scipy, openpyxl)
-        Xóa thư mục .venv ở đây rồi bấm lại CHAY_XU_LY_ANH.cmd.
-   "Chưa có dữ liệu chữ ..."
+   "No module named cv2" (hoặc numpy, scipy, openpyxl, matplotlib)
+        Chạy ..\2_tool_dieu_khien\CAI_DAT.cmd rồi bấm lại CHAY.cmd.
+   "Thiếu thư viện: av ..."
+        Lần đầu chạy từ video hay gặp. Gõ C rồi nhấn Enter để cài (khoảng 30 MB).
+   "không có chữ ..."
         Chữ đó không nằm trong 34 chữ ở mục 1 (ví dụ F, J, W, Z).
-   "Permission denied"
-        File Excel đang mở. Đóng Excel rồi chạy lại.
+   "Thiếu 07_... Hãy chạy bước 7 trước"
+        Chạy lại cả chuỗi cho chữ đó.
+   "File ... đang mở"
+        Đóng file đó trong Excel rồi chạy lại.
+   "Không thấy video gốc của chữ ..."
+        Ghi thư mục có video vào  ..\0_du_lieu_vao\video\noi_co_video.txt , mỗi dòng một
+        đường dẫn.
 
 
 8. CẦN BIẾT
-   - File Excel ở đây để học và viết báo cáo. Muốn robot viết thật, dùng
-     2_tool_dieu_khien\CHAY_TOOL.cmd: tool dùng cùng bộ nét chữ, có thêm bước làm mịn
-     và kiểm giới hạn khớp.
    - Phần này không nối robot, không gửi gì xuống STM32.
-   - Chưa nhận ảnh chữ mới tùy ý: chữ mới cần video quay tay viết để biết thứ tự nét.
+   - Chữ mới từ video: thứ tự nét do máy tự tìm và tự báo chắc hay không chắc. Luôn nhìn
+     ô 6; sai thì sửa theo mục 3d rồi mới nạp vào tool.
+   - Các con số ĐẠT là tính toán và mô phỏng, chưa phải số đo trên robot thật.
+   - Mỗi video để lại khoảng 10 MB trong ket_qua, phần lớn là ảnh khung hình. Xóa thư mục
+     01_khung_hinh của chữ đó lúc nào cũng được.
+   - Tài liệu gốc của từng phương pháp nằm ở  tai_lieu\TAI_LIEU_DAN_CHUNG.md .

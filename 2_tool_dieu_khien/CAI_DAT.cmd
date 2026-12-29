@@ -11,7 +11,7 @@ call :co "tich_hop\dung_chung\nguon_mo\trajectory.py"
 call :co "tich_hop\d_lqr_lqg\he_so\physics_M2026.mat"
 call :co "xu_ly_net_chu\data\chu_hoan_thien.npz"
 call :co "du_lieu_chu\data\danh_muc_ky_tu.json"
-call :co "..\3_stm32_lqr_lqg\Core\Inc\lqg_rung_khau_v461.h"
+call :co "..\4_stm32\firmware_stm32_khu_gon\Core\Inc\lqg_rung_khau_v461.h"
 if defined THIEU goto thieu_file
 echo [2/4] Tim Python 3.11 tro len...
 set "GOC="

@@ -198,6 +198,19 @@ def _init_v461_link_tensors():
 
 _V461_COM_LOC, _V461_I_LOC = _init_v461_link_tensors()
 
+def dat_d6(d6_mm):
+    """Đổi chiều dài đầu bút d6 (mm) của mô hình: động học thuận, Jacobian đầu bút của phần tính bù LQR/LQG theo bút mới.
+    Trọng tâm từng khâu khai theo khớp đứng trước nó (com_rel_cad), nên tính lại com_loc thì khối bút vẫn ở nguyên chỗ so với cổ tay:
+    ma trận quán tính M và mô-men trọng lực G không phụ thuộc d6, vì vậy K, K_f, phần khử gợn đã nạp trong STM32 vẫn đúng."""
+    d6 = float(d6_mm)
+    if not 0.0 < d6 <= 600.0:
+        raise ValueError(f"d6 phải trong khoảng 0 đến 600 mm, đang là {d6_mm!r}")
+    V461_D_M[5] = d6 / 1000.0
+    com, I = _init_v461_link_tensors(); _V461_COM_LOC[:] = com; _V461_I_LOC[:] = I
+
+def d6_mm():
+    return float(V461_D_M[5]) * 1000.0
+
 def geo_v461(q):
     T = _dh_frames_v461(q)
     pts = [T[j, :3, 3] for j in range(6)]
@@ -249,8 +262,8 @@ def discrete_v461(q, delay_s=0.00048, mass=1.0, ts=0.001, k_scale=1.0):
 def tcp_v461(q):
     return _dh_frames_v461(q)[6, :3, 3]
 
-def tcp_batch_v461(Q):
-    """Vectorized forward kinematics DH v461 (unit meters) matching tcp_v461(q) for Q shape (N, 6)."""
+def tcp_batch_v461(Q, d6_mm=None):
+    """Vectorized forward kinematics DH v461 (unit meters) matching tcp_v461(q) for Q shape (N, 6). d6_mm: chieu dai but khac voi mo hinh (doc log cu)."""
     Q = np.asarray(Q, dtype=float); n = len(Q)
     if n == 0:
         return np.zeros((0, 3), dtype=float)
@@ -259,7 +272,7 @@ def tcp_batch_v461(Q):
     for j in range(6):
         c = np.cos(Q[:, j]); s = np.sin(Q[:, j])
         ca = float(V461_ALPHA_COS[j]); sa = float(V461_ALPHA_SIN[j])
-        a_v = float(V461_A_M[j]); d_v = float(V461_D_M[j])
+        a_v = float(V461_A_M[j]); d_v = float(V461_D_M[j]) if j < 5 or d6_mm is None else float(d6_mm) / 1000.0
         t = t + d_v * R[:, :, 2]
         if a_v != 0.0:
             t = t + a_v * (R[:, :, 0] * c[:, None] + R[:, :, 1] * s[:, None])

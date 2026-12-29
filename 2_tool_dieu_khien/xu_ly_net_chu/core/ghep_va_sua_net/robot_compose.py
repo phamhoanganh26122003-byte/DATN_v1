@@ -2867,9 +2867,9 @@ def _run_notes(name: str, k: int, n: int, step: float, f: Dict[str, Any], cfg: O
         )
     else:
         fw_req_line = (
-            f"⚠ BẮT BUỘC firmware 55k (chay_quy_dao_chinh_xac_55k.ino, maxdoan=55000) — file có {segs_v} đoạn (> 30.000), firmware 30k cũ sẽ TỪ CHỐI!"
+            f"⚠ BẮT BUỘC firmware 55k (maxdoan=55000) — file có {segs_v} đoạn (> 30.000), firmware 30k cũ sẽ TỪ CHỐI!"
             if (segs_v is not None and int(segs_v) > 30000) else
-            f"Firmware yêu cầu: {'55k (chay_quy_dao_chinh_xac_55k.ino) hoặc 30k cũ (đều nhận vì ≤ 30.000 đoạn)' if fw_max_n > 30000 else '30k (mặc định) hoặc 55k'}"
+            f"Firmware yêu cầu: {'55k hoặc 30k cũ (đều nhận vì ≤ 30.000 đoạn)' if fw_max_n > 30000 else '30k (mặc định) hoặc 55k'}"
         )
     step_label = "0 (GIỮ NGUYÊN ĐIỂM EXCEL — bước hỗn hợp 3 mm + chèn cục bộ 1,5 mm)" if abs(float(step)) <= 1e-12 else f"{step:g} mm"
     lines = [
@@ -2926,7 +2926,7 @@ def _write_run_guide(
         )
     else:
         fw_banner = (
-            "⚠ BẮT BUỘC FIRMWARE 55k (FIRMWARE_ARDUINO\\chay_quy_dao_chinh_xac_55k\\chay_quy_dao_chinh_xac_55k.ino, maxdoan=55000): "
+            "⚠ BẮT BUỘC FIRMWARE 55k (maxdoan=55000): "
             "bộ file có lượt > 30.000 đoạn; firmware 30k cũ sẽ TỪ CHỐI nạp!"
             if any_over_30k else
             f"FIRMWARE YÊU CẦU: tương thích cả firmware 30k cũ lẫn firmware 55k mới (mọi file ≤ 30.000 đoạn; giới hạn đã đặt = {fw_max_g})."
@@ -2936,7 +2936,7 @@ def _write_run_guide(
         "",
         fw_banner,
         f"PHẦN MỀM NẠP FILE: nạp bằng {pname} Realtime"
-        + (" (ROBOT_V2_2\\MO_ROBOT_V2_2.cmd — bản chia thời gian theo từng điểm d1 + hỗ trợ d1=0 giữ nguyên điểm Excel + chạy chuỗi file)." if pname == "v2_2" else " (v2_1)."),
+        + (" (bản chia thời gian theo từng điểm d1 + hỗ trợ d1=0 giữ nguyên điểm Excel + chạy chuỗi file)." if pname == "v2_2" else " (v2_1)."),
         f"Chế độ: {'CHẠY KHÔ (nhấc cao +' + str(cfg.get('dry_run_z_offset_mm', 30.0)) + ' mm trên mặt giấy)' if dry else 'VIẾT THẬT (giới hạn độ ấn ' + str(cap) + ' mm PROVISIONAL)'}",
         f"HỆ SỐ TỐC ĐỘ ĐÃ KIỂM: Tốc độ (×) = {sp_txt}" + (
             f"  |  KHOẢNG ĐƯỢC PHÉP CHẠY CHO BỘ FILE NÀY: từ {sp_txt} đến 1,0 (mỗi file đều ≤ {max_segs}/{fw_max_g} đoạn tại ×{sp_txt}; KHÔNG đặt thấp hơn {sp_txt} vì có thể vượt giới hạn {fw_max_g} đoạn của Arduino!)."
@@ -2991,7 +2991,7 @@ def _write_run_guide(
         ("  LƯU Ý QUAN TRỌNG: v2_2 CHƯA chạy trên robot thật; lần đầu thử PHẢI chạy khô +30 mm bằng bộ file '_CHAY_KHO_x0.5' riêng (được chia & kiểm ở đúng tốc độ 0,5)."
          if pname == "v2_2" else "  Luôn chạy khô trước khi chạm giấy."),
         dry_step_line,
-        "  Bước 2 — Chạm nhẹ 1 chữ: đo mốc chạm giấy thực tế (tools\\do_moc_giay.py), đặt giới hạn độ ấn 3 mm, chạy thử 1 chữ (xuất đúng hệ số tốc độ mong muốn).",
+        "  Bước 2 — Chạm nhẹ 1 chữ: đo mốc chạm giấy thực tế, đặt giới hạn độ ấn 3 mm, chạy thử 1 chữ (xuất đúng hệ số tốc độ mong muốn).",
         "  Bước 3 — Bài ghép: khi nét chạm nhẹ đạt yêu cầu, đặt giới hạn độ ấn phù hợp (mặc định ≤ 8 mm) rồi chạy bài ghép đúng hệ số tốc độ đã kiểm.",
         "",
         f"Mọi file trên đã được kiểm bằng đúng mã {pname} ở hệ số tốc độ ×{sp_txt}: IK 0/0, D1_KNOTS, ≤ {max_segs} đoạn, Timer4, gói 16 bit, tốc độ mọi đoạn ≤ 4200 xung/s và ≤ 10 kHz, an toàn Z ≤ press_max + 1,6 mm.",

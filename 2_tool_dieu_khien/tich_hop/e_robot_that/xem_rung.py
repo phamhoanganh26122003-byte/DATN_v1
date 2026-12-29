@@ -1,4 +1,4 @@
-"""Phân tích và vẽ rung của MỘT lần robot chạy, trong tiến trình riêng (C42, 23/12/2026, Claude).
+"""Phân tích và vẽ rung của MỘT lần robot chạy, trong tiến trình riêng (C42, 23/12/2026).
 
 Vì sao tách riêng: log 23/12 11:22 cho thấy tool khựng 1,1 s khi robot đang chạy; STM32 mất liên lạc quá 200 ms nên tự dừng.
 Nạp scipy/matplotlib và vẽ đồ thị giữ khóa Python, chặn luôn luồng nói chuyện với STM32.
@@ -26,7 +26,7 @@ def tao_cua_so(w: Any, r: Dict[str, Any]) -> Any:
     from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
     from matplotlib.figure import Figure
 
-    from .du_lieu_robot import ve_mot_lan
+    from .du_lieu_robot import DO_MOI_MRAD, ve_mot_lan
 
     w.title(f"Rung đo bằng encoder: {Path(r['file']).name}")
     w.geometry("1150x720")
@@ -37,8 +37,8 @@ def tao_cua_so(w: Any, r: Dict[str, Any]) -> Any:
     cb = ttk.Combobox(h, textvariable=v, state="readonly", width=8, values=["Tất cả"] + [f"J{j + 1}" for j in range(6)])
     cb.pack(side=tk.LEFT, padx=(4, 12))
     ttk.Label(h, text=f"Chế độ {r['ten_che_do']} · {r['nguon']} · mất {r['mat_mau']} mẫu · "
-                      + (f"rung đầu bút {r['rung_dau_but_um']:.1f} µm (tính từ encoder động cơ)." if r.get("rung_dau_but_um") is not None else
-                         f"rung góc J1–J5 {r['rung_enc_tong_mrad']:.3f} mrad (encoder động cơ).")).pack(side=tk.LEFT)
+                      + f"rung góc J1–J5 {r['rung_enc_tong_mrad'] * DO_MOI_MRAD:.4f}°"
+                      + (f", quy ra đầu bút {r['rung_dau_but_um']:.1f} µm" if r.get("rung_dau_but_um") is not None else "") + " (encoder động cơ).").pack(side=tk.LEFT)
     if r.get("khop_hong"):
         tk.Label(w, bg="#B91C1C", fg="white", pady=4, font=("TkDefaultFont", 10, "bold"),
                  text="Encoder " + ", ".join(f"K{j}" for j in r["khop_hong"]) + " không theo lệnh: KHÔNG dùng số rung lần này để so sánh.").pack(fill=tk.X)

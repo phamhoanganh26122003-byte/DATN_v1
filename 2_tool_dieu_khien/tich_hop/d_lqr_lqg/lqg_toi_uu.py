@@ -1,4 +1,4 @@
-"""Bộ điều khiển DUY NHẤT của tool: LQR (giảm rung) và LQG (LQR + Kalman, tối ưu thêm). 21/12/2026, Claude (C28).
+"""Bộ điều khiển DUY NHẤT của tool: LQR (giảm rung) và LQG (LQR + Kalman, tối ưu thêm). 21/12/2026 (C28).
 
 Người dùng 21/12: "tool chỉ giữ 1 bản tối ưu mới nhất"; "LQR đã giúp giảm rung rồi LQG tối ưu thêm".
 
@@ -10,7 +10,7 @@ Cả hai dùng chung MỘT luật u = −K·x̂ + K_τ·τ trên mô hình ghép
           firmware v463: chế độ 3).
 C40 (23/12): driver thật trễ 19 ms → Kalman chạy trên phần dư encoder đã canh trễ, xem lqg_rung_khau.py.
 LQR v461 cũ (vùng chết 4 bước, mỗi khớp riêng) gần như không phát xung bù nên không còn dùng (C27/C28).
-Số 34 chữ (mô phỏng): chạy python -m tich_hop.d_lqr_lqg.mo_phong_34_chu.
+Số mô phỏng bằng đúng mã C của STM32: 3_lqg_moi/KET_QUA_MO_PHONG.md.
 """
 from __future__ import annotations
 

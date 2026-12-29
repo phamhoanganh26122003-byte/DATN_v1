@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""V30 B1–B5 Accuracy Audit Module (read-only v2_1; zero modifications to E:\\datn).
+"""V30 B1–B5 Accuracy Audit Module (read-only v2_1; zero modifications to the source folder).
 
 Computes:
 - B1: High-order v2_1 quintic joint spline + FK path vs tool reference dense curve:
@@ -268,6 +268,7 @@ def evaluate_b3x_vs_processed_angle(
     processed_true_dense: np.ndarray,
     cfg: Dict[str, Any],
     adjusted_mask_ref: Optional[np.ndarray] = None,
+    vi_tri_ref: Optional[np.ndarray] = None,
 ) -> Dict[str, Any]:
     """V31 Việc 1 + Directive 3 — B3x: exported pen axis at on-paper d1 knots vs processed video angle (k=1.0, sigma=0.0)
     at the SAME on-paper arc-length position (monotonic forward-window 3D ink-hit+press projection).
@@ -412,6 +413,16 @@ def evaluate_b3x_vs_processed_angle(
                 cur = s_id
         a_ref_m[k_i] = AA[s_id] + s_u * (AB[s_id] - AA[s_id])
         knot_adj[k_i] = bool(SEG_ADJ[s_id])
+    if vi_tri_ref is not None and len(vi_tri_ref) == len(ex):
+        # C61: đã biết mỗi điểm nằm ở đâu trên chuỗi gốc thì so đúng chỗ đó. Cách dò điểm gần nhất ở trên bắt nhầm sang lượt
+        # khác khi nét đi lại đè lên nét cũ với góc bút khác (A, N, Ơ), báo lệch vài độ trong khi lệch thật dưới 0,2 độ.
+        w = np.clip(np.asarray(vi_tri_ref, float)[idx_e], 0.0, len(ref) - 1.0)
+        i0 = np.minimum(w.astype(int), len(ref) - 2)
+        u = (w - i0)[:, None]
+        if float(np.linalg.norm(ref[i0, :3] + u * (ref[i0 + 1, :3] - ref[i0, :3]) - ex[idx_e, :3], axis=1).max()) <= 0.5:
+            a_ref_m = ax_r[i0] + u * (ax_r[i0 + 1] - ax_r[i0])
+            a_ref_m = a_ref_m / np.linalg.norm(a_ref_m, axis=1, keepdims=True)
+            knot_adj = adj_ref[i0] | adj_ref[i0 + 1]
     errs = _angle_deg(a_eval, a_ref_m)
     p50 = float(np.percentile(errs, 50))
     p95 = float(np.percentile(errs, 95))

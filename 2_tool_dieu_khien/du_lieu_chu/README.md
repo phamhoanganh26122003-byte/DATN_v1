@@ -1,11 +1,19 @@
-# du_lieu_chu: danh mục chữ và số đo gốc của 5 dấu thanh
+# du_lieu_chu: danh mục 34 chữ và dấu
 
-| Thư mục | Nội dung |
-|---|---|
-| `data/danh_muc_ky_tu.json`, `data/ky_tu/<chữ>/` | Chữ nào lấy từ lần quay nào, đã kiểm tra chưa |
-| `outputs/DAU_…/` | Số đo gốc của dấu sắc, huyền, hỏi, ngã, nặng: đường bút trong video, mặt nạ mực, tim nét. Tool đọc khi viết riêng một dấu |
-| `configs/tool_config.json` | Ngưỡng xử lý lúc đo |
+Ghi chữ nào lấy từ lần quay nào và đã kiểm tra chưa. Đường nét của chữ không nằm ở đây mà ở [`../xu_ly_net_chu`](../xu_ly_net_chu/README.md).
 
-Mã `U00C2`, `U0110`… trong tên thư mục là mã Unicode của chữ có dấu: `U00C2` = Â, `U00CA` = Ê, `U00D4` = Ô, `U0102` = Ă, `U0110` = Đ, `U01A0` = Ơ, `U01AF` = Ư.
+## Cấu trúc
 
-Ảnh giấy và thứ tự nét của cả 34 chữ nằm ở `1_xu_ly_anh/du_lieu/34_chu`.
+| File, thư mục | Nội dung |
+| :--- | :--- |
+| `data/danh_muc_ky_tu.json` | danh mục chung của 34 chữ và dấu |
+| `data/ky_tu/<chữ>/` | thông tin từng chữ: lần quay, nhãn, tình trạng kiểm tra |
+| `configs/tool_config.json` | ngưỡng xử lý lúc đo, **phải giống** `../xu_ly_net_chu/configs/tool_config.json` |
+
+## Mã tên thư mục của chữ có dấu
+
+| Mã | U0102 | U00C2 | U0110 | U00CA | U00D4 | U01A0 | U01AF |
+|---|---|---|---|---|---|---|---|
+| Chữ | Ă | Â | Đ | Ê | Ô | Ơ | Ư |
+
+Ảnh giấy và số đo mới của cả 34 chữ nằm ở `1_xu_ly_anh/ket_qua`; thứ tự nét ở `0_du_lieu_vao/thu_tu_net`.

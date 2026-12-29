@@ -23,7 +23,9 @@ import numpy as np
 REPO_ROOT = Path(__file__).resolve().parents[3]
 TOOL_ROOT = Path(__file__).resolve().parents[2]
 
-V461_MOD_DIR = TOOL_ROOT / "nguon_v461" / "python" / "modules"
+from .duong_dan import NGUON_V461  # noqa: E402
+
+V461_MOD_DIR = NGUON_V461 / "python" / "modules"
 NGUON_MO_DIR = Path(__file__).resolve().parent / "nguon_mo"      # bản tự viết, dùng khi repo tải về không có nguon_v461
 DATN_V1_ROOT = REPO_ROOT / "giao_dien_dieu_khien_stm32"
 DATN_V1_MOD_DIR = DATN_V1_ROOT / "modules"
@@ -315,6 +317,41 @@ def lay_thong_so_nguon(nguon: Optional[str] = None) -> ThongSoNguon:
         return spec
 
 
+def dau_but_mm() -> float:
+    """Chiều dài đầu bút d6 (mm) mà tool đang dùng để tính góc khớp và kiểm lịch."""
+    return float(nap_modules_nguon("v461")["thong_so_robot"].D_MM[5])
+
+
+def dat_dau_but(d6_mm: float) -> bool:
+    """Đổi d6 ở mọi chỗ tool tính động học (IK, FK, các cổng kiểm), để lịch của tool đúng với ô "Đầu bút d6" của bảng.
+    Trả True khi số vừa đổi: quỹ đạo và lịch tính với d6 cũ không còn dùng được. Chỉ đổi trong bộ nhớ, mở lại tool thì về 258 mm.
+    Gồm cả mô hình của phần tính bù LQR/LQG (mo_hinh.dat_d6)."""
+    d6 = float(d6_mm)
+    if not (0.0 < d6 <= 600.0):                              # cùng khoảng bảng STM32 cho nhập; NaN cũng rơi vào đây
+        raise ValueError(f"Đầu bút d6 phải trong khoảng 0 đến 600 mm, đang là {d6_mm!r}")
+    with _LOAD_LOCK:
+        mods = nap_modules_nguon("v461"); ts = mods["thong_so_robot"]
+        if abs(float(ts.D_MM[5]) - d6) < 1e-9:
+            return False
+        from . import chuan_he_truc as cht
+        from .nguon_mo import dh_nghich as mo_n, dh_thuan as mo_t, thong_so_robot as mo_ts
+
+        if hasattr(ts, "set_base_pad_and_d6_mm"):
+            ts.set_base_pad_and_d6_mm(0.0, d6)               # hàm có sẵn của v461: đổi luôn hằng số và bộ nhớ đệm của FK, IK, lập lịch
+        from ..d_lqr_lqg import mo_hinh
+
+        mo_hinh.dat_d6(d6)
+        cht.D_MM = (*cht.D_MM[:5], d6)
+        for m in (mo_ts, mo_t, mo_n):                        # bản động học tự viết, phần kiểm nét chữ dùng
+            m.D_MM = (*m.D_MM[:5], d6)
+        mo_ts.HOME_TCP_POS_MM = (mo_ts.A_MM[0] + mo_ts.D_MM[3], 0.0, mo_ts.D_MM[0] + mo_ts.A_MM[1] - d6)
+        tay = mo_ts.A_MM[1] + mo_ts.D_MM[3] + d6
+        mo_ts.R_TCP_MAX_MM, mo_ts.Z_TCP_MIN_MM, mo_ts.Z_TCP_MAX_MM = mo_ts.A_MM[0] + tay, mo_ts.D_MM[0] - tay, mo_ts.D_MM[0] + tay
+        _SPEC_CACHE.pop("v461", None)
+        lay_thong_so_nguon("v461")                           # kiểm lại FK tại HOME với chiều dài mới
+        return True
+
+
 def cap_nhat_vi_tri_giay_mac_dinh_v461(center_xyz: Tuple[float, float, float]) -> None:
     """Cập nhật tọa độ tâm giấy mặc định cho `v461` (dùng trong khởi tạo hoặc kiểm thử)."""
     global DEFAULT_PAPER_CENTER_V461_MM
@@ -341,6 +378,8 @@ __all__ = [
     "cap_nhat_vi_tri_giay_mac_dinh_v461",
     "chuan_hoa_nguon_datn",
     "dang_dung_nguon_mo",
+    "dat_dau_but",
+    "dau_but_mm",
     "kiem_tra_fk_home",
     "lay_nguon_datn_mac_dinh",
     "lay_thong_so_nguon",

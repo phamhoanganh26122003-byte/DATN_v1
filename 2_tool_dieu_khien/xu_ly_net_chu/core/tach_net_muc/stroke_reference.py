@@ -1,4 +1,4 @@
-"""V39 — NÉT LIỀN MẠCH THEO ĐƯỜNG ĐI NGÒI BÚT MẪU (E:/datn/New_data).
+"""V39 — NÉT LIỀN MẠCH THEO ĐƯỜNG ĐI NGÒI BÚT MẪU (ảnh đường đi ngòi bút vẽ sẵn).
 
 Mỗi chữ có một ảnh mẫu đường đi của ngòi bút: chấm xanh = đặt bút, chấm đỏ = nhấc bút, 1→2 nét thứ nhất, 3→4 nét
 thứ hai. Đường mẫu đã được trích một lần thành `data/net_but_mau.json` (thứ tự, chiều, số nét). Ở đây:
@@ -54,7 +54,7 @@ def _ref_cache_path(D: Dict[str, Any]) -> Optional[Path]:
     if not rd:
         return None
     p = Path(rd)
-    # Tuyệt đối không ghi cache vào E:\datn
+    # Không ghi cache vào thư mục dữ liệu mẫu
     if "e:\\datn" in str(p).lower().replace("/", "\\"):
         return None
     d = p / "stroke_reconstruction"
@@ -1747,7 +1747,7 @@ def reference_runs(D: Dict[str, Any], ink_mask: np.ndarray, ppm: float = 4.0, r_
         all_q = np.vstack(reg_ref_paper)
         rep_r["overall_p95_mm"] = round(float(np.percentile(tS_paper.query(all_q)[0], 95)), 2)
 
-    # Lưu chính xác đường mẫu đã đăng ký (hệ giấy mm) vào rep để audit_v40 đối chiếu thống nhất
+    # Lưu chính xác đường mẫu đã đăng ký (hệ giấy mm) vào rep để đối chiếu
     rep["reg_ref_paper"] = [np.asarray(q_, float).round(3).tolist() for q_ in reg_ref_paper]
 
     # V40-B V5: Tính ứng viên B (trực tiếp từ nét mẫu đã đăng ký) VÀ ứng viên A (đồ thị trục giữa nâng cấp),

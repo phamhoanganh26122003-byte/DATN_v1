@@ -1,0 +1,46 @@
+{
+ "may_quay": {
+  "K": [
+   [
+    1596.8373178116863,
+    0.0,
+    968.7723795716767
+   ],
+   [
+    0.0,
+    1621.8033622372254,
+    544.6106789645962
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ]
+  ],
+  "meo": [
+   [
+    -0.09854992631587457,
+    0.0,
+    -0.005037568526633938,
+    0.00026812980147784165,
+    0.0
+   ]
+  ]
+ },
+ "tieu_cu_do_bang_to_a4": true,
+ "mui_but_trong_khoi_ma_mm": [
+  0,
+  0,
+  -82.0
+ ],
+ "co_but_trong_khoi_ma_mm": [
+  0,
+  0,
+  -48.0
+ ],
+ "truc_can_but": "trục Z của khối mã, chiều dương về đuôi bút",
+ "khoi_ma_truot_mm": 6.0,
+ "do_khop_vong_go": 0.998,
+ "nguon_vi_tri_kep": "dò vòng gờ trên cán",
+ "nguon_goc_but": "đo từ video video_dấu_hỏi.MP4, ngày 25/12/2026"
+}

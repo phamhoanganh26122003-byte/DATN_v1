@@ -1,0 +1,28 @@
+{
+ "thoi_gian_s": 13.059999999999999,
+ "lien_mach": true,
+ "canh_bao": [],
+ "so_net": 1,
+ "vi_tri_giay": {
+  "letter_center_robot_mm": [
+   400.0,
+   0.0
+  ],
+  "paper_z_robot_mm": 0.0,
+  "paper_yaw_deg": 0.0,
+  "paper_plane": {
+   "enabled": false,
+   "status": "FLAT_ASSUMED_PROVISIONAL",
+   "a": 0.0,
+   "b": 0.0,
+   "c": 0.0
+  },
+  "z_offset_mm": 0.0,
+  "kho_giay": "FREE",
+  "sheet": "A4",
+  "sheet_orientation": "landscape",
+  "wrap": false,
+  "fit_to_sheet": false
+ },
+ "ti_le_ghep": null
+}

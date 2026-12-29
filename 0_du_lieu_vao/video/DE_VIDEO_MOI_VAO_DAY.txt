@@ -1,0 +1,2 @@
+﻿Để video mới vào thư mục này rồi kéo thả vào 1_xu_ly_anh\CHAY.cmd .
+34 video gốc (2,9 GB) không chép vào đây. Bấm MO_VIDEO_GOC.cmd để mở thư mục có video gốc.

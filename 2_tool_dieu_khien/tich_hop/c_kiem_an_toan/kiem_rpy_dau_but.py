@@ -1,4 +1,4 @@
-"""CỔNG KIỂM ROLL/PITCH/YAW ĐẦU BÚT KHI XUẤT EXCEL (Claude 20/12/2026, theo yêu cầu người dùng).
+"""CỔNG KIỂM ROLL/PITCH/YAW ĐẦU BÚT KHI XUẤT EXCEL (20/12/2026, theo yêu cầu người dùng).
 
 Mỗi file Excel tool xuất ra phải ghi đúng tư thế đầu bút, tính theo chuẩn `tich_hop/dung_chung/chuan_he_truc.py`:
   - Đầu bút = khung 6 (T_6_BUT = I), mũi bút theo +Z6, d6 = 258 mm.
@@ -27,7 +27,8 @@ from typing import Any, Dict, Optional
 
 import numpy as np
 
-from ..dung_chung.chuan_he_truc import A_MM, D_MM, fk_dau_but, goc_lech_do
+from ..dung_chung import chuan_he_truc as cht
+from ..dung_chung.chuan_he_truc import A_MM, fk_dau_but, goc_lech_do
 from ..dung_chung.he_truc import rpy_deg_sang_R
 
 DUNG_SAI_VI_TRI_MM = 1e-6
@@ -71,7 +72,7 @@ def _chieu_dai_nguon(nguon_datn: str):
     except Exception:
         nguon_datn = "v461" if nguon_datn is None else nguon_datn
     if str(nguon_datn) == "v461":
-        return A_MM, D_MM, "chuan_he_truc (v461)"
+        return A_MM, cht.D_MM, "chuan_he_truc (v461)"
     from ..dung_chung.nguon_dong_hoc import nap_modules_nguon
     ts = nap_modules_nguon(nguon_datn)["thong_so_robot"]
     return tuple(float(v) for v in ts.A_MM), tuple(float(v) for v in ts.D_MM), f"thong_so_robot ({nguon_datn})"

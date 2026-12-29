@@ -1,4 +1,4 @@
-"""Export a writing trajectory as an Excel file that runs in E:\\datn\\.venv\\v2_1 (tinh_quy_dao.py -> Realtime ->
+"""Export a writing trajectory as an Excel file that runs in the v2_1 robot software (tinh_quy_dao.py -> Realtime ->
 "Nhập quỹ đạo từ Excel" -> chay_quy_dao_chinh_xac.ino over COM).
 
 Format accepted by v2_1 (read from tinh_quy_dao.py: doc_d1_realtime_excel / doc_quy_dao_excel)
@@ -37,7 +37,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 from tich_hop.dung_chung.he_truc import R_sang_rpy_deg_lien_tuc, rpy_deg_sang_R, giay_sang_base, rpy_d1_deg
 
-from ..tach_net_muc.stroke_reconstruction import _quat_to_R, _read_csv, fit_quintic
+from ..dung_chung.ham_nho import _quat_to_R, _read_csv, fit_quintic
 
 ROBOT_FILE = "chay_quy_dao_robot.xlsx"     # the ONE robot file per letter (quintic, press/tilt/speed optimised)
 HEADER = ["x (mm)", "y (mm)", "z (mm)", "rx (độ)", "ry (độ)", "rz (độ)", "t (s)"]
@@ -980,7 +980,7 @@ def to_robot_rows(tr: Dict[str, Any], cfg: Dict[str, Any], center_xy: np.ndarray
 
 
 def check_ik_with_v21(data: np.ndarray, v21_dir: Path) -> Dict[str, Any]:
-    """Run v2_1's own IK (read-only import, no bytecode written into E:\\datn)."""
+    """Run v2_1's own IK (read-only import, no bytecode written)."""
     ho_tro = Path(v21_dir) / "ho_tro"
     if not (ho_tro / "dh_nghich.py").is_file():
         return dict(status="SKIPPED_V21_NOT_FOUND", v21_dir=str(v21_dir))
@@ -1349,7 +1349,7 @@ def export_for_chay_quy_dao(run_dir: Path | str, modes: Sequence[str] = ("EXPRES
     report: Dict[str, Any] = dict(label="ROBOT_D1_FOR_V2_1_CHAY_QUY_DAO_CHINH_XAC", run_dir=str(rd), ink_source=D["ink_source"],
                                   placement_status=cfg.get("placement_status", "PLACEMENT_SPECIFIED_BY_USER_NOT_MEASURED"), config=cfg,
                                   letter_center_paper_mm=center.round(3).tolist(), files={},
-                                  how_to_run=["Mở ROBOT_V2_2\\MO_ROBOT_V2_2.cmd -> Realtime.",
+                                  how_to_run=["Mở phần mềm robot v2_2 -> Realtime.",
                                               "Nhập quỹ đạo từ Excel -> chọn file chay_quy_dao_robot.xlsx.",
                                               f"Đặt Khoảng cách d1 = {cfg.get('d1_step_mm', 2.0):g} mm trong v2_1; xem d1_curve để kiểm tra sai lệch nội suy.",
                                               "Đặt thời gian d1 (s) theo duration_s trong báo cáo (hoặc lâu hơn) -> Bắt đầu d -> d1 -> d2."])

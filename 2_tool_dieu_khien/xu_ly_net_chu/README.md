@@ -1,19 +1,19 @@
-# xu_ly_net_chu: bộ xử lý nét đầy đủ
+# xu_ly_net_chu: dữ liệu 34 chữ và mã ghép nét của tool
 
-`data/chu_hoan_thien.npz` là 34 chữ và dấu đã xử lý xong; tool ghép chữ từ đây. Mã trong `core/` là đường đi từ video, ảnh tới bộ dữ liệu đó. Muốn đọc bản ngắn, mỗi bước một file, xem `1_xu_ly_anh`.
+Tool ghép chữ từ `data/chu_hoan_thien.npz`: 34 chữ và dấu đã xử lý xong, do [`1_xu_ly_anh`](../../1_xu_ly_anh/README.md) tạo ra. **Cập nhật dữ liệu:** chạy `python chay.py nap` trong `1_xu_ly_anh`, đừng sửa file này bằng tay.
 
-| Thư mục trong `core/` | Nội dung | Tool gọi khi chạy |
-|---|---|---|
-| `do_the_but_tu_video/` | Đo vị trí, góc bút từ khối 24 mặt ArUco trong video (`polyhedral24.py`, `causal24.py`), làm mượt (`se3_refinement.py`). Muốn chạy cần video riêng và `pip install av` | một phần |
-| `tach_net_muc/` | Tách mực, tìm tim nét, dựng lại nét, thứ tự nét theo tay người viết | có |
-| `ghep_va_sua_net/` | Nối nét, làm thẳng, làm sạch điểm, ghép nhiều chữ | có |
-| `kiem_quy_dao/` | Đường đầu bút giữa hai điểm lệch bao nhiêu so với đường mong muốn | có |
-| `dung_chung/` | Danh mục chữ, đọc ghi Excel và ảnh có tên tiếng Việt, động học để đối chiếu | có |
+## Cấu trúc
 
 | File trong `data/` | Nội dung |
-|---|---|
-| `chu_hoan_thien.npz`, `.json` | Đường bút, góc bút, độ ấn của 34 chữ và dấu |
-| `net_tay_video.json` | Thứ tự và chiều nét của 22 chữ và dấu nặng, lấy từ tay người viết trong video |
-| `net_but_mau.json` | Nét mẫu của các chữ còn lại |
+| :--- | :--- |
+| `chu_hoan_thien.npz`, `.json` | đường bút, góc bút, độ ấn của 34 chữ và dấu |
+| `net_tay_video.json`, `net_but_mau.json` | thứ tự nét lấy từ video và nét mẫu của bản cũ; dữ liệu gốc, repo không có chương trình tạo lại |
 
-`configs/` giữ thông số camera, khối ArUco, kích thước bút và các ngưỡng xử lý. Hiệu chuẩn camera đang ở mức tạm (`PROVISIONAL`).
+| Thư mục trong `core/` | Nội dung |
+| :--- | :--- |
+| `ghep_va_sua_net/` | nối nét, làm thẳng, làm sạch điểm, ghép nhiều chữ |
+| `kiem_quy_dao/` | đường đầu bút giữa hai điểm lệch bao nhiêu so với đường mong muốn |
+| `tach_net_muc/`, `do_the_but_tu_video/` | nét mẫu và số đo cũ của 5 dấu thanh, dùng khi viết riêng một dấu |
+| `dung_chung/` | danh mục chữ, đọc ảnh có tên tiếng Việt, vài hàm nhỏ |
+
+`configs/tool_config.json` giữ các ngưỡng ghép nét. Mã đo từ video nằm ở `1_xu_ly_anh/ma_nguon/giai_doan_1_do_tu_video`, không để ở đây.

@@ -1,7 +1,7 @@
-"""CHUẨN HỆ QUY CHIẾU ĐẦU BÚT (Claude 20/12/2026, theo yêu cầu người dùng: "hệ quy chiếu phải đúng trước").
+"""CHUẨN HỆ QUY CHIẾU ĐẦU BÚT (20/12/2026, theo yêu cầu người dùng: "hệ quy chiếu phải đúng trước").
 
 Một nguồn duy nhất cho mọi phần của tool (IK/FK, Excel, mô phỏng LQG, MATLAB, firmware) và để đối chiếu
-mô phỏng Simscape trong E:\\datn\\LQR_LQG_Robot_6DOF_v2 (chỉ đọc).
+mô phỏng Simscape của đồ án.
 
 1. Base {0} (hệ của tool/firmware): DH chuẩn A_i = Rz(q_i) Tz(d_i) Tx(a_i) Rx(alpha_i), theta_i = q_i (không offset).
    +Z0 hướng lên dọc trục khớp 1, gốc ở chân đế (khớp 2 cao d1 trên gốc), mm.
@@ -19,28 +19,29 @@ mô phỏng Simscape trong E:\\datn\\LQR_LQG_Robot_6DOF_v2 (chỉ đọc).
 from __future__ import annotations
 
 import math
-from typing import Callable, Dict, Sequence, Tuple
+from typing import Callable, Dict, Optional, Sequence, Tuple
 
 import numpy as np
 
 from .he_truc import rpy_deg_sang_R
 
 A_MM: Tuple[float, ...] = (55.0, 330.0, 0.0, 0.0, 0.0, 0.0)
-D_MM: Tuple[float, ...] = (134.0, 0.0, 0.0, 373.0, 0.0, 258.0)
+D_MM: Tuple[float, ...] = (134.0, 0.0, 0.0, 373.0, 0.0, 258.0)      # d6 đổi được: nguon_dong_hoc.dat_dau_but. Đọc qua module, đừng import tên này
 ALPHA_DO: Tuple[float, ...] = (90.0, 0.0, 90.0, -90.0, 90.0, 0.0)
 T_6_BUT = np.eye(4)
 GIAY_Z_MM = 0.0
 AN_BUT_TOI_DA_MM = 8.0
 
-# Bo chieu dai cua mo hinh CAD/Simscape M2026 trong E:\datn (tham khao, KHONG phai chuan)
+# Bo chieu dai cua mo hinh CAD/Simscape M2026 (tham khao, KHONG phai chuan)
 CAD_M2026_A_MM: Tuple[float, ...] = (55.0, 330.0, 0.0, 0.0, 0.0, 0.0)
 CAD_M2026_D_MM: Tuple[float, ...] = (131.0, 0.0, 0.0, 365.0, 0.0, 258.615)
 
 R_WORLD_TU_BASE = np.array([[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0]])
 
 
-def fk_dau_but(q_rad, a_mm: Sequence[float] = A_MM, d_mm: Sequence[float] = D_MM):
-    """q (N,6) rad -> (R_0B (N,3,3), p_0B (N,3) mm). Khung bút = khung 6 (T_6_BUT = I)."""
+def fk_dau_but(q_rad, a_mm: Sequence[float] = A_MM, d_mm: Optional[Sequence[float]] = None):
+    """q (N,6) rad -> (R_0B (N,3,3), p_0B (N,3) mm). Khung bút = khung 6 (T_6_BUT = I). d_mm trống: chiều dài đang dùng (D_MM)."""
+    d_mm = D_MM if d_mm is None else d_mm
     q = np.atleast_2d(np.asarray(q_rad, float)); n = len(q)
     T = np.tile(np.eye(4), (n, 1, 1))
     for j in range(6):
@@ -70,7 +71,7 @@ def goc_lech_do(Ra, Rb):
 
 
 def kiem_vi_tri(fk_fn: Callable, q_rad, *, don_vi_m: bool = False, he_world: bool = False,
-                a_mm=A_MM, d_mm=D_MM) -> float:
+                a_mm=A_MM, d_mm=None) -> float:
     """Lệch vị trí lớn nhất (mm) giữa fk_fn(q) và chuẩn. fk_fn trả (N,3); m hoặc mm; base hoặc world Simscape."""
     p = np.asarray(fk_fn(np.atleast_2d(q_rad)), float) * (1000.0 if don_vi_m else 1.0)
     if he_world:

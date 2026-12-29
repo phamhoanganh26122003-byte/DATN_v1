@@ -1,6 +1,6 @@
 """Chiều cao chữ tiếng Việt theo mẫu QĐ 31/2002/QĐ-BGDĐT, lưới ô li 0,5u và co giãn đồng dạng.
 
-Thiết kế theo `GIAO_TIEP/LENH_CODEX_03.md`:
+Thiết kế:
 - `co_chu_mm` là chiều cao `1 u` (nhóm chữ `a, ă, â, c, e, ê, i, m, n, o, ô, ơ, u, ư, v, x`).
 - 1 ô li = `0,5 u`; dòng kẻ chân `baseline = 0`; gốc ô mỗi chữ đặt trên lưới ngang `0,25` ô li (`0,125 u`).
 - Phép biến đổi trên từng ký tự (và từng dấu) là phép đồng dạng phẳng tuyệt đối trong mặt giấy:
@@ -36,7 +36,7 @@ CONFIG_PATH = TOOL_ROOT / "configs" / "ti_le_chu_viet.json"
 CACHE_DIR = TOOL_ROOT / ".cache_chu"
 
 ENV_TI_LE_CHU_VIET = "TOOL_TICH_HOP_TI_LE_CHU_VIET"
-MAC_DINH_TI_LE_CHU_VIET = True  # Đã qua đủ cổng & được Claude duyệt (204/204, 408/408, 85/85, oracle C 368/368)
+MAC_DINH_TI_LE_CHU_VIET = True  # Đã qua đủ cổng (204/204, 408/408, 85/85, oracle C 368/368)
 
 KHO_GIAY_VUNG_VIET_MM: Dict[str, Tuple[float, float]] = {
     "A4": (267.0, 180.0),  # A4 ngang 297x210 mm trừ lề 15 mm mỗi cạnh
@@ -51,7 +51,7 @@ def _ma_net_tay() -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()[:6] if p.is_file() else "KHONG"
 
 
-_GLYPH_CACHE_VERSION = f"TL31_V4_{_ma_net_tay()}"
+_GLYPH_CACHE_VERSION = f"TL31_V5_{_ma_net_tay()}"      # V5 (24/12/2026): góc bút theo khối mã hiệu chuẩn lại
 _LOCK = threading.RLock()
 _CFG_CACHE: Optional[Dict[str, Any]] = None
 _CFG_MTIME_NS: Optional[int] = None
@@ -1459,10 +1459,10 @@ def kiem_tra_tam_voi_va_ik_ti_le(
         "q_range_deg": q_range_deg,
         "q_min_margin_deg": q_min_margin_deg,
         "dh": {
-            "nguon_datn": ("v461" if abs(float(ts_mod.D_MM[5]) - 258.0) < 1e-6 else "datn_v1"),
+            "nguon_datn": ("v461" if abs(float(ts_mod.D_MM[0]) - 134.0) < 1e-6 else "datn_v1"),      # nhận theo d1: d6 đổi được
             "source": (
                 "2_tool_dieu_khien/nguon_v461/python/modules/thong_so_robot.py"
-                if abs(float(ts_mod.D_MM[5]) - 258.0) < 1e-6
+                if abs(float(ts_mod.D_MM[0]) - 134.0) < 1e-6
                 else "giao_dien_dieu_khien_stm32/modules/thong_so_robot.py"
             ),
             "a_mm": list(ts_mod.A_MM),
@@ -2010,39 +2010,13 @@ def tao_quy_dao_dau_thanh_doc_lap(
     o_vuong_u = float(dt_cfg["o_vuong_u"])
     dau_nang_max_u = float(dt_cfg.get("dau_nang_max_u", 0.22))
 
-    mods = gc_mod._load_xu_ly_anh_modules(ver)
-    rc = mods["robot_compose"]
-    rde = mods["robot_d1_export"]
     ik_mod, ts_mod = gc_mod._load_giao_dien_ik(nguon_eff)
-    xla_root = gc_mod._root_cho_phien_ban(ver)
 
-    rd, _ = rc.resolve_letter_run(xla_root, t_key, data_root=gc_mod.XU_LY_ANH_V424_ROOT)
-    if rd is None:
-        raise FileNotFoundError(f"Không tìm thấy dữ liệu gốc dấu thanh {t_key}")
-
-    cfg = dict(rde.DEFAULTS)
-    cfg.update(gc_mod._doc_tool_config_v424(ver))
-    cfg.update(
-        letter_data_root=str(gc_mod.XU_LY_ANH_V424_ROOT),
-        paper_yaw_deg=0.0,
-        paper_z_robot_mm=0.0,
-        letter_center_robot_mm=[400.0, 0.0],
-        z_offset_mm=0.0,
-        lock_true_video_angle=True,
-        small_tilt_keep=1.0,
-        medium_tilt_keep=1.0,
-        small_tilt_vertical_bias=0.0,
-        small_axis_smooth_mm=0.0,
-    )
-    Rr = rde.paper_to_reading(cfg)
-    sig = hashlib.sha256(f"{ver}|{t_key}|excel60".encode("utf-8")).hexdigest()[:16]
-    raw_en = rc._load_single_run_entry(xla_root, rd, cfg, sig, Rr, use_disk_cache=False)
-    sc_tr = rde.scale_trajectory(dict(P=raw_en["P"], A=raw_en["A"]), np.zeros(2), 1.0, False, cfg)
-    dat, _ = rde.to_robot_rows(dict(P=sc_tr["P"], A=sc_tr["A"], t=raw_en["t"]), cfg, np.zeros(2), frame="reading")
-
-    xy_raw, z_raw = _robot_to_reading_canon(dat[:, :3], (400.0, 0.0), 0.0)
-    rpy_raw = np.asarray(dat[:, 3:6], dtype=np.float64)
-    t_raw = np.asarray(dat[:, 6] - dat[0, 6], dtype=np.float64)
+    # C62: dùng đúng dữ liệu dấu thanh đang ghép vào từ (trước đây dựng lại từ số đo thô nên góc bút khác với khi viết trong từ)
+    dau = lay_dau_thanh_chuan(t_key, ver)
+    xy_raw, z_raw = np.asarray(dau["xy_read"], dtype=np.float64), np.asarray(dau["z_abs"], dtype=np.float64)
+    rpy_raw = np.asarray(dau["rpy_deg"], dtype=np.float64)
+    t_raw = np.asarray(dau["t_s"], dtype=np.float64) - float(dau["t_s"][0])
     pd_raw = z_raw < -0.01
     if not np.any(pd_raw):
         raise RuntimeError(f"Dấu thanh {t_key} không có điểm bút xuống")
@@ -2147,7 +2121,7 @@ def tao_quy_dao_dau_thanh_doc_lap(
             z_offset_mm=z_offset_mm,
         )[1],
         "dense_t": t_scaled_dense,
-        "cfg_plane": cfg,
+        "cfg_plane": {},
     }
     return qd, raw_info
 

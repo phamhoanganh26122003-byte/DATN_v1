@@ -1,6 +1,6 @@
 """Dataclass QuyDao - hop dong du lieu quy dao chung cho TOOL_TICH_HOP.
 
-Don vi quy uoc theo HOP_DONG_DU_LIEU.md muc 1:
+Don vi quy uoc:
 - t_s: (N,) float64, thoi gian tang nghiem ngat (s)
 - xyz_mm: (N, 3) float64, toa do dau but trong he robot (mm)
 - rpy_deg: (N, 3) float64, goc roll/pitch/yaw (do), R = Rz(rz)*Ry(ry)*Rx(rx), KHONG giam goc
@@ -30,7 +30,9 @@ EXCEL_HEADER: List[str] = [
 ]
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-_THONG_SO_PATH = Path(__file__).resolve().parents[2] / "nguon_v461" / "python" / "modules" / "thong_so_robot.py"  # C33: v461 (robot that)
+from .duong_dan import NGUON_V461  # noqa: E402
+
+_THONG_SO_PATH = NGUON_V461 / "python" / "modules" / "thong_so_robot.py"  # C33: v461 (robot that)
 if not _THONG_SO_PATH.is_file():
     _THONG_SO_PATH = Path(__file__).resolve().parent / "nguon_mo" / "thong_so_robot.py"      # repo tải về: cùng giới hạn khớp
 _JOINT_LIMITS_CACHE: Optional[Tuple[np.ndarray, np.ndarray]] = None

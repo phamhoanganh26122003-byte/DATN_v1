@@ -1,4 +1,4 @@
-"""Nhận dạng tần số dao động khớp & Bộ định hình đầu vào (Input Shaping ZV / ZVD / EI) — LENH_ANTIGRAVITY_11.
+"""Nhận dạng tần số dao động khớp & Bộ định hình đầu vào (Input Shaping ZV / ZVD / EI).
 
 Mục tiêu:
 - Nhận dạng chính xác tần số tự nhiên `f_n` và hệ số cản `zeta` từ mô hình vật lý ghép đôi

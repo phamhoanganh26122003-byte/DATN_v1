@@ -30,7 +30,7 @@ from ..dung_chung.duong_dan import FIRMWARE
 
 TOOL_ROOT = Path(__file__).resolve().parents[2]
 REPO_ROOT = TOOL_ROOT.parent
-BIN_MAC_DINH = FIRMWARE / "build" / "ENCODER_LQR_LQG.bin"
+BIN_MAC_DINH = FIRMWARE / "build" / "ENCODER_KHU_GON.bin"
 CAU_HINH = TOOL_ROOT / "configs" / "nap_firmware.json"
 THU_MUC_SAO_LUU = TOOL_ROOT / "ket_qua" / "sao_luu_firmware"
 

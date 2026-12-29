@@ -1,0 +1,72 @@
+﻿HƯỚNG DẪN SỬ DỤNG CHO NGƯỜI MỚI - MATLAB LQG GIẢM RUNG
+Mở file này bằng Notepad. Phần kỹ thuật và bảng số nằm ở README.md.
+
+
+1. PHẦN NÀY LÀM GÌ
+   Mô phỏng robot viết một quỹ đạo bất kỳ, so rung đầu bút khi KHÔNG bù và khi có LQG.
+   Chỉ dùng góc và vận tốc từ encoder động cơ, không dùng cảm biến rung IMU.
+   Chạy hoàn toàn trên máy tính: không nối robot, không nạp gì xuống STM32.
+
+
+2. CẦN CÀI GÌ
+   MATLAB R2016b trở lên. Không cần Simulink, không cần toolbox.
+   Nên giữ nguyên thư mục trong DATN_v1 để phần chọn xung gọi được mã của tool
+   (2_tool_dieu_khien\.venv). Thiếu Python vẫn chạy, nhưng giảm rung ít hơn.
+
+
+3. CÁCH CHẠY
+   Bước 1. Mở MATLAB.
+   Bước 2. Mở file CHAY_QUY_DAO.m trong thư mục này.
+   Bước 3. Bấm nút Run (tam giác xanh). Nếu MATLAB hỏi thì chọn Change Folder.
+   Bước 4. Chọn file quỹ đạo Excel hoặc CSV, chờ dấu >> hiện lại.
+           Chữ ngắn mất vài phút, chuỗi dài 2 phút như acinsxu có thể hơn chục phút.
+   Hoặc gõ thẳng:  CHAY_QUY_DAO('quy_dao/acinsxu.xlsx')
+
+
+4. NHẬN FILE NÀO
+   - chuỗi chữ tool xuất (x, y, z, rx, ry, rz, t), 11_quy_dao_robot của phần xử lý ảnh;
+   - file có góc khớp q1...q6 hoặc J1...J6;
+   - file tự làm chỉ có 3 cột X_mm, Y_mm, Z_mm (z = 0 là mặt giấy, z <= 0 là hạ bút),
+     xem mẫu quy_dao\vi_du_tron_xyz.csv.
+   Đổi tốc độ cho file chỉ có XYZ:  CHAY_QUY_DAO('ten.csv', struct('v_mm_s',50))
+
+
+5. ĐỌC KẾT QUẢ
+   Trên cửa sổ lệnh:
+     "KHONG" = không bù, "LQG" = có bù; "giam" càng lớn càng tốt.
+     "Doi ra xung: chon xung it rung (ma cua tool)" = đang dùng đúng mã làm tròn xung của tool.
+   Trong ket_qua\<tên file>:
+     bang.csv            bảng số (mở bằng Excel)
+     rung_....png        trên: độ rung đầu bút; dưới: xung bù STM32
+     net_....png         nét chữ, độ lệch phóng to 50 lần
+     robot_3d_....png    robot 3D
+     khau_rung_....png   rung từng khâu K1...K6, KHÔNG bù và LQG
+     bu_rung_....png     xung bù từng khớp: LQR tính sẵn và phần STM32 thêm
+     vao_ra_khop_....png đầu vào (góc muốn), đầu ra (góc khâu) từng khớp, kèm sai lệch
+     vao_ra_but_....png  đầu vào, đầu ra của đầu bút theo X, Y, Z, kèm sai lệch
+     rung_khau.csv       số rung, sai lệch, xung bù của từng khớp
+   Bốn hình khau_rung, bu_rung, vao_ra cũng hiện sẵn trên màn hình MATLAB để phóng to.
+   Khớp 6 không được bù (bù = 0) nên hai đường trùng nhau.
+
+
+6. LỖI THƯỜNG GẶP
+   "Undefined function 'b1_tham_so_robot'"
+        MATLAB đang đứng ở thư mục khác: làm lại bước 3, chọn Change Folder.
+   "Khong bu duoc trong gioi han dong co, hay giam toc do quy dao."
+        Quỹ đạo quá nhanh so với động cơ: tăng thời gian hoặc giảm v_mm_s.
+   "Not enough input arguments"
+        Đã bấm Run nhầm một file hàm; mở CHAY_QUY_DAO.m và chạy file đó.
+   Muốn xem mô hình Simulink
+        Mở simulink\DUNG_MO_HINH.m rồi bấm Run. Cần Simulink, Simscape,
+        Simscape Multibody và thư mục matlab_lqg_v2 (CAD, không kèm
+        trong repo); không thấy ở E:\datn thì chương trình hỏi chỗ để.
+
+
+7. TỪ NGỮ
+   LQR nhìn trước   phần bù tính sẵn trên máy tính cho cả bài viết
+   Kalman           bộ lọc ước lượng độ lệch của động cơ từ encoder
+   LQG              LQR cộng Kalman, thêm khử gợn động cơ
+   RMS              giá trị rung trung bình
+
+   Số giảm rung ở đây là MÔ PHỎNG. Số thật phải đo trên robot.
+   Bản 29/12/2026 đã chạy thử bằng GNU Octave 8, chưa chạy bằng MATLAB.

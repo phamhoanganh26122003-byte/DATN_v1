@@ -186,7 +186,7 @@ def clean_seg(seg: Dict[str, Any], dups: bool = True, spikes: bool = True, only_
     return out
 
 
-# --- bản sao đúng bộ đếm vòng xoắn nhỏ của tools/audit_v40.py (để cổng làm sạch không sinh vòng) ---
+# --- bộ đếm vòng xoắn nhỏ (để cổng làm sạch không sinh vòng) ---
 import math
 def _detect_tiny_loops(P: np.ndarray, W: np.ndarray, ref_pts: np.ndarray | None = None) -> int:
     """Đếm số vòng xoắn nhỏ bất thường (bán kính < 0,5*w) bằng tổng góc quay tiếp tuyến >= 260°

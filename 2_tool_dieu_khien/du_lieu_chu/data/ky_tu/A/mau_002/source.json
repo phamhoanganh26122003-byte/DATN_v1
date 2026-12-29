@@ -1,6 +1,6 @@
 {
   "video_name": "video_chu_a.MP4",
-  "source_path": "E:\\roll_p_y\\video_chu_a.MP4",
+  "source_path": "1_xu_ly_anh/du_lieu/data_input/video_chu_a.MP4",
   "sha256": "300f108ab72f9812369f03861039f7eeaad9bebac8e353c6143eba884bc49a48",
   "width": 1920,
   "height": 1080,
@@ -12,8 +12,6 @@
   "evidence_time_base": "1/30000",
   "evidence_timestamp_s": 23.189833,
   "original_preserved": true,
-  "linked_runs": [
-    "outputs\\A\\mau_002\\run_20261204_114811_1fdd"
-  ],
+  "linked_runs": [],
   "created_at": "2026-12-03T11:20:02.898876+07:00"
 }

@@ -1,4 +1,4 @@
-"""Xuất HỒ SƠ KẾT QUẢ: một thư mục tự đủ để gửi người khác kiểm tra trên máy khác (C60, 24/12/2026, Claude).
+"""Xuất HỒ SƠ KẾT QUẢ: một thư mục tự đủ để gửi người khác kiểm tra trên máy khác (C60, 24/12/2026).
 
     python -m tich_hop.e_robot_that.ho_so <thu_muc_chua_ho_so> <file.jsonl> [<file.jsonl> ...]
 In ra stdout từng dòng JSON (ASCII): {"buoc": ...} khi đang làm, {"xong": thư mục} hoặc {"loi": ...} ở cuối. Chạy ở tiến trình riêng để
@@ -26,7 +26,7 @@ from .du_lieu_robot import HEADER_LQG, THU_MUC_LOG, ma_thiet_ke_tool, phan_tich_
 
 MAU_HO_SO = Path(__file__).resolve().parent / "mau_ho_so"
 THU_MUC_HO_SO = THU_MUC_LOG.parent / "ho_so"
-CHE_DO = {0: "KHÔNG", 1: "LQR", 3: "LQG"}
+CHE_DO = {0: "KHÔNG", 1: "LQR", 3: "LQG cũ", 4: "LQG"}
 TOI_DA_MOI_CHE_DO = 10
 J6 = [f"J{j + 1}" for j in range(6)]
 
@@ -42,7 +42,7 @@ def _meta(p: Path) -> Optional[Dict[str, Any]]:
 
 
 def _khoa(m: Dict[str, Any]) -> Tuple[Any, ...]:
-    return m.get("chuoi"), m.get("co_chu_mm"), str(m.get("lich") or ""), m.get("ma_tool")
+    return m.get("chuoi"), m.get("co_chu_mm"), str(m.get("lich") or ""), m.get("ma_tool"), m.get("v_viet_mm_s")
 
 
 def cung_nhom_moi_nhat(thu_muc: Path = THU_MUC_LOG) -> List[Path]:
@@ -60,7 +60,7 @@ def cung_nhom_moi_nhat(thu_muc: Path = THU_MUC_LOG) -> List[Path]:
 
 def dem_che_do(paths: Sequence[Path]) -> str:
     d = [CHE_DO.get((_meta(p) or {}).get("che_do"), "?") for p in paths]
-    return ", ".join(f"{d.count(c)} {c}" for c in ("KHÔNG", "LQR", "LQG", "?") if c in d)
+    return ", ".join(f"{d.count(c)} {c}" for c in ("KHÔNG", "LQR", "LQG", "LQG cũ", "?") if c in d)
 
 
 def uoc_dung_luong_mb(paths: Sequence[Path]) -> float:
@@ -94,18 +94,20 @@ def tong_hop(nhom: Dict[str, List[Dict[str, Any]]]) -> Dict[str, Any]:
     for c, rs in nhom.items():
         y = np.array([r["rung_dau_but_um"] for r in rs]); goc = np.array([r["rung_enc_mrad"][:5] for r in rs]); v = np.array([r["van_toc_rung_mrad_s"][:5] for r in rs])
         d: Dict[str, Any] = {"so_lan": len(rs), "rung_dau_but_um": float(y.mean()), "do_lech_chuan_um": float(y.std(ddof=1)) if len(y) > 1 else None,
-                             "rung_goc_mrad": goc.mean(0).tolist(), "van_toc_rung_mrad_s": v.mean(0).tolist(), "giam_%": None, "ktc95": None, "ktc_loai": None, "doi_tung_khop_%": None}
+                             "rung_goc_mrad": goc.mean(0).tolist(), "van_toc_rung_mrad_s": v.mean(0).tolist(), "rung_goc_gop_mrad": float(np.mean([r["rung_enc_tong_mrad"] for r in rs])), "giam_goc_%": None, "giam_%": None, "ktc95": None, "ktc_loai": None, "doi_tung_khop_%": None}
         if c != "KHÔNG" and k:
             y0 = np.array([r["rung_dau_but_um"] for r in k]); d["giam_%"] = float(100 * (1 - y.mean() / y0.mean()))
             g0 = np.array([r["rung_enc_mrad"][:5] for r in k]).mean(0)
+            t = lambda R: np.mean([r["rung_enc_tong_mrad"] for r in R])
+            d["giam_goc_%"] = float(100 * (1 - t(rs) / t(k)))
             d["doi_tung_khop_%"] = [float(100 * (a / b - 1)) if b > 0 else None for a, b in zip(goc.mean(0), g0)]
             d["ktc95"] = _giam_lap(y, y0); d["ktc_loai"] = "chạy lặp" if d["ktc95"] else None
             if d["ktc95"] is None:
                 from .du_lieu_robot import _khoang_tin_cay
                 a, b = (r["_dp"][np.asarray(r["_chay"], bool)] for r in (k[-1], rs[-1])); d["ktc95"] = _khoang_tin_cay(a, b, 1000.0); d["ktc_loai"] = "trong một lần chạy" if d["ktc95"] else None
         ra[c] = d
-    if len(nhom.get("LQR") or []) >= 2 and len(nhom.get("LQG") or []) >= 2:
-        a, b = ([r["rung_dau_but_um"] for r in nhom[c]] for c in ("LQG", "LQR"))
+    if len(nhom.get("LQR") or []) >= 2 and len(nhom.get("LQG cũ") or []) >= 2:
+        a, b = ([r["rung_dau_but_um"] for r in nhom[c]] for c in ("LQG cũ", "LQR"))
         ra["LQG_so_voi_LQR"] = {"giam_%": float(100 * (1 - np.mean(a) / np.mean(b))), "ktc95": _giam_lap(a, b)}
     return ra
 
@@ -138,7 +140,7 @@ def _sha(p: Path) -> str:
     return hashlib.sha256(Path(p).read_bytes()).hexdigest()
 
 
-def thong_so() -> Dict[str, Any]:
+def thong_so(d6_mm: float = 258.0) -> Dict[str, Any]:
     from ..b_lap_lich import loc_quy_dao, dieu_khien as dk
     from ..dung_chung.chuan_he_truc import A_MM, ALPHA_DO, D_MM
     from ..d_lqr_lqg import lqg_toi_uu as tu, mo_hinh as mh
@@ -149,7 +151,7 @@ def thong_so() -> Dict[str, Any]:
     p = {**MAC_DINH, **tu.tham_so()}
     f = lambda x: [float(v) for v in np.asarray(x, float).reshape(-1)]
     return {
-        "robot": {"dh_d_mm": f(D_MM), "dh_a_mm": f(A_MM), "dh_alpha_do": f(ALPHA_DO), "ti_so_truyen": f(mh.V461_RATIOS), "xung_moi_vong": 4000, "dem_encoder_moi_vong": 4000,
+        "robot": {"dh_d_mm": f((*D_MM[:5], d6_mm)), "dh_a_mm": f(A_MM), "dh_alpha_do": f(ALPHA_DO), "ti_so_truyen": f(mh.V461_RATIOS), "xung_moi_vong": 4000, "dem_encoder_moi_vong": 4000,
                   "mrad_moi_xung": f(dq * 1e3), "xung_moi_do": f(np.pi / 180 / dq), "goc_min_do": f(mh.V461_Q_MIN_DEG), "goc_max_do": f(mh.V461_Q_MAX_DEG), "goc_home_do": f(np.degrees(mh.V461_Q_HOME_RAD)),
                   "khoi_luong_khau_kg": f(mh.V461_MASSES_KG)},
         "mo_hinh": {"tu_the_thiet_ke_do": f(Q_THIET_KE_DO), "do_cung_k_Nm_rad": f(mh.kk_v461), "giam_chan_c_Nms_rad": f(mh.cc_v461), "quan_tinh_dong_co_kgm2": f(mh.jm_v461), "ma_sat_nhot_B_Nms_rad": f(h["B"]),
@@ -199,15 +201,20 @@ def _ktc(k: Optional[Sequence[float]]) -> str:
     return "–" if not k else f"{so(k[0])} đến {so(k[1])} %"
 
 
+def _do(x: Any) -> Any:
+    """mrad → độ (số, danh sách hoặc None)."""
+    return None if x is None else [_do(v) for v in x] if isinstance(x, (list, tuple)) else float(x) * 0.18 / np.pi
+
+
 def ket_luan(th: Dict[str, Any]) -> List[str]:
     c = []
-    for m in ("LQR", "LQG"):
+    for m in ("LQR", "LQG cũ"):
         d = th.get(m)
         if not d or d["giam_%"] is None:
             continue
         g, k = d["giam_%"], d["ktc95"]
         ro = "" if k is None or k[0] > 0 or k[1] < 0 else ", chưa đủ rõ vì khoảng tin cậy chứa 0"
-        c.append(f"<b>{m}</b> {'giảm' if g >= 0 else 'làm tăng'} rung đầu bút <b>{so(abs(g))} %</b>" + (f" (khoảng tin cậy 95 %: {_ktc(k)}, {d['ktc_loai']}){ro}" if k else "") + f", {d['so_lan']} lần chạy.")
+        c.append(f"<b>{m}</b> {'giảm' if d['giam_goc_%'] >= 0 else 'làm tăng'} rung góc gộp J1–J5 <b>{so(abs(d['giam_goc_%']))} %</b>; quy ra đầu bút {'giảm' if g >= 0 else 'tăng'} <b>{so(abs(g))} %</b>" + (f" (khoảng tin cậy 95 %: {_ktc(k)}, {d['ktc_loai']}){ro}" if k else "") + f", {d['so_lan']} lần chạy.")
         t = d["doi_tung_khop_%"]; giam, tang = ([f"J{j + 1} {so(abs(x), 0)} %" for j, x in enumerate(t) if x is not None and (x < -15 if am else x > 15)] for am in (True, False))
         if giam or tang:
             c.append(f"{m}, từng khớp: " + "; ".join(([f"giảm {', '.join(giam)}"] if giam else []) + ([f"tăng {', '.join(tang)}"] if tang else [])) + ".")
@@ -221,7 +228,7 @@ def _gioi_han(nhom: List[Dict[str, Any]]) -> List[str]:
     c = ["Số µm được <b>tính từ encoder ở động cơ</b> qua động học của tay, không đo trực tiếp ở đầu bút. Rung do tay đàn hồi sau hộp số thì encoder động cơ không thấy trực tiếp.",
          "LQR/LQG cố ý cho động cơ lệch đi vài chục xung để đầu bút đứng yên, nên rung đo ở encoder của một khớp có thể tăng. Số liệu này không cho biết phần tăng đó có lợi hay có hại ở đầu bút.",
          "Mức giảm chỉ đúng cho dải 5–40 Hz. Dải này là lựa chọn của đồ án, không phải tiêu chuẩn."]
-    it = [f"{g['chu']}: {m} mới {d['so_lan']} lần" for g in nhom for m, d in g["tong_hop"].items() if m in ("KHÔNG", "LQR", "LQG") and d["so_lan"] < 3]
+    it = [f"{g['chu']}: {m} mới {d['so_lan']} lần" for g in nhom for m, d in g["tong_hop"].items() if m in ("KHÔNG", "LQR", "LQG cũ") and d["so_lan"] < 3]
     if it:
         c.append("Có chế độ chạy chưa đủ 3 lần (" + "; ".join(html.escape(x) for x in it) + "), nên chưa đánh giá chắc được khác nhau giữa các lần chạy.")
     if len(nhom) == 1:
@@ -241,11 +248,11 @@ code{font:14px Consolas,monospace;background:#f1f3f5;padding:1px 5px}pre{backgro
 """
 
 CHU_THICH = {
-    "so_sanh": "So sánh lần chạy mới nhất của mỗi chế độ. a: rung đầu bút, vạch sai số là khoảng tin cậy 95 % trong một lần chạy. b, c: góc và vận tốc rung từng khớp; nét đứt là rung giả do encoder chỉ đếm số nguyên. d: rung theo thời gian. e: phổ trước khi lọc.",
+    "so_sanh": "So sánh lần chạy mới nhất của mỗi chế độ, đơn vị độ. a: rung góc gộp J1–J5, vạch sai số là khoảng tin cậy 95 % trong một lần chạy. b, c: góc và vận tốc rung từng khớp. d: rung theo thời gian. e: phổ trước khi lọc.",
     "lap_lai": "Độ lặp lại giữa các lần chạy. a: mỗi chấm là một lần chạy, vạch ngang là trung bình. b: cột là trung bình, chấm là từng lần.",
-    "duong_but": "Nét chữ tính từ góc khớp lúc bút ở sát giấy, nhìn từ trên xuống. Màu cho biết đoạn nào rung nhiều.",
+    "duong_but": "Nét chữ tính từ góc khớp lúc bút ở sát giấy, nhìn từ trên xuống. Màu là góc rung RMS trong từng khoảng 50 ms.",
     "bam_goc": "Cột đầu: góc mong muốn và góc thực tế của 6 khớp (hai đường gần trùng nhau). Các cột sau: sai lệch, chưa lọc.",
-    "xung_bu": "Số xung LQR/LQG cộng thêm vào từng khớp trong lúc chạy.",
+    "xung_bu": "Góc (độ) LQR/LQG cộng thêm vào từng khớp trong lúc chạy.",
     "pho_tung_khop": "Phổ sai lệch của từng khớp, chưa lọc. Chỗ LQR/LQG nằm trên đường KHÔNG bù là tần số rung tăng.",
 }
 
@@ -274,7 +281,7 @@ def _cong_thuc(ts: Dict[str, Any]) -> Tuple[str, bool]:
 def _bang_thong_so(ts: Dict[str, Any]) -> str:
     r, m, l, q, k, g, h = ts["robot"], ts["mo_hinh"], ts["lich"], ts["lqr"], ts["lqg"], ts["khu_gon"], ts["gioi_han_bu"]
     d = lambda t, x: [t, *[gon(v) for v in x]] + ["–"] * (6 - len(x))
-    o = ["<h3>Robot</h3>", bang(["", *J6], [d("DH d (mm)", r["dh_d_mm"]), d("DH a (mm)", r["dh_a_mm"]), d("DH α (độ)", r["dh_alpha_do"]), d("Tỉ số truyền", r["ti_so_truyen"]), d("1 xung (mrad)", r["mrad_moi_xung"]), d("Xung mỗi độ", r["xung_moi_do"]),
+    o = ["<h3>Robot</h3>", bang(["", *J6], [d("DH d (mm)", r["dh_d_mm"]), d("DH a (mm)", r["dh_a_mm"]), d("DH α (độ)", r["dh_alpha_do"]), d("Tỉ số truyền", r["ti_so_truyen"]), d("1 xung (độ)", _do(r["mrad_moi_xung"])), d("Xung mỗi độ", r["xung_moi_do"]),
                                                        d("Góc nhỏ nhất (độ)", r["goc_min_do"]), d("Góc lớn nhất (độ)", r["goc_max_do"]), d("Góc HOME (độ)", r["goc_home_do"]), d("Khối lượng khâu (kg)", r["khoi_luong_khau_kg"])]),
          "<p>Động cơ 4000 xung mỗi vòng, encoder 4000 đếm mỗi vòng, gắn ở trục động cơ.</p>",
          "<h3>Lịch êm</h3>", bang(["", *J6], [d("Trần tốc độ động cơ (vòng/s)", l["toc_do_toi_da_vong_s"]), d("Trần gia tốc động cơ (vòng/s²)", l["gia_toc_toi_da_vong_s2"]), d("Phát sớm (ms)", l["phat_som_ms"])]),
@@ -308,9 +315,9 @@ def _bao_cao(nhom: List[Dict[str, Any]], lan: List[Dict[str, Any]], ts: Dict[str
         if len(nhom) > 1:
             o.append(f"<h3>Chữ “{e(str(g['chu']))}”, {gon(g['co_chu_mm'] or 0)} mm, {e(g['lich'])}</h3>")
         o.append('<div class="kl">' + "".join(f"<p>{x}</p>" for x in ket_luan(th)) + "</div>")
-        o.append(bang(["Chế độ", "Số lần", "Rung đầu bút (µm)", "Độ lệch chuẩn", "Giảm so với KHÔNG", "Khoảng tin cậy 95 %", *[f"{x} (mrad)" for x in J6[:5]]],
-                      [[("KHÔNG bù" if c == "KHÔNG" else c), d["so_lan"], so(d["rung_dau_but_um"]), so(d["do_lech_chuan_um"], 2), "mốc" if c == "KHÔNG" else "–" if d["giam_%"] is None else so(d["giam_%"]) + " %", _ktc(d["ktc95"]) + (f"<br><span class='phu'>{d['ktc_loai']}</span>" if d["ktc95"] else ""),
-                        *[so(x, 3) for x in d["rung_goc_mrad"]]] for c in ("KHÔNG", "LQR", "LQG") for d in [th.get(c)] if d]))
+        o.append(bang(["Chế độ", "Số lần", "Rung góc J1–J5 (độ)", "Giảm", "Quy ra đầu bút (µm)", "Độ lệch chuẩn", "Đầu bút giảm so với KHÔNG", "Khoảng tin cậy 95 %", *[f"{x} (độ)" for x in J6[:5]]],
+                      [[("KHÔNG bù" if c == "KHÔNG" else c), d["so_lan"], so(_do(d["rung_goc_gop_mrad"]), 4), "mốc" if c == "KHÔNG" else "–" if d["giam_goc_%"] is None else so(d["giam_goc_%"]) + " %", so(d["rung_dau_but_um"]), so(d["do_lech_chuan_um"], 2), "mốc" if c == "KHÔNG" else "–" if d["giam_%"] is None else so(d["giam_%"]) + " %", _ktc(d["ktc95"]) + (f"<br><span class='phu'>{d['ktc_loai']}</span>" if d["ktc95"] else ""),
+                        *[so(x, 4) for x in _do(d["rung_goc_mrad"])]] for c in ("KHÔNG", "LQR", "LQG cũ") for d in [th.get(c)] if d]))
     o.append("<p>Rung là RMS trong dải 5–40 Hz, tính trong lúc robot chạy quỹ đạo.</p><h3>Điều kết quả này chưa nói được</h3><ul>" + "".join(f"<li>{x}</li>" for x in _gioi_han(nhom)) + "</ul>")
     lt = next((r["thong_so_lich"] for r in reversed(lan) if r["thong_so_lich"]), None)
     lich = [["Lịch đã gửi xuống STM32", f"{gon(lt['tong_s'])} s, {lt['so_doan']} đoạn. Tốc độ động cơ lớn nhất J1 đến J6: {'; '.join(gon(x) for x in lt['v_vong_s'])} vòng/s. Gia tốc lớn nhất: {'; '.join(gon(x) for x in lt['a_vong_s2'])} vòng/s²"]] if lt else []
@@ -322,11 +329,11 @@ def _bao_cao(nhom: List[Dict[str, Any]], lan: List[Dict[str, Any]], ts: Dict[str
             o.append(f"<h3>Chữ “{e(str(g['chu']))}”</h3>")
         o += [_hinh(t, c) for t, c in g["hinh"]]
     o.append('<h2 id="lan">3. Từng lần chạy</h2>')
-    o.append(bang(["Bắt đầu", "Chữ", "Chế độ", "Rung đầu bút (µm)", "Khi viết (µm)", *[f"{x} (mrad)" for x in J6[:5]], "Chạy (s)", "Mẫu thiếu", "Dùng để so sánh"],
-                  [[gio(r["bat_dau"]), e(str(r["chu"])), r["che_do"], so(r["rung_dau_but_um"]), so(r["rung_dau_but_khi_viet_um"]), *[so(x, 3) for x in r["rung_goc_mrad"][:5]], so(r["thoi_gian_s"], 2), r["mau_thieu"], "có" if r["dung"] else "không: " + e(r["ly_do"])] for r in lan]))
-    o.append("<h3>Vận tốc rung, tốc độ động cơ và xung bù</h3>" + bang(["Bắt đầu", "Chế độ", *[f"Vận tốc rung {x} (mrad/s)" for x in J6[:5]]], [[gio(r["bat_dau"]), r["che_do"], *[so(x, 2) for x in r["van_toc_rung_mrad_s"][:5]]] for r in lan]))
+    o.append(bang(["Bắt đầu", "Chữ", "Chế độ", "Quy ra đầu bút (µm)", "Khi viết (µm)", *[f"{x} (độ)" for x in J6[:5]], "Chạy (s)", "Mẫu thiếu", "Dùng để so sánh"],
+                  [[gio(r["bat_dau"]), e(str(r["chu"])), r["che_do"], so(r["rung_dau_but_um"]), so(r["rung_dau_but_khi_viet_um"]), *[so(x, 4) for x in _do(r["rung_goc_mrad"][:5])], so(r["thoi_gian_s"], 2), r["mau_thieu"], "có" if r["dung"] else "không: " + e(r["ly_do"])] for r in lan]))
+    o.append("<h3>Vận tốc rung, tốc độ động cơ và góc bù</h3>" + bang(["Bắt đầu", "Chế độ", *[f"Vận tốc rung {x} (độ/s)" for x in J6[:5]]], [[gio(r["bat_dau"]), r["che_do"], *[so(x, 3) for x in _do(r["van_toc_rung_mrad_s"][:5])]] for r in lan]))
     o.append(bang(["Tốc độ động cơ lớn nhất, trung bình trên 0,2 s (vòng/s)", "Chế độ", *J6], [[gio(r["bat_dau"]), r["che_do"], *[so(x, 1) for x in r["toc_do_lon_nhat_vong_s"]]] for r in lan]))
-    o.append(bang(["Xung bù lớn nhất", "Chế độ", *J6], [[gio(r["bat_dau"]), r["che_do"], *r["xung_bu_lon_nhat"]] for r in lan]))
+    o.append(bang(["Góc bù lớn nhất (độ)", "Chế độ", *J6], [[gio(r["bat_dau"]), r["che_do"], *[so(x * y, 3) for x, y in zip(r["xung_bu_lon_nhat"], _do(ts["robot"]["mrad_moi_xung"]))]] for r in lan]))
     o.append("<h3>Đồ thị từng lần chạy</h3>" + "".join(_hinh(hinh_lan[r["file"]], f"{gio(r['bat_dau'])}, {'KHÔNG bù' if r['che_do'] == 'KHÔNG' else r['che_do']}, từ trên xuống là J1 đến J6. J6 quay quanh trục bút nên không làm đầu bút lệch.") for r in lan if r["file"] in hinh_lan))
     o.append('<h2 id="ct">4. Công thức đã dùng</h2><p>Đủ các bước từ chữ tới xung động cơ và tới con số rung, theo thứ tự tính. Bên cạnh mỗi công thức là nơi tính và tên hàm trong mã.</p>')
     if not ct_dung:
@@ -349,9 +356,9 @@ def _csv(r: Dict[str, Any], p: Path, dq: np.ndarray) -> None:
     from .ho_so_hinh import _bu
     i = np.flatnonzero(np.asarray(r["_chay"], bool)); a, b = max(0, i[0] - 300), min(len(r["_t"]), i[-1] + 501); s = slice(a, b)
     e = np.rint(r["_e"][s]); u = _bu(r)[s]
-    X = np.column_stack([r["_t"][s] - r["_t"][i[0]], np.asarray(r["_chay"], int)[s], np.degrees(r["_q_mm"][s]), e, u, r["_f"][s, :5] * 1e3, r["_v"][s, :5] * 1e3, r["_dp"][s]])
-    dau = ["t_s", "dang_chay"] + [f"goc_mong_muon_do_{x}" for x in J6] + [f"sai_lech_encoder_xung_{x}" for x in J6] + [f"xung_bu_{x}" for x in J6] + [f"goc_rung_mrad_{x}" for x in J6[:5]] + [f"van_toc_rung_mrad_s_{x}" for x in J6[:5]] + ["dau_but_x_um", "dau_but_y_um", "dau_but_z_um"]
-    np.savetxt(p, X, delimiter=",", header=",".join(dau), comments="", fmt=["%.3f", "%d"] + ["%.4f"] * 6 + ["%d"] * 12 + ["%.4f"] * 5 + ["%.2f"] * 5 + ["%.1f"] * 3, encoding="utf-8")
+    X = np.column_stack([r["_t"][s] - r["_t"][i[0]], np.asarray(r["_chay"], int)[s], np.degrees(r["_q_mm"][s]), e, u, np.degrees(r["_f"][s, :5]), np.degrees(r["_v"][s, :5]), r["_dp"][s]])
+    dau = ["t_s", "dang_chay"] + [f"goc_mong_muon_do_{x}" for x in J6] + [f"sai_lech_encoder_xung_{x}" for x in J6] + [f"xung_bu_{x}" for x in J6] + [f"goc_rung_do_{x}" for x in J6[:5]] + [f"van_toc_rung_do_s_{x}" for x in J6[:5]] + ["dau_but_x_um", "dau_but_y_um", "dau_but_z_um"]
+    np.savetxt(p, X, delimiter=",", header=",".join(dau), comments="", fmt=["%.3f", "%d"] + ["%.4f"] * 6 + ["%d"] * 12 + ["%.6f"] * 5 + ["%.4f"] * 5 + ["%.1f"] * 3, encoding="utf-8")
 
 
 def _xlsx(p: Path, nhom: List[Dict[str, Any]], lan: List[Dict[str, Any]], ts: Dict[str, Any]) -> None:
@@ -371,10 +378,10 @@ def _xlsx(p: Path, nhom: List[Dict[str, Any]], lan: List[Dict[str, Any]], ts: Di
             w.column_dimensions[get_column_letter(j)].width = min(46, max(9, max(len(f"{h[j - 1]:.4g}" if isinstance(h[j - 1], float) else str(h[j - 1])) for h in hang if len(h) >= j and h[j - 1] is not None) + 2)) if any(len(h) >= j and h[j - 1] is not None for h in hang) else 9
         w.freeze_panes = w.cell(dong_dau + 1, 2)
     wb.remove(wb.active)
-    trang("Tổng hợp", [["Chữ", "Cỡ (mm)", "Lịch", "Chế độ", "Số lần", "Rung đầu bút (µm)", "Độ lệch chuẩn (µm)", "Giảm (%)", "KTC 95 % thấp", "KTC 95 % cao", "Loại khoảng tin cậy", *[f"Góc rung {x} (mrad)" for x in J6[:5]], *[f"Vận tốc rung {x} (mrad/s)" for x in J6[:5]]]]
-          + [[g["chu"], g["co_chu_mm"], g["lich"], c, d["so_lan"], d["rung_dau_but_um"], d["do_lech_chuan_um"], d["giam_%"], *(d["ktc95"] or (None, None)), d["ktc_loai"], *d["rung_goc_mrad"], *d["van_toc_rung_mrad_s"]] for g in nhom for c, d in g["tong_hop"].items() if c in ("KHÔNG", "LQR", "LQG")])
-    trang("Từng lần chạy", [["File", "Bắt đầu", "Chữ", "Chế độ", "Rung đầu bút (µm)", "Khi viết (µm)", "Chạy (s)", "Mẫu thiếu", "Dùng", "Lý do", *[f"Góc rung {x} (mrad)" for x in J6], *[f"Vận tốc rung {x} (mrad/s)" for x in J6], *[f"Tốc độ {x} (vòng/s)" for x in J6], *[f"Xung bù {x}" for x in J6]]]
-          + [[r["file"], r["bat_dau"], r["chu"], r["che_do"], r["rung_dau_but_um"], r["rung_dau_but_khi_viet_um"], r["thoi_gian_s"], r["mau_thieu"], "có" if r["dung"] else "không", r["ly_do"], *r["rung_goc_mrad"], *r["van_toc_rung_mrad_s"], *r["toc_do_lon_nhat_vong_s"], *r["xung_bu_lon_nhat"]] for r in lan])
+    trang("Tổng hợp", [["Chữ", "Cỡ (mm)", "Lịch", "Chế độ", "Số lần", "Rung đầu bút (µm)", "Độ lệch chuẩn (µm)", "Giảm (%)", "KTC 95 % thấp", "KTC 95 % cao", "Loại khoảng tin cậy", "Rung góc J1–J5 (độ)", "Rung góc giảm (%)", *[f"Góc rung {x} (độ)" for x in J6[:5]], *[f"Vận tốc rung {x} (độ/s)" for x in J6[:5]]]]
+          + [[g["chu"], g["co_chu_mm"], g["lich"], c, d["so_lan"], d["rung_dau_but_um"], d["do_lech_chuan_um"], d["giam_%"], *(d["ktc95"] or (None, None)), d["ktc_loai"], _do(d["rung_goc_gop_mrad"]), d["giam_goc_%"], *_do(d["rung_goc_mrad"]), *_do(d["van_toc_rung_mrad_s"])] for g in nhom for c, d in g["tong_hop"].items() if c in ("KHÔNG", "LQR", "LQG cũ")])
+    trang("Từng lần chạy", [["File", "Bắt đầu", "Chữ", "Chế độ", "Rung đầu bút (µm)", "Khi viết (µm)", "Chạy (s)", "Mẫu thiếu", "Dùng", "Lý do", *[f"Góc rung {x} (độ)" for x in J6], *[f"Vận tốc rung {x} (độ/s)" for x in J6], *[f"Tốc độ {x} (vòng/s)" for x in J6], *[f"Xung bù {x}" for x in J6]]]
+          + [[r["file"], r["bat_dau"], r["chu"], r["che_do"], r["rung_dau_but_um"], r["rung_dau_but_khi_viet_um"], r["thoi_gian_s"], r["mau_thieu"], "có" if r["dung"] else "không", r["ly_do"], *_do(r["rung_goc_mrad"]), *_do(r["van_toc_rung_mrad_s"]), *r["toc_do_lon_nhat_vong_s"], *r["xung_bu_lon_nhat"]] for r in lan])
     hang: List[List[Any]] = [["Nhóm", "Thông số", *J6]]
     for n, d in ts.items():
         if n != "ma_tran":
@@ -392,10 +399,10 @@ def _tom_tat_lan(p: Path, r: Dict[str, Any]) -> Dict[str, Any]:
     v = [None] * 6
     if q is not None:
         x = q[ch] / np.asarray(r["_dq"]) / 4000.0; v = (np.abs(x[200:] - x[:-200]).max(0) / 0.2).round(2).tolist()       # trung bình trên 0,2 s: STATUS chỉ ~100 Hz và trễ đường truyền dao động vài ms
-    return {"file": Path(p).name, "bat_dau": m.get("bat_dau", ""), "chu": m.get("chuoi"), "co_chu_mm": m.get("co_chu_mm"), "lich": str(m.get("lich") or ""), "che_do": CHE_DO.get(m.get("che_do"), r["ten_che_do"]),
+    return {"file": Path(p).name, "bat_dau": m.get("bat_dau", ""), "chu": m.get("chuoi"), "co_chu_mm": m.get("co_chu_mm"), "lich": str(m.get("lich") or "") + (f", viết {m['v_viet_mm_s']:g} mm/s" if m.get("v_viet_mm_s") else ""), "che_do": CHE_DO.get(m.get("che_do"), r["ten_che_do"]),
             "thoi_gian_s": float(ch.sum() / r["fs"]), "rung_dau_but_um": r.get("rung_dau_but_um"), "rung_dau_but_khi_viet_um": r.get("rung_dau_but_viet_um"), "rung_goc_mrad": r["rung_enc_mrad"], "van_toc_rung_mrad_s": r["van_toc_rung_mrad_s"],
-            "nen_encoder_mrad": r.get("nen_enc_mrad"), "toc_do_lon_nhat_vong_s": v, "xung_bu_lon_nhat": np.abs(_bu(r)[ch]).max(0).astype(int).tolist() if r.get("co_bu") else [0] * 6, "mau_thieu": r["mat_mau"], "ma_he_so": [f"{x:08X}" for x in r["ma_fw"]],
-            "tu_ngat_bu": r["ngat"], "lqg_da_ve_lqr": r.get("ve_lqr", False), "thong_so_lich": m.get("thong_so_lich"), "dung": True, "ly_do": ""}
+            "toc_do_lon_nhat_vong_s": v, "xung_bu_lon_nhat": np.abs(_bu(r)[ch]).max(0).astype(int).tolist() if r.get("co_bu") else [0] * 6, "mau_thieu": r["mat_mau"], "ma_he_so": [f"{x:08X}" for x in r["ma_fw"]],
+            "tu_ngat_bu": r["ngat"], "lqg_da_ve_lqr": r.get("ve_lqr", False), "thong_so_lich": m.get("thong_so_lich"), "d6_mm": float(r.get("d6_mm", m.get("d6_mm", 258.0))), "dung": True, "ly_do": ""}
 
 
 def _loai(lan: List[Dict[str, Any]], R: Dict[str, Dict[str, Any]]) -> None:
@@ -404,10 +411,28 @@ def _loai(lan: List[Dict[str, Any]], R: Dict[str, Dict[str, Any]]) -> None:
         g = [r for r in lan if (r["chu"], r["co_chu_mm"], r["lich"]) == k]; tb = float(np.median([r["thoi_gian_s"] for r in g]))
         for r in g:
             x = R[r["file"]]
-            ly = ("encoder khớp " + ", ".join(map(str, x["khop_hong"])) + " không theo lệnh" if x["khop_hong"] else "thiếu trạng thái, không tính được đầu bút" if r["rung_dau_but_um"] is None else "STM32 đã tự ngắt bù" if r["tu_ngat_bu"]
+            ly = ("encoder khớp " + ", ".join(map(str, x["khop_hong"])) + " không theo lệnh" if x["khop_hong"] else "LQG: quỹ đạo đã kèm phần LQR, so bằng rung đầu bút dựng lại (so_sanh_dau_but.txt), không so bằng sai lệch encoder" if r["che_do"] == "LQG" else "thiếu trạng thái, không tính được đầu bút" if r["rung_dau_but_um"] is None else "STM32 đã tự ngắt bù" if r["tu_ngat_bu"]
                   else "LQG đã tự về LQR" if r["lqg_da_ve_lqr"] else "STM32 lấy lại mốc giữa chừng" if x["_nhay_moc"] else f"dừng giữa chừng ({r['thoi_gian_s']:.1f} s)" if abs(r["thoi_gian_s"] - tb) > 0.03 * tb
                   else "thiếu nhiều mẫu" if r["mau_thieu"] > 0.01 * 1000 * r["thoi_gian_s"] else "")
             r["dung"], r["ly_do"] = not ly, ly
+
+
+def _so_sanh_dau_but(paths: Sequence[Path]) -> str:
+    """Bảng của 3_lqg_moi/code/so_sanh_lan_chay.py cho các lần chạy này; không tính được thì trả lý do."""
+    import os
+    import subprocess
+    import sys
+
+    f = Path(__file__).resolve().parents[3] / "3_lqg_moi" / "code" / "so_sanh_lan_chay.py"
+    if not f.is_file():
+        return "Chưa tính: thiếu thư mục 3_lqg_moi cạnh tool."
+    try:
+        p = subprocess.run([sys.executable, str(f), *map(str, paths)], capture_output=True, timeout=1800, cwd=str(f.parent), creationflags=0x08000000 | 0x00004000 if sys.platform == "win32" else 0,
+                           env={**os.environ, "PYTHONIOENCODING": "utf-8", "OPENBLAS_NUM_THREADS": "1", "PYTHONDONTWRITEBYTECODE": "1", "PYTHONPATH": str(f.parent)})
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return f"Chưa tính được: {exc}"
+    o, e = (x.decode("utf-8", "replace").strip() for x in (p.stdout, p.stderr))
+    return o if not p.returncode and o else "Chưa tính được: " + (e.splitlines() or ["không rõ lý do"])[-1]
 
 
 def xuat(paths: Sequence[Path], thu_muc: Path = THU_MUC_HO_SO, noi: Callable[[str], None] = lambda s: None) -> Path:
@@ -430,9 +455,12 @@ def xuat(paths: Sequence[Path], thu_muc: Path = THU_MUC_HO_SO, noi: Callable[[st
     lan = [_tom_tat_lan(p, R[p.name]) for p in paths]; _loai(lan, R)
     if not any(r["rung_dau_but_um"] is not None for r in lan):
         raise ValueError("Các file này thiếu trạng thái robot nên không tính được rung đầu bút.")
-    ts, mt = thong_so(), ma_thiet_ke_tool(); ma_log = sorted({x for r in lan for x in r["ma_he_so"]}); ma_t = f"{mt['ma']:08X}" if mt.get("ma") is not None else "–"
+    d6 = sorted({r["d6_mm"] for r in lan})
+    if len(d6) > 1:
+        raise ValueError("Các lần chạy này dùng đầu bút d6 khác nhau (" + "; ".join(f"{x:g}" for x in d6) + " mm). Lập hồ sơ riêng cho từng loại.")
+    ts, mt = thong_so(d6[0]), ma_thiet_ke_tool(); ma_log = sorted({x for r in lan for x in r["ma_he_so"]}); ma_t = f"{mt['ma']:08X}" if mt.get("ma") is not None else "–"
     khop = ma_log == [ma_t]
-    bin_ = FIRMWARE / "build" / "ENCODER_LQR_LQG.bin"; fw = {"ma_he_so": ma_t, "bin": _sha(bin_) if bin_.is_file() else ""}
+    bin_ = FIRMWARE / "build" / "ENCODER_KHU_GON.bin"; fw = {"ma_he_so": ma_t, "bin": _sha(bin_) if bin_.is_file() else ""}
 
     ra = Path(thu_muc) / ten_thu_muc(paths)
     for d in ("hinh", "so_lieu/goc", "thong_so"):
@@ -444,7 +472,7 @@ def xuat(paths: Sequence[Path], thu_muc: Path = THU_MUC_HO_SO, noi: Callable[[st
             thu_tu.append(k)
     for n, k in enumerate(thu_tu, 1):
         g: Dict[str, List[Dict[str, Any]]] = {}
-        for c in ("KHÔNG", "LQR", "LQG"):
+        for c in ("KHÔNG", "LQR", "LQG cũ"):
             ds = [R[r["file"]] for r in lan if r["dung"] and r["che_do"] == c and (r["chu"], r["co_chu_mm"], r["lich"]) == k]
             if ds:
                 g[c] = ds
@@ -481,10 +509,17 @@ def xuat(paths: Sequence[Path], thu_muc: Path = THU_MUC_HO_SO, noi: Callable[[st
     (ra / "thong_so" / "thong_so_va_ket_qua.json").write_text(json.dumps({"lap_luc": time.strftime("%Y-%m-%d %H:%M:%S"), "ma_he_so_trong_log": ma_log, "ma_he_so_trong_tool": ma_t, "khop_ma": khop, "firmware_bin_sha256": fw["bin"], "bo_qua": loi,
                                                                               "ket_qua": [{k: v for k, v in g.items() if k != "hinh"} for g in nhom], "cac_lan_chay": lan, "thong_so": ts}, ensure_ascii=False, indent=1), encoding="utf-8")
     _xlsx(ra / "KET_QUA.xlsx", nhom, lan, ts)
-    (ra / "BAO_CAO.html").write_text(_bao_cao(nhom, lan, ts, hinh_lan, khop, ma_log, fw), encoding="utf-8")
+    bc = _bao_cao(nhom, lan, ts, hinh_lan, khop, ma_log, fw)
+    if any(r["che_do"] == "LQG" for r in lan):
+        noi("Đang dựng lại rung đầu bút để so LQG (1–2 phút)…")
+        chu = _so_sanh_dau_but(paths)
+        (ra / "so_sanh_dau_but.txt").write_text(chu + "\n", encoding="utf-8")
+        bc = bc.replace("</body>", "<h2>LQG: so bằng rung đầu bút dựng lại từ encoder</h2><p>Quỹ đạo của LQG đã kèm phần LQR tính cho cả bài, nên không so bằng sai lệch encoder như các bảng trên. "
+                        f"Bảng dưới dựng lại chuyển động của khâu từ encoder và mô hình tay máy: ước lượng, chưa phải đo trực tiếp ở đầu bút.</p><pre>{html.escape(chu)}</pre></body>")
+    (ra / "BAO_CAO.html").write_text(bc, encoding="utf-8")
     for t in ("kiem_tra.py", "KIEM_TRA.cmd"):
         shutil.copyfile(MAU_HO_SO / t, ra / t)
-    co = sorted(["BAO_CAO.html", "KET_QUA.xlsx", "kiem_tra.py", "KIEM_TRA.cmd"] + [f"hinh/{t}" for g in nhom for t, _ in g["hinh"]] + [f"hinh/{t}" for t in hinh_lan.values()] + [f"so_lieu/goc/{p.name}" for p in paths]
+    co = sorted(["BAO_CAO.html", "KET_QUA.xlsx", "kiem_tra.py", "KIEM_TRA.cmd"] + (["so_sanh_dau_but.txt"] if (ra / "so_sanh_dau_but.txt").is_file() else []) + [f"hinh/{t}" for g in nhom for t, _ in g["hinh"]] + [f"hinh/{t}" for t in hinh_lan.values()] + [f"so_lieu/goc/{p.name}" for p in paths]
                 + [f"so_lieu/{p.stem}.csv" for p in paths if R[p.name].get("_q_mm") is not None] + [f"thong_so/{t}" for t in ("thong_so_va_ket_qua.json", "lqg_rung_khau_v461.h", "lqg_rung_khau_v461.c") if (ra / "thong_so" / t).is_file()])
     (ra / "SHA256.txt").write_bytes("".join(f"{_sha(ra / f)}  {f}\n" for f in co).encode("utf-8"))
     return ra

@@ -1,4 +1,4 @@
-"""LQG giảm rung khâu — đầu vào GÓC + VẬN TỐC encoder (C26, 20/12/2026, Claude).
+"""LQG giảm rung khâu — đầu vào GÓC + VẬN TỐC encoder (C26, 20/12/2026).
 
 Yêu cầu người dùng 20/12 23:xx: "ở LQR/LQG tín hiệu vào là góc và vận tốc, từ đó tính ra rung của từng khâu,
 sau đó áp dụng LQR/LQG để giảm rung; code nhúng được vào STM32".
@@ -172,8 +172,7 @@ class LQGRungKhau:
         self._tat = np.zeros(6, bool); self._tat[list(khop_tat)] = True
         self._vw_enc = bool(vw_tu_encoder)   # True: yw = (e_k − e_{k−1})/Ts đúng như firmware tính
         self.lqr_g = None
-        from .mo_phong import ANH_B_CAP_BUOC_MS
-        self._cap = np.asarray(ANH_B_CAP_BUOC_MS, int)
+        self._cap = np.array((2, 4, 5, 4, 4, 1), int)      # xung bù đổi tối đa mỗi ms: CTRL_INJ_CAP_PER_MS trong main.c
         self.reset()
 
     def reset(self):
@@ -206,9 +205,7 @@ class LQGRungKhau:
             - self._v_m[(i - d["d_m"]) % N_VONG, j6]
         self._cham += d["loc"] * (r - self._cham); r = r - self._cham
         rv = (r - self._r_truoc) / self._ts; self._r_truoc = r
-        inn = np.concatenate([r, rv]) - d["C"] @ self.xe
-        self.e_q[:] = inn[:6]; self.e_w[:] = inn[6:]
-        self.xe = self.xe + d["L"] @ inn
+        self._hieu_chinh(r, rv)
         xt = self.xh + self.xe
         self.rung_khau[:] = xt[6:12]
         self.toc_do_rung[:] = xt[18:24]
@@ -220,9 +217,7 @@ class LQGRungKhau:
             self.da_tat_hc = True
         if self.da_tat_hc:
             self.w_hc = max(0.0, self.w_hc - a_tat)
-        v = -(d["K"] @ self.xh) - self.w_hc * (d["K2"] @ self.xe)
-        if tau is not None:
-            v = v + d["KT"] @ np.asarray(tau, float)         # C54: bù trực tiếp mô-men tham chiếu
+        v = self._luat(tau)
         v[self._tat] = 0.0
         du = np.clip(v - self.u, -self._step_lim, self._step_lim)
         self.u[:] = np.clip(self.u + du, -self._umax, self._umax)
@@ -231,6 +226,16 @@ class LQGRungKhau:
         if ch.any():
             self.hold[ch] = np.where(tg[ch] >= 0, np.floor(tg[ch] + 0.5), np.ceil(tg[ch] - 0.5)).astype(np.int32)
         return self.hold
+
+    def _hieu_chinh(self, r, rv):
+        """Kalman 36 trạng thái trên phần dư encoder."""
+        inn = np.concatenate([r, rv]) - self.d["C"] @ self.xe
+        self.e_q[:] = inn[:6]; self.e_w[:] = inn[6:]
+        self.xe = self.xe + self.d["L"] @ inn
+
+    def _luat(self, tau):
+        v = -(self.d["K"] @ self.xh) - self.w_hc * (self.d["K2"] @ self.xe)
+        return v if tau is None else v + self.d["KT"] @ np.asarray(tau, float)         # C54: bù trực tiếp mô-men tham chiếu
 
     # --- bước 2: dự đoán với xung bù đã thật sự đưa vào bộ phát + mô-men tham chiếu
     def du_doan(self, u_ap, tau=None):

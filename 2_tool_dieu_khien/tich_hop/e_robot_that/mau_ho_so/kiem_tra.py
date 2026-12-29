@@ -21,15 +21,15 @@ RAD = 2 * np.pi / (4000 * I_TRUYEN)                                # rad mỗi x
 A, D, ALPHA = (55, 330, 0, 0, 0, 0), (134, 0, 0, 373, 0, 258), np.radians([90, 0, 90, -90, 90, 0])      # bảng DH (mm)
 
 
-def dau_but(q):
-    """Vị trí đầu bút (mm) từ 6 góc khớp (rad), q có dạng (N, 6)."""
+def dau_but(q, d6=258.0):
+    """Vị trí đầu bút (mm) từ 6 góc khớp (rad), q có dạng (N, 6). d6: chiều dài đầu bút của lần chạy (mm)."""
     T = np.tile(np.eye(4), (len(q), 1, 1))
     for j in range(6):
         c, s, ca, sa = np.cos(q[:, j]), np.sin(q[:, j]), np.cos(ALPHA[j]), np.sin(ALPHA[j])
         M = np.zeros((len(q), 4, 4))
         M[:, 0] = np.c_[c, -s * ca, s * sa, A[j] * c]
         M[:, 1] = np.c_[s, c * ca, -c * sa, A[j] * s]
-        M[:, 2] = [0, sa, ca, D[j]]
+        M[:, 2] = [0, sa, ca, D[j] if j < 5 else d6]
         M[:, 3] = [0, 0, 0, 1]
         T = T @ M
     return T[:, :3, 3]
@@ -76,8 +76,9 @@ def loc_fft(x):
 
 def rung(p, loc):
     e, chay, q, _ = doc(p)
+    d6 = float(json.loads(p.open(encoding="utf-8").readline()).get("d6_mm", 258.0))      # dòng đầu của file ghi chiều dài bút
     x, h = loc(e * RAD)[chay], 1e-6
-    J = np.stack([(dau_but(q[chay] + h * np.eye(6)[j]) - dau_but(q[chay] - h * np.eye(6)[j])) / (2 * h) for j in range(6)], axis=2)
+    J = np.stack([(dau_but(q[chay] + h * np.eye(6)[j], d6) - dau_but(q[chay] - h * np.eye(6)[j], d6)) / (2 * h) for j in range(6)], axis=2)
     dp = np.einsum("nij,nj->ni", J, x) * 1e3                         # µm
     return float(np.sqrt((dp ** 2).sum(1).mean())), np.sqrt((x ** 2).mean(0))[:5] * 1e3
 
@@ -111,7 +112,7 @@ def main():
         if "KHÔNG" not in g:
             continue
         m0 = np.mean(g["KHÔNG"], axis=0)
-        for cd in ("LQR", "LQG"):
+        for cd in ("LQR", "LQG cũ"):
             if cd in g:
                 x = 100 * (1 - np.mean(g[cd], axis=0) / m0)
                 print(f"   chữ {chu} {co} mm, {cd}: giảm {x[0]:.1f} % (cách FFT: {x[1]:.1f} %), {len(g['KHÔNG'])} lần KHÔNG, {len(g[cd])} lần {cd}")

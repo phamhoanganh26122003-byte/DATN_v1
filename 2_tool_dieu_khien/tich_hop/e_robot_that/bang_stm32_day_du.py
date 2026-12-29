@@ -37,16 +37,21 @@ import numpy as np
 REPO_ROOT = Path(__file__).resolve().parents[3]
 TOOL_ROOT = Path(__file__).resolve().parents[2]
 REALTIME_REPO = REPO_ROOT / "giao_dien_dieu_khien_stm32" / "realtime.py"
-REALTIME_V461_KEM = TOOL_ROOT / "nguon_v461" / "python" / "realtime.py"  # bản sao chỉ đọc (SHA trong MANIFEST)
+from ..dung_chung.duong_dan import NGUON_V461  # noqa: E402
+
+REALTIME_V461_KEM = NGUON_V461 / "python" / "realtime.py"  # bản sao chỉ đọc (SHA trong MANIFEST)
 CAU_HINH = TOOL_ROOT / "configs" / "bang_stm32.json"
-THONG_SO_V461 = TOOL_ROOT / "nguon_v461" / "python" / "modules" / "thong_so_robot.py"
+THONG_SO_V461 = NGUON_V461 / "python" / "modules" / "thong_so_robot.py"
 THONG_SO_V460 = REPO_ROOT / "giao_dien_dieu_khien_stm32" / "modules" / "thong_so_robot.py"
 THU_MUC_TAM = TOOL_ROOT / "ket_qua" / "_tam_bang_stm32"
 ENV_REALTIME = "TOOL_TICH_HOP_REALTIME_PY"
 # C51: giao diện gọn mới nhất. Nạp tại chỗ, không chép vào repo và không sửa (mã của Nvtalibaba, LICENSE: All rights reserved).
 # DATN_code_goc nằm cạnh DATN_v1; tool ở DATN_v1/code/TOOL_TICH_HOP (bố cục cũ: DATN_v1/TOOL_TICH_HOP) nên dò từ trong ra ngoài.
 _GON = Path("DATN_code_goc/code/STM32/ko_encoder/python/realtime_gon.py")
-GIAO_DIEN_GON_MAY = next((p / _GON for p in TOOL_ROOT.parents if (p / _GON).is_file()), TOOL_ROOT.parents[min(2, len(TOOL_ROOT.parents) - 1)] / _GON)
+_GON_MOI = Path("DATN_code_goc/code/STM32/ko_lqr/python/realtime_gon.py")      # từ 25/12 tác giả đổi tên thư mục ko_encoder thành ko_lqr, nội dung trùng từng byte
+# Máy không còn DATN_code_goc thì dùng bản nằm trong E:\STM32 (cùng giao thức v461, chỉ thiếu nút nạp firmware trong bảng; tool có nút nạp riêng).
+_NOI_GON = [p / g for p in TOOL_ROOT.parents for g in (_GON_MOI, _GON)] + [Path("E:/STM32/STM32/python/realtime_gon.py")]
+GIAO_DIEN_GON_MAY = next((p for p in _NOI_GON if p.is_file()), TOOL_ROOT.parents[min(1, len(TOOL_ROOT.parents) - 1)] / _GON)
 # C48: hai file CHỈ VẼ ĐỒ THỊ đã có bản mới kèm tool. Nếu cạnh realtime.py còn đúng bản cũ này thì dùng bản kèm tool
 # File ở đó khác bản cũ, tức người dùng đã tự cập nhật, thì giữ nguyên file của họ.
 DO_THI_CU = {"plot_data": "1de2d9603104b1a9", "views": "652d931d664397a3"}
@@ -123,7 +128,7 @@ def tim_realtime(uu_tien: Optional[Path] = None) -> NguonRealtime:
                 gc = ("Không nhận diện được phiên bản (thong_so_robot.py không trùng v461/v460). "
                       "Khóa COM thật để an toàn.")
             return NguonRealtime(p, pb, nguon, ok_com, gc, da_thu)
-    raise FileNotFoundError("Repo không kèm giao diện điều khiển robot, vì đó là mã của tác giả khác.\nTab 1 đến Tab 4 dùng được đầy đủ. "
+    raise FileNotFoundError("Repo không kèm giao diện điều khiển robot, vì đó là mã của tác giả khác.\nTab Ghép chữ dùng được đầy đủ. "
                             "Muốn chạy robot thật, xem mục 'Chạy robot thật' trong README của thư mục 2_tool_dieu_khien.")
 
 
@@ -269,7 +274,7 @@ class BangStm32DayDu:
 
     def __init__(self, master: Any, nguon: Optional[NguonRealtime] = None, on_dong: Any = None,
                  giu_hen_gio: Optional[Callable[[], Any]] = None, on_nap: Optional[Callable[[], Any]] = None, khung: Any = None) -> None:
-        """`khung`: chỗ trong Tab 5 để đặt thẳng giao diện của DATN_code_goc; bảng cũ (realtime.py) vẫn mở cửa sổ riêng."""
+        """`khung`: chỗ trong tab Điều khiển robot để đặt thẳng giao diện của DATN_code_goc; bảng cũ (realtime.py) vẫn mở cửa sổ riêng."""
         import tkinter as tk
 
         self.nguon = nguon or tim_realtime()
@@ -290,6 +295,10 @@ class BangStm32DayDu:
         if self.gon:
             self._can_cua_so_gon()
             self._doi_nut_nap(on_nap)
+            self._gon_nhom_pvt()
+            self._gan_d6()
+            self._gan_truoc_khi_tinh()
+            self._gan_truoc_khi_chay()
         _SO_BANG_MO[0] += 1
         tag = {"v461": "v461", "v460_cu": "BẢN CŨ v460 — KHÓA COM", "khong_ro": "KHÔNG RÕ BẢN — KHÓA COM"}[self.nguon.phien_ban]
         try:
@@ -307,6 +316,160 @@ class BangStm32DayDu:
             if self.gon:
                 self._gan_do_cong()
         self.win.protocol("WM_DELETE_WINDOW", self.dong)
+
+    def _gon_nhom_pvt(self) -> None:
+        """Bỏ khỏi màn hình ba ô PVT, giữ ô Lót đế. Không sửa file của bảng: chỉ ẩn ô và khóa ở giá trị đúng.
+        - PVT Q17.46 (0x26): tắt thì robot chạy kiểu MOVE cũ, mất lịch êm và phần LQR của LQG, nên luôn bật.
+        - Gom PVT, Tiền tính Q46 (0x2A): chỉ đổi cách đóng gói khung gửi. Đã cho main.c chạy cả ba kiểu khung với cùng một lịch:
+          vị trí lệnh 6 khớp ở từng 1 ms trùng nhau từng xung (HOA, NGUYỄN), nên để mặc định."""
+        a = self.app
+        for ten in ("use_pvt_var", "use_adaptive_pvt_var", "use_host_q46_var"):
+            if hasattr(a, ten):
+                getattr(a, ten).set(True)
+        for ten in ("chk_pvt", "chk_adaptive_pvt", "chk_host_q46"):
+            if hasattr(a, ten):
+                getattr(a, ten).grid_remove()
+        o = getattr(a, "ent_base_pad_mm", None)
+        if o is None:
+            return
+        o.master.grid(row=2, column=6, columnspan=2, sticky="w")
+        self.khi_doi_lot_de: Optional[Callable[[], Any]] = None
+        goc = a._on_base_pad_changed
+
+        def _doi() -> bool:
+            cu = float(a._last_valid_base_pad_mm)
+            if self.dang_chay():                                  # đổi giữa chừng thì lịch đang phát không theo độ cao mới
+                a.base_pad_mm_var.set(f"{cu:g}")
+                self._ghi_bang("Robot đang chạy: chưa đổi Lót đế, đợi robot dừng rồi nhập lại.")
+                return False
+            kq = goc()
+            if self.khi_doi_lot_de is not None and abs(float(a._last_valid_base_pad_mm) - cu) > 1e-9:
+                self.khi_doi_lot_de()
+            return kq
+
+        a._on_base_pad_changed = _doi
+
+    def _gan_d6(self) -> None:
+        """Ô Đầu bút d6: đổi số thì tool lập lại lịch êm theo chiều dài bút mới, như với Lót đế."""
+        a = self.app
+        self.khi_doi_d6: Optional[Callable[[], Any]] = None
+        goc = getattr(a, "_on_dh_d6_changed", None)
+        if goc is None:
+            return
+
+        def _doi() -> bool:
+            cu = self.d6_dang_dung()
+            if self.dang_chay():
+                if str(a.dh_profile_var.get()).strip() != str(a._last_valid_dh_profile).strip():
+                    a.dh_profile_var.set(a._last_valid_dh_profile); self._ghi_bang("Robot đang chạy: chưa đổi Đầu bút d6, đợi robot dừng rồi nhập lại.")
+                return False
+            kq = goc()
+            if self.khi_doi_d6 is not None and abs(self.d6_dang_dung() - cu) > 1e-9:
+                self.khi_doi_d6()
+            return kq
+
+        a._on_dh_d6_changed = _doi
+
+    def d6_dang_dung(self) -> float:
+        """Đầu bút d6 bảng đang áp dụng (mm): số đã nhấn Enter. Hàm _active_d6_mm của bảng đọc thẳng chữ trong ô, kể cả lúc đang gõ dở."""
+        ts = getattr(sys.modules.get(type(self.app).__module__), "_tsr", None)
+        return float(ts.D_MM[5]) if self.gon and ts is not None else 258.0
+
+    def dang_go(self) -> bool:
+        """Con trỏ đang ở một ô nhập của bảng: có thể còn gõ dở."""
+        try:
+            w = self.win.focus_get(); return w is not None and w.winfo_class() in ("Entry", "TEntry", "TCombobox", "Spinbox", "TSpinbox")
+        except Exception:                                      # danh sách thả xuống đang mở thì focus_get của tkinter báo lỗi
+            return True
+
+    def vi_buoc(self) -> str:
+        """Hai ô Vi bước đang chọn, để biết lịch trong bảng còn đúng số xung mỗi vòng không."""
+        return "/".join(str(getattr(self.app, k).get()) for k in ("motor_ppr_var", "k6_ppr_var") if hasattr(self.app, k))
+
+    def d6_mm(self) -> float:
+        """Ô Đầu bút d6 của bảng (mm): từ tâm cổ tay tới ngòi bút."""
+        a = self.app
+        if not self.gon or not hasattr(a, "_last_valid_dh_profile"):
+            return 258.0
+        if str(a.dh_profile_var.get()).strip() != str(a._last_valid_dh_profile).strip():      # gõ số mà chưa nhấn Enter
+            a._on_dh_d6_changed()
+        return self.d6_dang_dung()
+
+    def _gan_truoc_khi_tinh(self) -> None:
+        """Trước khi bảng TÍNH: đổi v/s, v/s² thì tool lập và kiểm lại lịch êm theo số mới, thay vì rơi về lịch bảng tự tính."""
+        a = self.app
+        self.truoc_khi_tinh: Optional[Callable[[], Optional[bool]]] = None
+        goc = a.compute_trajectory
+
+        def _tinh() -> bool:
+            kq = self.truoc_khi_tinh() if self.truoc_khi_tinh is not None else None
+            if kq is not None:
+                return kq                                        # lập lại xong là bảng đã tính luôn rồi
+            if self.giu_chu_cua_tool():
+                self.tat_o_mat_lich_em()                        # chữ của tool luôn chạy lịch êm
+            else:                                                 # file tự NHẬP: bảng tự tính IK theo d6; phần tính u của tool phải cùng d6
+                from ..dung_chung.nguon_dong_hoc import dat_dau_but
+
+                dat_dau_but(self.d6_mm())
+            ok = goc(); self._o_da_tinh = self._o_tinh() if ok is not False else None; return ok
+
+        a.compute_trajectory = _tinh
+        if hasattr(a, "btn_compute"):
+            a.btn_compute.configure(command=_tinh)
+
+    def _o_tinh(self) -> Optional[Tuple[Any, ...]]:
+        """Mọi ô làm đổi lịch bảng tự tính: file, v/s, v/s², bước chia, tùy chọn nâng cao, thời gian tay."""
+        a = self.app
+        try:
+            tay = bool(a.manual_time_var.get()); return (id(a.raw_d2), str(a._read_motor_limits_steps()[:2]), a._read_step_mm(), repr(a.get_advanced_ui_config()), tay, a.seg_times_var.get() if tay else "")
+        except Exception:                                      # ô trống hoặc sai số: coi như đã đổi, lúc tính lại bảng báo đúng ô
+            return None
+
+    def excel_da_doi(self) -> bool:
+        """Bảng đang giữ file tự NHẬP mà thông số đã khác lần TÍNH gần nhất (hoặc chưa TÍNH được)."""
+        if not self.gon or getattr(self.app, "raw_d2", None) is None or self.giu_chu_cua_tool():
+            return False
+        o = self._o_tinh(); return o is None or o != getattr(self, "_o_da_tinh", None)
+
+    def _gan_truoc_khi_chay(self) -> None:
+        """Nút CHẠY QĐ của bảng cũng phải chạy đúng cặp lịch và chế độ: LQG (chế độ 4) đi với lịch đã cộng phần LQR, còn lại đi với lịch gốc."""
+        a = self.app
+        self.truoc_khi_chay: Optional[Callable[[], bool]] = None
+        goc = a.run_trajectory
+
+        def _chay() -> bool:
+            if self.truoc_khi_chay is not None and self.dang_ket_noi() and not self.dang_chay() and not self.truoc_khi_chay():
+                return False
+            return goc()
+
+        a.run_trajectory = _chay
+        if hasattr(a, "btn_run_qd"):
+            a.btn_run_qd.configure(command=_chay)
+
+    def gioi_han_truc(self) -> Optional[Tuple[Tuple[float, ...], Tuple[float, ...]]]:
+        """v/s, v/s² từng khớp đang ghi trong khung THÔNG SỐ. Ô trống hoặc sai thì ValueError kèm tên trục."""
+        if not self.gon or not hasattr(self.app, "_read_motor_limits_steps"):
+            return None
+        v, a = self.app._read_motor_limits_steps()[:2]
+        return tuple(float(x) for x in v), tuple(float(x) for x in a)
+
+    def giu_chu_cua_tool(self) -> bool:
+        """Bảng đang giữ chữ do tool đưa vào, không phải file bạn tự NHẬP."""
+        d = getattr(self, "_du_lieu_tool", None)
+        return d is not None and getattr(self.app, "raw_d2", None) is d
+
+    def lot_de_mm(self) -> float:
+        """Ô Lót đế của bảng (mm): đế robot kê cao hơn mặt để giấy bao nhiêu."""
+        a = self.app
+        if not self.gon or not hasattr(a, "base_pad_mm_var"):
+            return 0.0
+        try:
+            moi = float(str(a.base_pad_mm_var.get() or "0").replace(",", "."))
+        except ValueError:
+            moi = None
+        if moi is None or abs(moi - float(a._last_valid_base_pad_mm)) > 1e-9:      # gõ số mà chưa nhấn Enter
+            a._on_base_pad_changed()
+        return float(a._last_valid_base_pad_mm)
 
     def _doi_nut_nap(self, on_nap: Optional[Callable[[], Any]]) -> None:
         """C52: nút 'NẠP FW (v461)' của bảng nạp firmware gốc, mất LQR/LQG. Trong tool, nút đó gọi việc nạp bản LQR/LQG mới nhất."""
@@ -383,13 +546,21 @@ class BangStm32DayDu:
             time.sleep(0.02)
         return False
 
+    def tat_o_mat_lich_em(self, dang_go: bool = False) -> None:
+        """C58, C102: chữ của tool luôn chạy lịch êm, nên ô nào của bảng làm mất lịch êm thì tắt và ghi vào nhật ký."""
+        a, tat = self.app, []
+        for ten, v, goi in (("use_zvd_var", False, "Chống rung"), ("shaper_mode_var", "Tắt", "Chống rung"), ("use_toppra_var", False, "TOPP-RA"), ("corner_blend_var", "0.0 (Gốc)", "Bo góc G2"),
+                            ("compliance_ff_var", "Tắt (0%)", "Bù đàn hồi"), ("brush_lag_var", "0.0", "Bù trễ bút"), ("manual_time_var", False, "T(s)")):
+            o = getattr(a, ten, None)
+            if o is not None and o.get() != v and not (dang_go and ten == "brush_lag_var"):      # ô chữ đang gõ dở thì để yên
+                o.set(v); tat += [] if goi in tat else [goi]
+        if tat:
+            self._ghi_bang("Chữ của tool luôn chạy lịch êm: đã tắt " + ", ".join(tat) + ".")
+
     def dung_lich_em(self) -> bool:
-        """C58: tắt các ô nâng cao làm mất lịch êm của tool rồi tính lại quỹ đạo. True khi robot sẽ chạy lịch của tool."""
+        """Tính lại với các ô nâng cao đã tắt. True khi robot sẽ chạy lịch của tool."""
         a = self.app
-        for ten, v in (("use_zvd_var", False), ("shaper_mode_var", "Tắt"), ("use_toppra_var", False), ("corner_blend_var", "0.0 (Gốc)"),
-                       ("compliance_ff_var", "Tắt (0%)"), ("brush_lag_var", "0.0")):
-            if hasattr(a, ten):
-                getattr(a, ten).set(v)
+        self.tat_o_mat_lich_em()
         return a.compute_trajectory() is not False and self.lich_dang_dung == "lịch của tool"
 
     def _can_cua_so_gon(self) -> None:
@@ -574,19 +745,33 @@ class BangStm32DayDu:
         """Thay lịch bảng tự tính bằng lịch của tool nếu đúng quỹ đạo tool vừa đưa và không vượt giới hạn đang đặt trong bảng."""
         L = self._lich_tool
         if L is None or L.get("du_lieu") is not du_lieu or self.da_dong:
+            if L is not None and not self.da_dong:
+                self.lich_dang_dung = "bảng tự tính"          # file tự NHẬP: không giữ nhãn "lịch của tool" của chữ trước
             return res
         adv, ly = kw.get("adv_cfg") or {}, ""
         ppr = [float(x) for x in (adv.get("axis_pprs") or np.broadcast_to(kw.get("motor_ppr", 0.0), 6))]
         v, a = (np.broadcast_to(np.asarray(kw[k], float), 6) for k in ("v_max_rps", "a_max_rps2"))
+        # Lịch lập theo đúng v/s, v/s² của bảng (hoặc thấp hơn) thì đã qua cổng kiểm ở mức đó. Đỉnh gia tốc bên trong một đoạn PVT 20 ms còn cộng thêm
+        # phần làm tròn xung (riêng lệch 1 xung trong 20 ms đã là 3,75 vòng/s²), nên đỉnh so với mức an toàn của động cơ. Lịch lập theo số khác thì đỉnh vẫn so với số của bảng.
+        gh, v_tran, a_tran = L.get("gioi_han"), v, a
+        if gh is not None and (np.asarray(gh[0]) <= v + 1e-9).all() and (np.asarray(gh[1]) <= a + 1e-9).all():
+            from ..dung_chung.nguon_dong_hoc import lay_thong_so_nguon
+
+            sp = lay_thong_so_nguon("v461")
+            v_tran, a_tran = np.asarray(sp.safe_motor_rps, float), np.asarray(sp.safe_motor_accel_rps2, float)
         if kw.get("manual_timing"):
             ly = "bạn đang đặt thời gian tay"
         elif not kw.get("use_pvt", True):
             ly = "bạn đã tắt PVT"
-        elif ppr != [4000.0] * 6 or abs(float(adv.get("pen_d6_mm", 258.0)) - 258.0) > 1e-6 or float(adv.get("base_pad_mm", 0.0)) != 0.0:
-            ly = "xung/vòng hoặc kích thước bút trong bảng khác tool"
+        elif ppr != [4000.0] * 6:
+            ly = "Vi bước trong bảng khác 4000 xung/vòng; chọn lại Vi bước (PPR) 4000 và Vi bước K6 'Theo chung'"
+        elif abs(float(adv.get("pen_d6_mm", 258.0)) - float(L.get("d6", 258.0))) > 1e-6:
+            ly = "Đầu bút d6 đã đổi sau khi đưa chữ vào; đưa chữ vào lại từ tab Ghép chữ"
+        elif abs(float(adv.get("base_pad_mm", 0.0)) - float(L.get("lot_de", 0.0))) > 1e-6:
+            ly = "Lót đế đã đổi sau khi đưa chữ vào; đưa chữ vào lại từ tab Ghép chữ"
         elif adv.get("enable_zvd") or adv.get("topp_ra_45v") or any(float(adv.get(k) or 0.0) for k in ("corner_blend_g2_mm", "pen_delay_mm", "compliance_comp")):
             ly = "bạn đã bật tùy chọn nâng cao của bảng"
-        elif (L["v_rps"] > v + 1e-3).any() or (L["a_rps2"] > a * 1.005 + 0.03).any():
+        elif (L["v_rps"] > v_tran + 1e-3).any() or (L["a_rps2"] > a_tran * 1.005 + 0.03).any():
             ly = "giới hạn vận tốc/gia tốc trong bảng thấp hơn lịch của tool"
         elif np.abs(L["v0"]).max() >= 32000 or np.abs(L["v1"]).max() >= 32000:
             ly = "lịch của tool vượt mức vận tốc bảng gửi được"
@@ -596,7 +781,9 @@ class BangStm32DayDu:
             return res
         doan = list(tr._pvt_arrays_to_segments(L["dt_slots"], L["dp"], L["v0"], L["v1"], 1.0))
         info = {**(res.get("info") or {}), "optimized_durations": L["thoi_gian"], "phase_points": L["pha"], "velocity_profile": "lịch êm của tool"}
-        self._ghi_bang(f"Dùng lịch êm của tool: {len(doan)} đoạn, {L['points'][-1][0]:.1f} s.")
+        m = L.get("loc") or {}; so = lambda x, n: f"{float(x):.{n}f}".replace(".", ",")
+        self._ghi_bang(f"Dùng lịch êm của tool: {len(doan)} đoạn, {so(L['points'][-1][0], 1)} s." + (f" Viết {so(m['v_viet_mm_s'], 1)} mm/s, nét lệch nhiều nhất {so(m['lech_net_max_mm'], 2)} mm so với đường chữ." if m.get("v_viet_mm_s") else "") +
+                       (" v/s, v/s² cao hơn mức an toàn của động cơ thì dùng mức an toàn." if gh is not None and ((np.asarray(gh[0]) < v - 1e-9).any() or (np.asarray(gh[1]) < a - 1e-9).any()) else ""))
         return {**res, "points": list(L["points"]), "segments": [], "pvt_segments": doan, "durations": L["thoi_gian"],
                 "auto_durations": L["thoi_gian"], "total_time_s": float(L["points"][-1][0]), "info": info}
 
@@ -620,18 +807,33 @@ class BangStm32DayDu:
         P = np.asarray(kh.points_goc, float)
         return {"dt_slots": i8(d["dt_slots"]), "dp": i8(d["dp"]), "v0": v0, "v1": v1,
                 "points": [tuple(float(x) for x in p) for p in np.column_stack([P[:, 0] - P[0, 0], P[:, 1:7]])],
-                "thoi_gian": tuple(float(x) for x in kh.phase_durations_s), "pha": tuple(int(x) for x in kh.phase_points),
+                "loc": dict((kh.info or {}).get("loc_quy_dao") or {}), "thoi_gian": tuple(float(x) for x in kh.phase_durations_s), "pha": tuple(int(x) for x in kh.phase_points),
                 "v_rps": np.abs(np.concatenate([tb, v0, v1])).max(0) / 4000.0, "a_rps2": dinh_a.max(0) / 4000.0}
 
-    def dua_quy_dao(self, qd: Any, *, ten: str = "chuoi", ke_hoach: Any = None, **kw_xuat: Any) -> Dict[str, Any]:
+    def dang_bu_san(self) -> bool:
+        """C79: lịch đang nằm trong bảng là lịch đã bù rung sẵn."""
+        return bool((self._lich_tool or {}).get("bu_san")) and self.lich_dang_dung == "lịch của tool" and self.giu_chu_cua_tool()
+
+    def doi_lich(self, ke_hoach: Any) -> None:
+        """C79: cùng chữ đang có trong bảng, đổi sang lịch khác của tool (gốc hoặc đã cộng phần LQR để chạy LQG). Bảng tính và kiểm lại như bấm TÍNH."""
+        if self.dang_chay():
+            raise RuntimeError("Bảng đang chạy quỹ đạo: dừng robot trước khi đổi lịch.")
+        lich = self._goi_lich(ke_hoach) if self.la_gon() and self._lich_tool else None
+        if lich is None:
+            raise RuntimeError("Bảng chưa chạy lịch của tool: đưa chữ vào lại từ tab Ghép chữ.")
+        cu = self._lich_tool
+        self._lich_tool = {**lich, "du_lieu": cu["du_lieu"], "lot_de": cu.get("lot_de", 0.0), "d6": cu.get("d6", 258.0), "gioi_han": cu.get("gioi_han"), "bu_san": bool((ke_hoach.info.get("bu_san") or {}).get("bat"))}
+        if self.app.compute_trajectory() is False or self.lich_dang_dung != "lịch của tool":
+            ly = self.lich_dang_dung
+            self._lich_tool = cu
+            self.app.compute_trajectory()
+            raise RuntimeError(f"Bảng không nhận lịch này ({ly}). {self.ghi_chu_cuoi()}")
+
+    def dua_quy_dao(self, qd: Any, *, ten: str = "chuoi", ke_hoach: Any = None, lot_de: float = 0.0, d6: float = 258.0, gioi_han: Any = None, **kw_xuat: Any) -> Dict[str, Any]:
         """Ghi QuyDao ra file tạm (có cổng RPY) rồi nạp bằng hàm `_load` gốc của bảng. `ke_hoach`: lịch đã kiểm của tool, robot chạy đúng lịch này."""
         from tich_hop.a_ghep_chu.xuat_excel import xuat_quydao_ra_xlsx
 
-        self._lich_tool = None
-        lich = self._goi_lich(ke_hoach)
-        self.lich_dang_dung = "bảng tự tính"
-
-        if self.dang_chay():
+        if self.dang_chay():                                 # kiểm trước khi bỏ lịch cũ: đang chạy thì mọi thứ giữ nguyên
             raise RuntimeError("Bảng đang chạy quỹ đạo: dừng robot trước khi đổi quỹ đạo.")
         THU_MUC_TAM.mkdir(parents=True, exist_ok=True)
         an_toan = "".join(c if c.isalnum() else "_" for c in str(ten))[:40] or "chuoi"
@@ -643,10 +845,12 @@ class BangStm32DayDu:
                 except OSError:
                     pass                                          # đang mở trong Excel: để lần sau
         res = xuat_quydao_ra_xlsx(qd, dest, **kw_xuat)
+        lich, self._lich_tool, self.lich_dang_dung = self._goi_lich(ke_hoach), None, "bảng tự tính"
         ok = self.app.import_trajectory(str(dest)) if self.la_gon() else self.app._load(str(dest))
         if ok is not False and self.la_gon():
+            self._du_lieu_tool = self.app.raw_d2
             if lich is not None:
-                self._lich_tool = {**lich, "du_lieu": self.app.raw_d2}
+                self._lich_tool = {**lich, "du_lieu": self.app.raw_d2, "lot_de": float(lot_de), "d6": float(d6), "gioi_han": gioi_han}
                 self._gan_lich_tool()
             ok = self.app.compute_trajectory()     # nút TÍNH của giao diện gọn
         if ok is False:

@@ -23,6 +23,7 @@
   },
   "do_dam_net": {"bat": true, "be_rong_u": 0.14},
   "loc_quy_dao": {"bat": true, "cua_so_ms": [109, 84], "phat_som_ms": [15, 0, 0, 0, 0, 16]},
+  "duong_lien_mach": {"bat": true, "cham_doi_chieu": true, "chay_em": {"v_viet_mm_s": 15}, "v_viet_mm_s": 20, "v_nhac_mm_s": 60, "cao_nhac_mm": 12},
   "nhom_ky_tu": {
     "A":  {"y_bot_u": 0.0,  "y_top_u": 1.0,  "tong_cao_u": 1.0,  "nhom": "1u"},
     "Ă":  {"y_bot_u": 0.0,  "y_top_u": 1.0,  "tong_cao_u": 1.0,  "nhom": "1u", "co_dau_phu": true},

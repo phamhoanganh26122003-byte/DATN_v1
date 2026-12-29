@@ -1,21 +1,14 @@
 """Pose extraction, verified-run reuse, compatibility gate, and Excel/CSV parity verification for TOOL_THU_PHAP."""
 from __future__ import annotations
 
-import csv
 import hashlib
 import json
-import math
-import uuid
-from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 try:
     from ..dung_chung.tzvn import TZ_VN as _TZ_VN_SAFE
 except ImportError:                     # module loaded outside the core package
     from tzvn import TZ_VN as _TZ_VN_SAFE  # type: ignore
-
-from ..dung_chung.xlsx_export import (VALID_POSE_STATUSES, XLSX_COLUMNS, POSE_NUMERIC_COLUMNS,
-                          _normalize_row, export_run_to_xlsx, read_trajectory_xlsx)
 
 TZ_VN = _TZ_VN_SAFE
 
@@ -170,130 +163,3 @@ def discover_sample_runs(tool_root: Path, sample: Dict[str, Any], repo_root: Opt
             "manifest": m,
         })
     return runs
-
-
-def run_sample_pose(
-    sample: Dict[str, Any],
-    tool_root: Path,
-    mode: str = "accuracy",
-    opt_stage: str = "b1",
-    detector: str = "sharpness_roi",
-    render: bool = True,
-    geometry_path: Optional[Path] = None,
-    calibration_path: Optional[Path] = None,
-    progress: Optional[Callable[[Dict[str, Any]], None]] = None,
-    cancel: Any = None,
-    pause: Any = None,
-) -> Path:
-    """Execute video pose extraction into TOOL_THU_PHAP/outputs/<char>/<mau>/run_<timestamp>/ with compatibility guard."""
-    from .video_pose_tool import run_video
-    if not bool(sample.get("eligible_for_pose", True)) or sample.get("compatibility_status") == "UNSUPPORTED":
-        reason = sample.get("lock_reason") or "Hình học marker hoặc calibration chưa xác định / không tương thích."
-        raise PermissionError(f"CHUA_DU_DIEU_KIEN: {reason}")
-
-    src_video = Path(str(sample.get("source_path") or ""))
-    if not src_video.is_file():
-        raise FileNotFoundError(f"Không tìm thấy video nguồn: {src_video}. Hãy dùng nút 'Liên kết lại video nguồn…'.")
-
-    tool_root = Path(tool_root).resolve()
-    out_base = _sample_output_base(tool_root, sample)
-    out_base.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now(TZ_VN).strftime("%Y%m%d_%H%M%S")
-    run_name = f"run_{stamp}_{uuid.uuid4().hex[:4]}"
-    geom = Path(geometry_path) if geometry_path else (tool_root / "configs" / "marker_geometry_24face_transfer_40_47.json")
-    cal = Path(calibration_path) if calibration_path else (tool_root / "configs" / "camera_calibration.json")
-    return run_video(
-        src_video,
-        output_root=out_base,
-        geometry=geom,
-        calibration=cal,
-        mode=mode,
-        detector=detector,
-        render=render,
-        progress=progress,
-        cancel=cancel,
-        pause=pause,
-        optimization_stage=opt_stage,
-        run_dir_name=run_name,
-    )
-
-
-def ensure_run_excel(run_dir: Path) -> Path:
-    """Ensure trajectory.xlsx exists for a run directory (built strictly from persisted CSV/JSONL)."""
-    run_dir = Path(run_dir)
-    xlsx_p = run_dir / "trajectory.xlsx"
-    if not xlsx_p.exists():
-        export_run_to_xlsx(run_dir, xlsx_p)
-    return xlsx_p
-
-
-def verify_run_excel_parity(run_dir: Path) -> Dict[str, Any]:
-    """Compare trajectory.xlsx against persisted CSV/JSONL for exact counts, IDs, PTS, XYZ, and quaternion parity."""
-    run_dir = Path(run_dir)
-    xlsx_p = ensure_run_excel(run_dir)
-    wb = read_trajectory_xlsx(xlsx_p)
-    man = json.loads((run_dir / "manifest.json").read_text("utf-8-sig"))
-    diag_csv = list(csv.DictReader((run_dir / "trajectory_diagnostic.csv").open(encoding="utf-8-sig")))
-    diag_jsonl = [json.loads(line) for line in (run_dir / "trajectory_diagnostic.jsonl").open(encoding="utf-8") if line.strip()]
-
-    x_acc = wb["accepted"]
-    x_diag = wb["diagnostic"]
-    count_ok = len(x_acc) == len(x_diag) == len(diag_csv) == len(diag_jsonl)
-
-    max_xyz_diff = 0.0
-    max_q_diff = 0.0
-    bad_masks = 0
-    id_pts_mismatch = 0
-    value_mismatch = 0
-    prev_json = prev_csv = None
-
-    def same_cell(a: Any, b: Any, key: str) -> bool:
-        if a in (None, "") or b in (None, ""):
-            return a in (None, "") and b in (None, "")
-        if key in ("frame_id", "pts"):
-            return str(a) == str(b)
-        if isinstance(b, (float, int)):
-            try:
-                return math.isfinite(float(a)) and abs(float(a) - float(b)) <= (1e-9 if key in ("timestamp_s", "delta_t_s") else 1e-6)
-            except (ValueError, TypeError):
-                return False
-        return str(a) == str(b)
-
-    for xa, xd, dj, dc in zip(x_acc, x_diag, diag_jsonl, diag_csv):
-        ej, next_json = _normalize_row(dj, prev_json, man, mask_unaccepted=False)
-        ea, _ = _normalize_row(dj, prev_json, man, mask_unaccepted=True)
-        ec, next_csv = _normalize_row(dc, prev_csv, man, mask_unaccepted=False)
-        prev_json, prev_csv = next_json, next_csv
-        expected_diag, expected_acc, expected_csv = (dict(zip(XLSX_COLUMNS, vals)) for vals in (ej, ea, ec))
-        for key in XLSX_COLUMNS:
-            good = same_cell(xa.get(key), expected_acc[key], key) and same_cell(xd.get(key), expected_diag[key], key) and same_cell(expected_csv[key], expected_diag[key], key)
-            if not good:
-                value_mismatch += 1
-                if key in ("frame_id", "pts", "time_base", "timestamp_s"):
-                    id_pts_mismatch += 1
-                if key in POSE_NUMERIC_COLUMNS and expected_acc[key] is None and xa.get(key) is not None:
-                    bad_masks += 1
-            if expected_acc[key] is not None and key in ("X_mm", "Y_mm", "Z_mm", "qx", "qy", "qz", "qw"):
-                try:
-                    diff = abs(float(xa[key]) - float(expected_acc[key]))
-                    if key in ("X_mm", "Y_mm", "Z_mm"):
-                        max_xyz_diff = max(max_xyz_diff, diff)
-                    else:
-                        max_q_diff = max(max_q_diff, diff)
-                except (TypeError, ValueError):
-                    pass
-
-    return {
-        "ok": bool(count_ok and value_mismatch == 0),
-        "xlsx_path": str(xlsx_p),
-        "run_status": man.get("status"),
-        "rows_xlsx": len(x_diag),
-        "rows_csv": len(diag_csv),
-        "rows_jsonl": len(diag_jsonl),
-        "accepted_count": int(wb["summary"].get("accepted_intrinsic_frames", 0)),
-        "id_pts_mismatch": id_pts_mismatch,
-        "bad_masks": bad_masks,
-        "value_mismatch": value_mismatch,
-        "max_xyz_diff_mm": max_xyz_diff,
-        "max_q_diff": max_q_diff,
-    }
