@@ -196,7 +196,7 @@ def buoc_6() -> None:
     cay = set(re.findall(r"^(?:[├└]── )?(\d_\w+)/", (G / "README.md").read_text("utf-8-sig"), re.M)); that = {d.name for d in G.iterdir() if d.is_dir() and re.match(r"\d_", d.name)}
     ket(cay == that, "Cây thư mục trong README đúng với thư mục thật", ", ".join(sorted(cay ^ that)))
     la = [f"{f.relative_to(G)}" for f in tep(".py", ".cmd", ".bat", ".json", ".m") if f != Path(__file__).resolve() and re.search(r"[Ee]:(\\{1,2}|/)(datn|roll_p_y|GitHub)\b", f.read_text("utf-8-sig", errors="replace"))]
-    la = [x for x in la if Path(x).name not in ("tim_video.py", "do_the_but.py", "stroke_reference.py", "CHAY_SIMULINK.m", "DUNG_MO_HINH.m", "bang_stm32.json", "nap_firmware.json")]       # chỉ là nơi tìm thêm (không có thì tìm chỗ khác hoặc hỏi) hoặc câu chặn ghi; hai file .json là cấu hình riêng từng máy, không lên GitHub
+    la = [x for x in la if Path(x).name not in ("tim_video.py", "do_the_but.py", "stroke_reference.py", "CHAY_SIMULINK.m", "DUNG_MO_HINH.m", "DUNG_LQG_6_KHOP.m", "bang_stm32.json", "nap_firmware.json")]       # chỉ là nơi tìm thêm (không có thì tìm chỗ khác hoặc hỏi) hoặc câu chặn ghi; hai file .json là cấu hình riêng từng máy, không lên GitHub
     ket(not la, "Không còn đường dẫn riêng của một máy trong mã", ", ".join(la[:4]))
     H = TOOL / "tich_hop/d_lqr_lqg/he_so"; doi = [(H / n, FW / "Core/Inc" / n) for n in ("lqg_gains_v461.h", "lqr_gains_v461.h")] + [(TOOL / "du_lieu_chu/configs/tool_config.json", TOOL / "xu_ly_net_chu/configs/tool_config.json")]
     ket(all(sha(a, True) == sha(b, True) for a, b in doi), "Các file có hai bản đều giống nhau", f"{len(doi)} cặp")

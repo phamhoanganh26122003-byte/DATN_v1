@@ -1,6 +1,6 @@
 # firmware_stm32_khu_gon: mã STM32H723, LQG và khử gợn
 
-Dự án STM32CubeIDE của bộ điều khiển, phát triển từ firmware LQR/LQG bản 25/12. Bản đang nằm trong `build/` là **C105 (29/12)**, đã chạy trên robot cùng ngày. Tổng quan, cách nạp và kết quả: [`../README.md`](../README.md).
+Dự án STM32CubeIDE của bộ điều khiển, phát triển từ firmware LQR/LQG bản 25/12. Bản đang nằm trong `build/` là **C116 (31/12)**. Tổng quan, cách nạp và kết quả: [`../README.md`](../README.md).
 
 ---
 
@@ -21,10 +21,10 @@ firmware_stm32_khu_gon/
 | File chính | Việc |
 | :--- | :--- |
 | `Core/Src/main.c` | vòng điều khiển 1 kHz, giao thức UART (0x30 / 0x31 / 0x96 / 0x97), phát xung PVT, an toàn |
-| `Core/Inc/lqg_phan_lech_v461.h`, `lqg_phan_lech_he_so.h` | LQG phần lệch khớp 2, 4, đang dùng (C105), và hệ số K, L của nó |
+| `Core/Inc/lqg_phan_lech_v461.h`, `lqg_phan_lech_he_so.h` | LQG phần lệch cả 6 khớp, đang dùng (C116), và hệ số K, L của nó |
 | `Core/Src/lqg_rung_khau_v461.c`, `Core/Inc/lqg_rung_khau_v461.h` | khử gợn, LQR, LQG các bản trước và bộ hệ số |
 | `Core/Inc/canh_rung_v461.h` | canh rung trên 60 Hz |
-| `Core/Inc/lenh17_config.h` | cấu hình vòng kín, chọn C105 hay C104 |
+| `Core/Inc/lenh17_config.h` | cấu hình vòng kín, chọn LQG phần lệch (C116) hay bản C104 |
 | `Core/Inc/ctrl_runtime_v461.h`, `safety_v461.h`, `lqg_gains_v461.h`, `lqr_gains_v461.h` | trạng thái, an toàn, hằng số encoder và bước |
 
 ---
@@ -40,7 +40,7 @@ Thư mục này trên GitHub thiếu `main.c`, 5 file của tác giả firmware 
   ```
 - **Nạp:** nút **NẠP** của tool, hoặc STM32CubeProgrammer qua ST-Link tại địa chỉ `0x08000000`.
 
-SHA-256 của file nạp: `cbd21051444a6365a37c51ed8680d4cae28aafb810f40462eb0fcb085e5a1f77`.
+SHA-256 của file nạp: `07aa7d43bd6bbdf81a3aa9e1136f75d3794b8e2a169b8aec38a70e628fe183c1`.
 
 ---
 
@@ -51,7 +51,7 @@ SHA-256 của file nạp: `cbd21051444a6365a37c51ed8680d4cae28aafb810f40462eb0fc
 | 0 KHÔNG | không bù; vẫn gửi dữ liệu encoder 1 kHz để đo rung gốc |
 | 1 LQR | u = −K·x̂ + K_τ·τ, x̂ dự báo từ mô hình (τ tham chiếu + xung bù đã phát) |
 | 3 LQG cũ | bản trước 26/12, tool không còn dùng: LQR ở trên + Kalman 36 trạng thái trên phần dư encoder **đã canh trễ driver** (C40): u = −K·x_m − K₂·x_e + K_τ·τ |
-| **4 LQG** | quỹ đạo đã có phần LQR tính cho cả bài trên máy tính; STM32 thêm LQG phần lệch ở khớp 2, 4 và khử gợn khớp 1, 5 (C105). Đặt `LQG_PHAN_LECH_BAT 0` thì là C104: u = −0,5·(lệch + 3 ms·vận tốc lệch) ở khớp 2, khử gợn khớp 1, 4, 5 |
+| **4 LQG** | quỹ đạo đã có phần LQR tính cho cả bài trên máy tính; STM32 thêm LQG phần lệch ở cả 6 khớp và khử gợn khớp 1, 5 (C116). Đặt `LQG_PHAN_LECH_BAT 0` thì là C104: u = −0,5·(lệch + 3 ms·vận tốc lệch) ở khớp 2, khử gợn khớp 1, 4, 5 |
 
 ### LQG và hệ số
 
@@ -79,7 +79,7 @@ SHA-256 của file nạp: `cbd21051444a6365a37c51ed8680d4cae28aafb810f40462eb0fc
 
 ## 5. Khác với firmware bản 25/12
 
-- `Core/Inc/lqg_phan_lech_v461.h`, `lqg_phan_lech_he_so.h`: LQG phần lệch khớp 2, 4, đang dùng (C105).
+- `Core/Inc/lqg_phan_lech_v461.h`, `lqg_phan_lech_he_so.h`: LQG phần lệch cả 6 khớp, đang dùng (C116).
 - `Core/Src/lqg_rung_khau_v461.c`: khử gợn khớp 1 (chu kỳ 40 và 20 xung) và khớp 5; khớp 4 giữ nguyên từng dòng của bản cũ. `lqgrk_gon_khop1 = 0` tắt phần khớp 1 và 5.
 - `Core/Src/lqg_rung_khau_v461.c`, các hằng `KL_…`: Kalman lệch động cơ của chế độ 4 bản C104, chỉ dùng khi `LQG_PHAN_LECH_BAT 0`. `KL_G` là độ mạnh từng khớp, từ C104 chỉ còn khớp 2; đặt cả sáu bằng 0 thì chỉ còn LQR nhìn trước và khử gợn.
 - `Core/Src/main.c`: chế độ 4 (LQG: phần LQR nằm trong quỹ đạo, STM32 chạy Kalman và khử gợn); vị trí xung dùng để khử gợn tính cả xung bù đang nằm trong bộ đệm DMA, trước đây lệch tối đa một nấc xung trong 0,64 ms.

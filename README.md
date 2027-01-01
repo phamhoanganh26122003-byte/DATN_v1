@@ -26,7 +26,7 @@ LQR nhìn trước  (3_lqg_moi, chạy trong tool)
    │  [UART 460800 baud, khung có CRC16]
    ▼
 STM32H723  (4_stm32)
-   │  phát xung 6 trục, đọc 6 encoder; mỗi 1 ms: LQG phần lệch khớp 2, 4 và khử gợn khớp 1, 5
+   │  phát xung 6 trục, đọc 6 encoder; mỗi 1 ms: LQG phần lệch cả 6 khớp
    ▼
 6 driver HBS57 + động cơ bước vòng kín → tay máy → bút
 ```
@@ -53,10 +53,10 @@ STM32H723  (4_stm32)
 | Phần | Chạy ở đâu | Làm gì |
 | :--- | :--- | :--- |
 | LQR nhìn trước, khớp 1 đến 5 | máy tính, một lần trước khi chạy | biết trước cả quỹ đạo nên tính sẵn phần bù rung rồi cộng vào quỹ đạo |
-| LQG phần lệch, khớp 2 và 4 | STM32, mỗi 1 ms | Kalman (L) ước lượng độ lệch của động cơ từ encoder, LQR (K) đẩy ngược lại |
+| LQG phần lệch, cả 6 khớp | STM32, mỗi 1 ms | Kalman (L) ước lượng độ lệch của động cơ từ encoder, LQR (K) đẩy ngược lại |
 | Khử gợn, khớp 1 và 5 | STM32, mỗi 1 ms | học phần lệch lặp lại theo vị trí của động cơ rồi trừ đi |
 
-Khớp 6 không bù, vì 1 xung đã là 0,09°.
+Khớp 6 chỉ bù tối đa 3 xung, vì 1 xung đã là 0,09°.
 
 ---
 
@@ -82,7 +82,7 @@ DATN_v1/
 │   └── chay_thu_tren_may_tinh/  # Chạy thử mã C trên máy tính
 ├── 5_tai_lieu/              # Nguyên lý hoạt động, tài liệu tham khảo
 ├── 6_ban_ve/                # Bản vẽ robot SolidWorks và PDF, bản in 29 chữ A4
-├── 7_bao_cao/               # Báo cáo tiến độ tuần 1 đến 9
+├── 7_bao_cao/               # Báo cáo tiến độ tuần 1 đến 10
 ├── KIEM_TRA.cmd             # Kiểm cả bộ một lượt
 └── README.md
 ```
@@ -140,8 +140,8 @@ Linux, macOS: xem [`2_tool_dieu_khien/README.md`](2_tool_dieu_khien/README.md). 
 | :--- | :--- | :--- |
 | Chữ và dấu qua hết các mục kiểm, cỡ 40 mm | 34/34 | mô phỏng |
 | Chữ robot viết phủ đúng vết mực viết tay, trung bình 34 chữ | 92,4 % | mô phỏng |
-| Rung đầu bút 5–40 Hz: KHÔNG bù → LQG | 56,4 → 30,4 µm (giảm 46 %) | mô phỏng, có nhiễu động cơ đo thật |
-| Sai số đầu bút: KHÔNG bù → LQG | 387 → 114 µm (giảm 71 %) | mô phỏng, có nhiễu động cơ đo thật |
+| Rung đầu bút 5–40 Hz: KHÔNG bù → LQG | 56,4 → 35,5 µm (giảm 37 %) | mô phỏng, có nhiễu động cơ đo thật |
+| Sai số đầu bút: KHÔNG bù → LQG | 387 → 117 µm (giảm 70 %) | mô phỏng, có nhiễu động cơ đo thật |
 
 Hai dòng rung và sai số là trung bình 10 chữ × 6 robot lệch thông số; bảng đầy đủ và điều kiện tính ở [`3_lqg_moi/KET_QUA_MO_PHONG.md`](3_lqg_moi/KET_QUA_MO_PHONG.md). Đây chưa phải số đo trên robot.
 
@@ -167,4 +167,3 @@ Hai dòng rung và sai số là trung bình 10 chữ × 6 robot lệch thông s�
 - **Giao diện nối robot** là mã của [Nvtalibaba](https://github.com/Nvtalibaba/DATN), giấy phép giữ mọi quyền. Bản tải về chạy được xử lý ảnh, ghép chữ, lập lịch và mô phỏng; muốn nối robot thì cần bản cài trên máy của nhóm.
 - **`main.c`, 5 file đi cùng và file nạp** không có trong thư mục `4_stm32/firmware_stm32_khu_gon`, chỉ có trong `4_stm32/firmware_stm32_khu_gon.zip`. Các file này phát triển trên mã của Nvtalibaba, bản quyền vẫn của tác giả đó. Chưa giải nén thì `KIEM_TRA.cmd` ghi BỎ QUA ở phần này.
 - **Log robot thật.**
-- **Mô hình CAD cho Simulink (`matlab_lqg_v2`):** `simulink/DUNG_MO_HINH.m` cần thư mục này cùng Simulink, Simscape, Simscape Multibody. Bản MATLAB `CHAY_QUY_DAO.m` không cần.

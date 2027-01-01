@@ -1,6 +1,6 @@
 """Dataclass QuyDao - hop dong du lieu quy dao chung cho TOOL_TICH_HOP.
 
-Don vi quy uoc:
+Don vi quy uoc theo HOP_DONG_DU_LIEU.md muc 1:
 - t_s: (N,) float64, thoi gian tang nghiem ngat (s)
 - xyz_mm: (N, 3) float64, toa do dau but trong he robot (mm)
 - rpy_deg: (N, 3) float64, goc roll/pitch/yaw (do), R = Rz(rz)*Ry(ry)*Rx(rx), KHONG giam goc

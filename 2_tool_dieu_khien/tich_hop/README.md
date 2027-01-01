@@ -26,6 +26,9 @@ dung_chung/        động học, hệ trục, đường dẫn: cả năm phần
 | `chu_hoan_thien.py` | Đọc gói 34 chữ và dấu đã hoàn thiện |
 | `goc_but.py` | Quy tắc góc bút: chỉ đổi khi đang kéo nét |
 | `do_dam_net.py` | Mọi chữ đậm như nhau |
+| `chuan_xu_ly_anh.py` | Cỡ thật của 34 chữ lúc xử lý ảnh, dùng để suy tỉ lệ phóng và bề rộng nét |
+| `ngoi_that.py` | Số đo bút lông thật: độ ấn Z ra bề rộng nét theo cỡ chữ |
+| `vung_viet.py` | Vùng robot viết được, tự xuống dòng |
 | `lam_min_quy_dao.py`, `lam_tron_net.py` | Cách làm trơn cũ, chỉ dùng khi không dựng được đường liền mạch |
 | `xuat_excel.py`, `thoi_gian_thuc.py` | Xuất Excel, chia điểm mỗi 10 ms |
 
@@ -35,7 +38,7 @@ dung_chung/        động học, hệ trục, đường dẫn: cả năm phần
 | `dieu_khien.py` | Cửa vào: `kiem_tra_quy_dao(...)` lập lịch rồi kiểm, trả lịch gửi STM32 |
 | **`bu_san.py`, `lq_nhin_truoc.py`** | Phần LQR của LQG: tính bù rung cho cả bài rồi cộng vào quỹ đạo |
 | `duong_lien_mach.py` | Nối các nét thành một đường trơn, tốc độ kéo đều, không dừng để hạ, nhấc hay xoay bút |
-| `thoi_gian_chu.py` | Dò tốc độ viết riêng cho từng chữ, từng cỡ, sao cho mỗi chữ viết 10–15 giây |
+| `thoi_gian_chu.py` | Dò tốc độ viết nhanh nhất theo v/s, v/s², không nhanh hơn 5 giây mỗi chữ |
 | `lap_lich_khong_deu.py` | Tìm tốc độ nhanh nhất mà không khớp nào vượt trần |
 | `loc_quy_dao.py` | Lọc êm đúng tần số riêng của tay, phát sớm khớp trễ; đặt d1, d3 cố định 2 giây |
 | `pvt_q46.py` | Đổi lịch ra số nguyên gửi STM32 và kiểm lại |
@@ -63,6 +66,8 @@ dung_chung/        động học, hệ trục, đường dẫn: cả năm phần
 | File | Việc |
 |---|---|
 | `tab_robot_that.py`, `bang_stm32_day_du.py`, `bang_nhung.py` | Màn hình tab Điều khiển robot, gắn giao diện điều khiển của robot |
+| `giao_dien_lqr.py` | Tab Điều khiển LQR: thông số, số liệu và đồ thị 6 khớp |
+| `gui_doan.py` | Gửi quỹ đạo xuống STM32, giữ sẵn tới 62 đoạn |
 | **`rung_sau_lqg.py`** | Rung đầu bút trước và sau LQG, tính từ log robot thật; dò từng số |
 | `cua_so_he_so.py` | Cửa sổ K, L và rung |
 | `noi_u_excel.py` | u cho file Excel tự NHẬP; trần 7,8 vòng/s; tự dừng khi mất bước |

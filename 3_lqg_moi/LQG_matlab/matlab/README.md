@@ -44,8 +44,19 @@ CHAY_QUY_DAO('quy_dao/acinsxu.xlsx')  % chạy thẳng một file
 
 Ảnh và bảng ra ở `ket_qua/<tên file>/`.
 
-### Xem mô hình Simulink
-Mở `simulink/DUNG_MO_HINH.m`, bấm Run. Cần Simulink, Simscape, Simscape Multibody và thư mục `matlab_lqg_v2` (CAD và cơ cấu, không kèm trong repo). Chương trình tìm ở `E:\datn\matlab_lqg_v2`, không thấy thì hỏi chỗ để. Lần đầu tự dựng `robot_c54_lqg.slx`. Bộ điều khiển trong mô hình này là LQG C54, không phải LQG đang nạp trên robot; đừng lấy số của nó làm kết quả hiện nay.
+### Mô hình Simulink (LQG 6 khớp)
+Mở thẳng file `.slx` trong `simulink/` rồi bấm Run, số liệu tự nạp. Cần MATLAB R2024b trở lên.
+
+| File trong `simulink/` | Việc | Cần |
+|---|---|---|
+| `LQG_6_khop.slx` | Sáu vòng LQG, mỗi khớp đủ các khối và Scope từng chặng; đầu vào là file Excel chữ A của xử lý ảnh (`1_xu_ly_anh/ket_qua/A/11_quy_dao_robot.xlsx`) | Simulink |
+| `robot_6dof_lqg.slx` | Cả robot: cơ cấu 3D từ CAD, động cơ, encoder, LQG 6 khớp; cùng quỹ đạo chữ A | thêm Simscape, Simscape Multibody |
+| `DUNG_LQG_6_KHOP.m` | Dựng lại cả hai mô hình, chạy, chụp ảnh ra `ket_qua/simulink_6_khop/`, khoảng 2 phút | như trên |
+| `co_cau_robot/` | CAD từng chi tiết (`cad/*.STEP`), khối lượng và mô hình cơ cấu gốc mà hai dòng trên dùng | |
+| `nap_excel_lqg.m`, `du_lieu_*.mat` | Đọc file Excel quỹ đạo; số liệu hai mô hình tự nạp khi mở | |
+| `CHAY_SIMULINK.m`, `DUNG_MO_HINH.m`, `*_c54.m` | Dựng cơ cấu, động cơ, encoder cho mô hình cả robot; `DUNG_LQG_6_KHOP.m` gọi tới. Chạy riêng thì bộ điều khiển là LQG C54 cũ, đừng lấy số đó làm kết quả hiện nay | như trên |
+
+Hệ số K, L trong hai file `.slx` là bản **C116 (31/12)**, đúng bản của tool và firmware.
 
 ---
 
@@ -56,7 +67,7 @@ Mở `simulink/DUNG_MO_HINH.m`, bấm Run. Cần Simulink, Simscape, Simscape Mu
 | `CHAY_QUY_DAO.m` | File chạy chính: KHÔNG bù và LQG với quỹ đạo bất kỳ; tự chậm lại ở chỗ vượt giới hạn động cơ | |
 | `lqr_nhin_truoc.m`, `z_ma_sat.m` | LQR nhìn trước: giải một lần cho cả bài, bù nằm sẵn trong quỹ đạo | `tich_hop/b_lap_lich/lq_nhin_truoc.py` (`tinh_bu`) |
 | `tron_nut.m`, `cau_noi_tool.py` | Đổi ra xung nguyên sao cho ít rung; gọi đúng mã `lam_tron_nut` của tool bằng `2_tool_dieu_khien/.venv`. Không có Python thì tròn có hồi tiếp sai số, giảm rung ít hơn | như trên |
-| `stm32_lqg.m` | Luật STM32 mỗi 1 ms, bản C105 đang dùng: LQG phần lệch ở khớp 2, 4; khử gợn khớp 1, 5; khớp 3, 6 không bù theo encoder. Đặt `p.bo_lqg = 0` thì là bản C104: Kalman khớp 2, khử gợn khớp 1, 4, 5 | `4_stm32/…/lqg_rung_khau_v461.c`, `lqg_phan_lech_v461.h` |
+| `stm32_lqg.m` | Luật STM32 mỗi 1 ms, bản C116 đang dùng: LQG phần lệch ở đủ 6 khớp; khớp 2, 4 kèm bù gợn bước; khớp 1, 5 thêm phần khử gợn. Đặt `p.bo_lqg = 0` thì chỉ còn Kalman khớp 2 và khử gợn khớp 1, 4, 5 | `4_stm32/…/lqg_rung_khau_v461.c`, `lqg_phan_lech_v461.h` |
 | `mo_phong_lqg_moi.m` | Robot mô phỏng, chỉnh theo 12 log thật 24/12: trễ, gợn, ma sát đảo chiều, tròn xung | `3_lqg_moi/code/mo_phong_sat_log.py` |
 | `lqg_moi_so_lieu.mat` | Hằng số trích từ các file trên | |
 | `b1_tham_so_robot.m` | Thông số robot, driver, trễ, giới hạn xung bù | |
@@ -72,25 +83,26 @@ Mở `simulink/DUNG_MO_HINH.m`, bấm Run. Cần Simulink, Simscape, Simscape Mu
 
 ## 5. Kết quả
 
-Rung đầu bút 5–40 Hz RMS lúc bút trên giấy, **mô phỏng, KHÔNG có nhiễu động cơ đo thật**:
+Rung đầu bút  lúc bút trên giấy, **mô phỏng, KHÔNG có nhiễu động cơ đo thật**:
 
 | Quỹ đạo | KHÔNG (mm) | LQG (mm) | Tổng sai lệch RMS, KHÔNG → LQG (mm) |
 |---|---|---|---|
-| `acinsxu` | 0,0822 | 0,0181 (giảm 77,9 %) | 0,348 → 0,077 |
-| `A_xu_ly_anh` | 0,0453 | 0,0128 (giảm 71,8 %) | 0,518 → 0,055 |
-| `A` | 0,0663 | 0,0194 (giảm 70,8 %) | 0,661 → 0,218 |
-| `M` | 0,0419 | 0,0142 (giảm 66,2 %) | 0,390 → 0,051 |
-| `vi_du_tron_xyz` | 0,0494 | 0,0169 (giảm 65,8 %) | 0,355 → 0,098 |
-| `DAU_HOI` | 0,0193 | 0,0093 (giảm 51,9 %) | 0,305 → 0,052 |
+| `acinsxu` | 0,0822 | 0,0285 (giảm 65,3 %) | 0,348 → 0,087 |
+| `M` | 0,0419 | 0,0220 (giảm 47,5 %) | 0,390 → 0,058 |
+| `A` | 0,0663 | 0,0363 (giảm 45,2 %) | 0,661 → 0,222 |
+| `vi_du_tron_xyz` | 0,0494 | 0,0278 (giảm 43,8 %) | 0,355 → 0,111 |
+| `A_xu_ly_anh` | 0,0453 | 0,0270 (giảm 40,5 %) | 0,518 → 0,061 |
+| `DAU_HOI` | 0,0193 | 0,0180 (giảm 7,0 %) | 0,305 → 0,062 |
 
-**Có nhiễu đo thật thì giảm ít hơn: 46 % (10 chữ × 6 robot), xem `3_lqg_moi/KET_QUA_MO_PHONG.md`.**
+Có nhiễu đo thật thì giảm ít hơn, xem `3_lqg_moi/KET_QUA_MO_PHONG.md`.
 
-Chạy ngày 29/12/2026, bản C105. Các số này dùng cách tròn xung của tool (cần Python). `acinsxu` chạy dài thêm 3,2 % để không vượt giới hạn động cơ. Khi đầu hoặc cuối bài không ở tư thế nghỉ, phần bù LQR được cho vào/ra dần trong 0,5 s (bản gốc của tool luôn đi từ HOME nên không cần). Các số trên chạy bằng GNU Octave 8, chưa chạy bằng MATLAB; phần Simulink chưa chạy lại vì cần MATLAB.
+Chạy ngày 01/01/2027, bản C116, dùng cách tròn xung của tool (cần Python). `acinsxu` chạy dài thêm 3,2 % để không vượt giới hạn động cơ. Khi đầu hoặc cuối bài không ở tư thế nghỉ, phần bù LQR được cho vào/ra dần trong 0,5 s (bản gốc của tool luôn đi từ HOME nên không cần). Các số trên chạy bằng GNU Octave 8; MATLAB R2024b ra cùng số, lệch không quá 0,0001 mm.
+
+Mức giảm rung thấp hơn bản C105 (52–78 %), vì robot mô phỏng ở đây chỉnh theo log ngày 24/12 còn C116 chỉnh theo log robot ngày 28–31/12. Tổng sai lệch thì tương đương. Muốn biết robot thật thì xem báo cáo tiến độ tuần 10.
 
 ### Đối chiếu với mã gốc
 - **LQR nhìn trước** (chữ A, lịch c62): phần bù LQR lệch tối đa 0,012 xung RMS khi tool dùng đủ 16 robot, 0,6 xung khi tool rút gọn còn 6 tổ hợp.
-- **Luật STM32:** đưa cùng đầu vào vào `stm32_lqg.m` và vào mã C rồi so xung bù từng ms, cả sáu quỹ đạo mẫu (191 840 ms). Khớp 2, 3, 6 giống hệt; khớp 1, 4, 5 khác 26, 1 và 6 lần, mỗi lần 1 xung (mã C tính số thực 32 bit, MATLAB 64 bit).
-- **Bản C104:** thử một quỹ đạo, giống hệt.
+- **Luật STM32:** đưa cùng đầu vào vào `stm32_lqg.m` và vào mã C rồi so xung bù từng ms, cả sáu quỹ đạo mẫu (191 840 ms). Khớp 3, 4, 6 giống hệt; khớp 1, 2, 5 khác 102, 1 và 10 lần, mỗi lần 1 xung (mã C tính số thực 32 bit, MATLAB 64 bit).
 
 ---
 

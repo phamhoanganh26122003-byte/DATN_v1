@@ -1,6 +1,6 @@
 """Cửa sổ "K, L và rung": đổi các số sinh ra K (LQR) và L (Kalman), xem rung đầu bút trước và sau LQG, dò từng số, ghi vào firmware.
 
-Chỉ hai khớp chạy LQG là khớp 2 và 4. Số nào không ảnh hưởng tới K, L thì không có ở đây.
+Cả 6 khớp chạy LQG (C116). Số nào không ảnh hưởng tới K, L thì không có ở đây.
 Rung tính từ encoder ghi trong log robot thật (rung_sau_lqg.py); K, L và phép tính của STM32 ở d_lqr_lqg/lqg_phan_lech.py.
 Không mở COM, không chạy robot, không nạp firmware: bấm Ghi chỉ sửa file lqg_phan_lech_he_so.h, robot đổi theo sau khi bạn bấm NẠP."""
 from __future__ import annotations
@@ -24,6 +24,7 @@ HANG = (  # khóa, đơn vị, giải thích
     ("Q", "", "LQR, phạt lệch. Lớn hơn: K lớn, sửa lệch nhanh hơn, dự trữ ổn định giảm."),
     ("R", "", "LQR, phạt đổi u. Lớn hơn: K nhỏ, êm và chắc hơn, giảm rung ít hơn. K chỉ phụ thuộc tỉ số Q/R nên dò R là đủ."),
     ("W", "xung/ms", "Kalman, lệch chậm (ma sát, tải) đổi nhanh chừng nào. Lớn hơn: L lớn, tin encoder hơn, dự trữ giảm."),
+    ("W_v", "xung/ms²", "Kalman, tốc độ của lệch chậm đổi nhanh chừng nào. Để 0: Kalman chỉ ước lượng độ lệch. Lớn hơn: đoán trước được lệch đang tăng hay giảm, dự trữ giảm. Khớp 4 không có."),
     ("W_n", "xung/ms", "Kalman, rung riêng của động cơ quanh 110 Hz mạnh chừng nào. Lớn hơn: Kalman gạt phần rung nhanh ra khỏi u nhiều hơn, chắc hơn."),
     ("W_g", "xung/ms", "Kalman, gợn bước động cơ (chu kỳ 80 xung) đổi nhanh chừng nào. Chỉ khớp 4 có. Lớn hơn: học gợn nhanh hơn. Dự trữ ổn định không tính phần này nên tool chỉ cho tới 0,02."),
     ("V", "xung", "Kalman, sai số đọc encoder. Lớn hơn: L nhỏ, ít tin encoder."),
@@ -94,12 +95,12 @@ def ban_cap(f: Path, ds: List[Tuple[str, Path]]) -> Optional[Path]:
 class CuaSoKL(tk.Toplevel):
     def __init__(self, master: Any, ung_dung: Any = None) -> None:
         super().__init__(master)
-        self.ud = ung_dung; self.title("K, L và rung đầu bút sau LQG"); self.geometry("1280x780"); self.minsize(1080, 660)
+        self.ud = ung_dung; self.title("K, L và rung đầu bút sau LQG"); self.geometry("1380x800"); self.minsize(1180, 680)
         self.ds: List[Tuple[str, Path]] = []; self.kho: Dict[Path, Dict[str, Any]] = {}; self._q: "queue.Queue[Any]" = queue.Queue(); self._ban = False; self._chon = ("R", G.KHOP[0])
         try:
             self.goc = G.doc_h(); loi = ""
         except (OSError, ValueError) as exc:
-            self.goc = {k: tuple(v) for k, v in G.THAM_SO.items()}; loi = f"{exc}. Đang hiện bộ gốc 29/12."
+            self.goc = {k: tuple(v) for k, v in G.THAM_SO.items()}; loi = f"{exc}. Đang hiện bộ gốc 31/12."
         self._dung(); self.dat_bo(self.goc); self.cap_nhat_nguon()
         if loi:
             self._bao(loi, DO)
@@ -121,36 +122,37 @@ class CuaSoKL(tk.Toplevel):
         than = ttk.Frame(self, padding=(10, 4, 10, 10)); than.pack(fill=tk.BOTH, expand=True)
         trai = ttk.Frame(than); trai.pack(side=tk.LEFT, fill=tk.Y, padx=(0, 10)); phai = ttk.Frame(than); phai.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         f = ttk.LabelFrame(trai, text="Số đang thử", padding=8); f.pack(fill=tk.X)
-        for c, t in enumerate(("", "Khớp 2", "Khớp 4", "")):
+        for c, t in enumerate(("", *(f"J{j + 1}" for j in G.KHOP), "")):
             ttk.Label(f, text=t, font=("Segoe UI", 9, "bold")).grid(row=0, column=c, padx=4, pady=(0, 4))
         self.o: Dict[Tuple[str, int], tk.StringVar] = {}; self.ent: Dict[Tuple[str, int], tk.Entry] = {}; dong = 1
-        for nhom, ten in ((G.O_K, "Sinh ra K (LQR)"), (("W", "W_n", "W_g", "V"), "Sinh ra L (Kalman)")):
-            ttk.Label(f, text=ten, foreground="#1E3A5F", font=("Segoe UI", 9, "bold")).grid(row=dong, column=0, columnspan=4, sticky=tk.W, pady=(6, 2)); dong += 1
+        for nhom, ten in ((G.O_K, "Sinh ra K (LQR)"), (("W", "W_v", "W_n", "W_g", "V"), "Sinh ra L (Kalman)")):
+            ttk.Label(f, text=ten, foreground="#1E3A5F", font=("Segoe UI", 9, "bold")).grid(row=dong, column=0, columnspan=2 + len(G.KHOP), sticky=tk.W, pady=(6, 2)); dong += 1
             for k, dv, tip in HANG:
                 if k not in nhom:
                     continue
-                lb = ttk.Label(f, text=k.replace("W_n", "Wn").replace("W_g", "Wg"), font=("Cambria", 12, "italic")); lb.grid(row=dong, column=0, sticky=tk.E, padx=4); self._goi_y(lb, tip)
+                lb = ttk.Label(f, text=k.replace("_", ""), font=("Cambria", 12, "italic")); lb.grid(row=dong, column=0, sticky=tk.E, padx=4); self._goi_y(lb, tip)
                 for c, j in enumerate(G.KHOP):
-                    if k == "W_g" and not G.THAM_SO["gon"][j]:
+                    if k == "W_g" and not G.THAM_SO["gon"][j] or k == "W_v" and G.THAM_SO["gon"][j]:
                         continue
-                    v = self.o[k, j] = tk.StringVar(); e = self.ent[k, j] = tk.Entry(f, textvariable=v, width=9, justify=tk.RIGHT, relief=tk.SOLID, bd=1); e.grid(row=dong, column=1 + c, padx=4, pady=2)
+                    v = self.o[k, j] = tk.StringVar(); e = self.ent[k, j] = tk.Entry(f, textvariable=v, width=7, justify=tk.RIGHT, relief=tk.SOLID, bd=1); e.grid(row=dong, column=1 + c, padx=2, pady=2)
                     e.bind("<FocusIn>", lambda _e, x=(k, j): self._chon_o(x)); e.bind("<Return>", lambda _e: self.tinh()); v.trace_add("write", lambda *_: self._ve_kl()); self._goi_y(e, tip)
-                ttk.Label(f, text=dv, foreground=XAM).grid(row=dong, column=3, sticky=tk.W); dong += 1
+                ttk.Label(f, text=dv, foreground=XAM).grid(row=dong, column=1 + len(G.KHOP), sticky=tk.W); dong += 1
         g = ttk.LabelFrame(trai, text="K, L tính ra", padding=8); g.pack(fill=tk.X, pady=8)
-        self.lb_kl = tk.Label(g, justify=tk.LEFT, font=("Consolas", 9), anchor=tk.W, text=""); self.lb_kl.pack(fill=tk.X)
-        self._goi_y(self.lb_kl, f"Dự trữ: phải tăng độ lợi lên chừng ấy lần thì vòng mới mất ổn định, tính cả khi động cơ có rung riêng 85–135 Hz và trễ thêm 1,5 ms. "
-                                 f"Dưới {_so(G.DU_TRU_MIN)} lần thì tool không cho ghi. Độ lợi ở 110 Hz càng nhỏ càng khó tự rung kiểu khớp 3 trước đây.")
+        self.lb_kl = tk.Label(g, justify=tk.LEFT, font=("Consolas", 8), anchor=tk.W, text=""); self.lb_kl.pack(fill=tk.X)
+        self._goi_y(self.lb_kl, f"Dự trữ: phải tăng độ lợi lên chừng ấy lần thì vòng mới mất ổn định, tính cả khi động cơ có rung riêng 85–135 Hz và trễ thêm 1,5 ms; khớp 1 tính cả cánh tay lắc 3,5–6 Hz. "
+                                 f"Dưới {_so(G.DU_TRU_MIN[0])} lần (khớp 3: {_so(G.DU_TRU_MIN[2])} lần) thì tool không cho ghi. Độ lợi ở 110 Hz càng nhỏ càng khó tự rung kiểu khớp 3 trước đây.")
         n = ttk.Frame(trai); n.pack(fill=tk.X)
         self.nut: List[ttk.Button] = []
         for i, (t, ham, tip) in enumerate((("Tính rung", self.tinh, "Tính rung đầu bút khi chạy bộ số trong các ô."),
                                            ("Dò ô đang chọn", self.do, "Bấm vào một ô rồi bấm nút này: tool thử 1/8 đến 8 lần giá trị đó, vẽ rung và dự trữ ổn định. Bấm vào một điểm trên đồ thị để lấy giá trị."),
                                            ("Về bộ trong mã STM32", self.ve_goc, "Bộ đang nằm trong lqg_phan_lech_he_so.h."),
-                                           ("Về bộ gốc 29/12", self.ve_c105, "Bộ C105, đã nạp và chạy trên robot ngày 29/12."))):
+                                           ("Về bộ C116 (mới nhất)", lambda: self.ve_bo(G.THAM_SO), "Khớp 1 tính cả cánh tay lắc 3,5–6 Hz, giảm phần lắc nhiều hơn C115."),
+                                           ("Về bộ C115 (đã chạy êm)", lambda: self.ve_bo(G.C115), "Đã chạy êm trên robot 13:29 ngày 31/12. Các bộ C114, C112, C111 không còn ở đây vì chưa tính chỗ này: C114 đã làm tay lắc liên tục trên robot."))):
             b = ttk.Button(n, text=t, command=ham); b.grid(row=i // 2, column=i % 2, sticky=tk.EW, padx=2, pady=2); self._goi_y(b, tip); self.nut.append(b)
         n.columnconfigure((0, 1), weight=1)
         b = ttk.Button(trai, text="GHI VÀO FIRMWARE", command=self.ghi); b.pack(fill=tk.X, pady=(8, 0), ipady=4, padx=2); self.nut.append(b)
         self._goi_y(b, "Ghi K, L vào mã STM32 trên máy. Robot chỉ đổi sau khi bạn bấm NẠP ở 'Nạp firmware, chi tiết'; tool tự biên dịch lại lúc nạp.")
-        tk.Label(trai, justify=tk.LEFT, anchor=tk.W, fg=XAM, wraplength=330, text="Khớp 1, 5 và 6 không dùng K, L này. Khớp 3 đã tắt bù vì từng tự rung 118–121 Hz.").pack(fill=tk.X, pady=(8, 0))
+        tk.Label(trai, justify=tk.LEFT, anchor=tk.W, fg=XAM, wraplength=470, text="Khớp 1 và 5 chạy thêm phần khử gợn có sẵn trong firmware. Khớp 3 từng tự rung 118–121 Hz (29/12) nên phải giữ dự trữ ít nhất 4 lần. Nghe khớp nào kêu thì bấm STOP.").pack(fill=tk.X, pady=(8, 0))
         self.fig = Figure(figsize=(8.6, 6.4), dpi=96, facecolor="white", layout="constrained"); self.cv = FigureCanvasTkAgg(self.fig, master=phai); self.cv.get_tk_widget().pack(fill=tk.BOTH, expand=True)
         self.cv.mpl_connect("button_press_event", self._bam_do_thi); self._do: Optional[Tuple[str, int, List[Dict[str, Any]]]] = None
 
@@ -186,10 +188,13 @@ class CuaSoKL(tk.Toplevel):
             return
         try:
             ts = self.lay_bo(); d = []
+            d.append("     K (d; v; u)               L (d; v; n; n')                   dự trữ  110 Hz")
             for j in G.KHOP:
-                Kf, K, *kh = G.khop(*(ts[x][j] for x in ("T", "W", "V", "W_n", "Q", "R"))); g, _, g110 = G.du_tru(Kf, K, *kh)
-                d.append(f"Khớp {j + 1}\n  K = [{_p(K[0], 4)}; {_p(K[1], 4)}]\n  L = [{'; '.join(_p(x, 4) for x in Kf)}]\n  dự trữ {_p(g)} lần, ở 110 Hz {_p(g110, 3)}")
-            ly = G.kiem_bo(ts); self.lb_kl.configure(text="\n".join(d) + (f"\n{ly}" if ly else ""), fg=DO if ly else "#111827", wraplength=330)
+                if not ts["bat"][j]:
+                    d.append(f"J{j + 1}   không chạy LQG"); continue
+                a = G.khop(ts, j); g, g110 = G.du_tru(a); K = "; ".join(_p(x, 3) for x in (a["kd"], a["kv"], a["ku"][0])); L = "; ".join(_p(x, 3) for x in a["Kf"])
+                d.append(f"J{j + 1}   {K:<24}  {L:<32}  {_p(g):>5}   {_p(g110, 3)}")
+            ly = G.kiem_bo(ts); self.lb_kl.configure(text="\n".join(d) + (f"\n{ly}" if ly else ""), fg=DO if ly else "#111827", wraplength=0)
         except Exception as exc:                           # noqa: BLE001 - đang gõ dở
             self.lb_kl.configure(text=str(exc), fg=DO)
 
@@ -293,8 +298,9 @@ class CuaSoKL(tk.Toplevel):
 
     def _hien(self, r: Dict[str, Any]) -> None:
         z, a, s = r["z"], r["truoc"], r["sau"]; do = r["do"]; g = lambda x: f"giảm {_p(100 * (1 - x / a['um']), 0)} %" if x <= a["um"] else f"tăng {_p(100 * (x / a['um'] - 1), 0)} %"
+        tong = lambda r: float(np.sqrt(np.sum(np.square(r["lech_um"]))))
         c = f"Rung đầu bút lúc viết (RMS, 5–40 Hz): chưa bù {_p(a['um'])} µm" + (" (đo)" if not z["lqg"] else " (tính từ số đo)")
-        c += f"; sau LQG với bộ đang thử {_p(s['um'])} µm (tính), {g(s['um'])}"
+        c += f"; sau LQG với bộ đang thử {_p(s['um'])} µm (tính), {g(s['um'])}. Lệch chậm khỏi quỹ đạo, gộp 5 khớp: {_p(tong(a))} → {_p(tong(s))} µm"
         if do is not None:
             c += f". Robot đo được ở lần chạy này: {_p(do['um'])} µm"
         elif r.get("do_cap"):
@@ -308,7 +314,7 @@ class CuaSoKL(tk.Toplevel):
         self._bao(c + ".", DO if s["tu_ngat"] else "#111827"); self._do = None; self._ve(z, a, s, do, r.get("do_cap"))
 
     def _ve(self, z: Dict[str, Any], a: Dict[str, Any], s: Dict[str, Any], do: Optional[Dict[str, Any]], cap: Optional[Dict[str, Any]]) -> None:
-        fg = self.fig; fg.clear(); gs = fg.add_gridspec(3, 1, height_ratios=(1, 1, 0.95)); x1, x2, x3 = (fg.add_subplot(gs[i]) for i in range(3)); t = z["t"]; v = z["viet"]
+        fg = self.fig; fg.clear(); gs = fg.add_gridspec(3, 2, height_ratios=(1, 1, 0.95)); x1, x2, x3, x4 = (fg.add_subplot(g) for g in (gs[0, :], gs[1, :], gs[2, 0], gs[2, 1])); t = z["t"]; v = z["viet"]
         do_lon = lambda p: np.linalg.norm(p, axis=1); ten_a = "chưa bù, " + ("tính từ số đo" if z["lqg"] else "đo"); ds = [(a, MAU_TRUOC, ten_a, 0.9, "-"), (s, MAU_TINH, "sau LQG, tính với bộ đang thử", 0.9, "-")]
         if do is not None:
             ds.append((do, MAU_DO, "sau LQG, đo", 0.9, "--"))
@@ -323,14 +329,16 @@ class CuaSoKL(tk.Toplevel):
             x2.plot(t[w], r["p"][w] @ U, color=m, lw=1.3, ls=net, label=nh)
         x2.set_xlim(t[w][0], t[w][-1]); x2.set_ylabel("rung (µm)"); x2.set_xlabel("giây", fontsize=8, labelpad=1); x2.set_title("0,8 giây rung mạnh nhất lúc chưa bù, theo phương rung chính", fontsize=9, loc="left"); x2.axhline(0, color="#D1D5DB", lw=0.6)
         cot = [(a, MAU_TRUOC, ten_a), (s, MAU_TINH, "sau LQG, tính")] + ([(do, MAU_DO, "sau LQG, đo")] if do is not None else [(cap, MAU_DO, "lần chạy LQG cùng chữ, đo")] if cap is not None else []); b = 0.8 / len(cot); k = np.arange(5)
-        for i, (r, m, nh) in enumerate(cot):
-            y = r["tung_khop_um"][:5]; q = k + (i - (len(cot) - 1) / 2) * b; x3.bar(q, y, b * 0.92, color=m, label=nh, hatch=("", "", "//")[i], edgecolor="white", lw=0)
-            for xx, yy in zip(q, y):
-                x3.text(xx, yy, _p(yy, 0 if yy >= 9.5 else 1), ha="center", va="bottom", fontsize=7.5)
-        x3.set_xticks(k, ["Khớp 1", "Khớp 2\n(K, L)", "Khớp 3", "Khớp 4\n(K, L)", "Khớp 5"]); x3.set_ylabel("µm ở đầu bút"); x3.set_ylim(0, 1.18 * max(float(r["tung_khop_um"][:5].max()) for r, *_ in cot)); x3.set_title("Phần rung đầu bút do riêng từng khớp gây ra", fontsize=9, loc="left")
-        for x in (x1, x2, x3):
+        for ax, khoa, td in ((x3, "lech_um", "Lệch khỏi quỹ đạo do từng khớp (dưới 5 Hz)"), (x4, "tung_khop_um", "Rung nhanh do từng khớp (5–40 Hz)")):
+            for i, (r, m, nh) in enumerate(cot):
+                y = r[khoa][:5]; q = k + (i - (len(cot) - 1) / 2) * b; ax.bar(q, y, b * 0.92, color=m, label=nh, hatch=("", "", "//")[i], edgecolor="white", lw=0)
+                for xx, yy in zip(q, y):
+                    ax.text(xx, yy, _p(yy, 0 if yy >= 9.5 else 1), ha="center", va="bottom", fontsize=6.5)
+            ax.set_xticks(k, [f"Khớp {q + 1}" for q in range(5)]); ax.set_ylim(0, (1.18 if ax is x3 else 1.55) * max(float(r[khoa][:5].max()) for r, *_ in cot)); ax.set_title(td, fontsize=9, loc="left")
+        x3.set_ylabel("µm ở đầu bút")
+        for x in (x1, x2, x3, x4):
             x.tick_params(labelsize=8); x.yaxis.label.set_size(8); x.spines[["top", "right"]].set_visible(False)
-        x3.legend(fontsize=8, frameon=False, ncols=1, loc="upper right"); x2.legend(fontsize=8, frameon=False, ncols=3, loc="upper center", bbox_to_anchor=(0.5, -0.16)); self.cv.draw_idle()
+        x4.legend(fontsize=7, frameon=False, ncols=1, loc="upper right"); x2.legend(fontsize=8, frameon=False, ncols=3, loc="upper center", bbox_to_anchor=(0.5, -0.16)); self.cv.draw_idle()
 
     def do(self) -> None:
         x = self._chuan_bi()
@@ -355,8 +363,8 @@ class CuaSoKL(tk.Toplevel):
         for d in ok:
             x1.annotate(_p(d["um"]), (d["gia_tri"], d["um"]), xytext=(0, 7), textcoords="offset points", ha="center", fontsize=8)
         x1.set_ylim(0, 1.15 * max(um0, max(d["um"] for d in ok))); x1.set_ylabel("rung đầu bút sau LQG (µm, tính)", fontsize=9); x1.set_title(f"Dò {k.replace('_', '')} khớp {j + 1}, các ô khác giữ nguyên", fontsize=10, loc="left")
-        x2.plot(g, [d["du_tru"] for d in ds], "s-", color="#B45309", lw=1.6); x2.axhspan(0, G.DU_TRU_MIN, color="#FEE2E2", zorder=0); x2.set_ylim(0, None); x2.set_ylabel("dự trữ ổn định (lần)", fontsize=9)
-        x2.annotate("vùng đỏ: không cho ghi", (0.01, G.DU_TRU_MIN), xycoords=("axes fraction", "data"), xytext=(0, -11), textcoords="offset points", color=DO, fontsize=8)
+        x2.plot(g, [d["du_tru"] for d in ds], "s-", color="#B45309", lw=1.6); x2.axhspan(0, G.DU_TRU_MIN[j], color="#FEE2E2", zorder=0); x2.set_ylim(0, None); x2.set_ylabel("dự trữ ổn định (lần)", fontsize=9)
+        x2.annotate("vùng đỏ: không cho ghi", (0.01, G.DU_TRU_MIN[j]), xycoords=("axes fraction", "data"), xytext=(0, -11), textcoords="offset points", color=DO, fontsize=8)
         x2.set_xscale("log"); x2.set_xticks(g, [_so(v) for v in g]); x2.minorticks_off(); x2.set_xlabel(f"{k.replace('_', '')} khớp {j + 1}", fontsize=9)
         for x in (x1, x2):
             x.axvline(x0, color="#111827", lw=0.8, ls=":"); x.spines[["top", "right"]].set_visible(False); x.tick_params(labelsize=8)
@@ -377,8 +385,8 @@ class CuaSoKL(tk.Toplevel):
             self._bao(str(exc), DO); return
         self.dat_bo(self.goc); self.tinh()
 
-    def ve_c105(self) -> None:
-        self.dat_bo(G.THAM_SO); self.tinh()
+    def ve_bo(self, ts: Dict[str, Tuple[float, ...]]) -> None:
+        self.goc = {k: tuple(v) for k, v in ts.items()}; self.dat_bo(self.goc); self.tinh()          # goc giữ cả các số không có ô, như vùng chết
 
     def ghi(self) -> None:
         try:
@@ -389,7 +397,11 @@ class CuaSoKL(tk.Toplevel):
             ly = "robot đang chạy"
         if ly:
             self._bao(f"Chưa ghi: {ly}.", DO); return
-        doi = [f"{k} khớp {j + 1}: {_so(self.goc[k][j])} → {_so(ts[k][j])}" for (k, j) in self.o if abs(ts[k][j] - self.goc[k][j]) > 1e-12]
+        try:
+            cu = G.doc_h()
+        except (OSError, ValueError):
+            cu = self.goc
+        doi = [f"{k} khớp {j + 1}: {_so(cu[k][j])} → {_so(ts[k][j])}" for (k, j) in self.o if abs(ts[k][j] - cu[k][j]) > 1e-12]
         if doi and not messagebox.askyesno("Ghi K, L vào mã STM32", "Đổi trong lqg_phan_lech_he_so.h:\n\n" + "\n".join(doi) + "\n\nRobot vẫn chạy bộ cũ cho tới khi bạn nạp firmware. Ghi?", parent=self, default="no"):
             return
         try:

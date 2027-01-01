@@ -11,10 +11,10 @@
 #define ROBOT_CTRL_ALLOW_APPLY 1
 #endif
 /* #define ROBOT_ALARM_STOP_MASK 0x3Fu */
-/* C105 (29/12): bo LQG cua che do 4 (nut LQG).
- *   1 = lqg_phan_lech_v461.h: Kalman + LQR rieng cho khop 2 va 4 (goi LQG_cho_STM32), dang thu tren robot.
- *   0 = ban C104: Kalman khop 2, khu gon khop 1, 4, 5. Doi so nay roi bam NAP trong tool, tool tu bien dich lai.
- * Ca hai: khop 3 khong bu theo encoder. */
+/* C107 .. C116 (30-31/12): bo LQG cua che do 4 (nut LQG).
+ *   1 = lqg_phan_lech_v461.h: Kalman + LQR rieng cho tung khop, du 6 khop; khop 1, 5 giu them phan khu gon.
+ *   0 = ban C104: Kalman khop 2, khu gon khop 1, 4, 5; khop 3 khong bu. Doi so nay roi bam NAP trong tool, tool tu bien dich lai.
+ * Tat rieng mot khop: so dau tien (bat) cua hang khop do trong LQGL_HS, lqg_phan_lech_he_so.h. */
 #ifndef LQG_PHAN_LECH_BAT
 #define LQG_PHAN_LECH_BAT 1
 #endif

@@ -3,10 +3,11 @@
 Đầu vào là encoder 1 kHz ghi được khi robot chạy (không phải tín hiệu tự tạo):
     log Chạy thường   lệch encoder chính là lệch khi chưa bù
     log Chạy LQG      tính lại xung bù robot đã phát (cùng phép tính với STM32), trừ đi thì ra lệch khi chưa bù
-Đưa lệch đó qua vòng LQG với K, L của bộ số đang thử (khớp 2 và 4, đúng từng xung như mã C) rồi đổi ra đầu bút bằng Jacobian:
+Đưa lệch đó qua vòng LQG với K, L của bộ số đang thử (cả 6 khớp, đúng từng xung như mã C) rồi đổi ra đầu bút bằng Jacobian:
     rung đầu bút (µm) = J(q) · [lệch encoder so với đường chữ gốc, lọc 5–40 Hz]
-Khớp 1, 3, 5, 6 giữ nguyên như log vì hai bộ K, L này không tác động tới chúng.
-Giới hạn: encoder ở động cơ, nên phần rung ở khâu và ở bút mà động cơ không thấy thì không có ở đây. Động cơ coi là làm theo xung bù sau T ms.
+    lệch chậm khỏi quỹ đạo (µm) = J(q) · [lệch encoder so với chỗ khớp phải tới, dưới 5 Hz], tính riêng từng khớp
+Khớp 1, 5: phần khử gợn có sẵn trong firmware không tính lại ở đây, chỉ tính phần LQG.
+Giới hạn: encoder ở động cơ, nên phần rung ở khâu và ở bút mà động cơ không thấy thì không có ở đây. Động cơ coi là làm theo xung bù sau T ms (khớp 1, 6: driver làm mượt lệnh 40 ms; khớp 1 có thêm cánh tay lắc 3,5–6 Hz giật lại).
 """
 from __future__ import annotations
 
@@ -74,9 +75,12 @@ def dung_duoc(path: Path) -> str:
     return "" if m.get("che_do") in (0, 4) else "log chạy chế độ LQR cũ, hoặc không ghi chế độ"
 
 
-def _bo_cua_log(m: Dict[str, Any]) -> Dict[str, Tuple[float, ...]]:
-    """Bộ số ghi trong log; log trước bản này không ghi thì là C105, bộ duy nhất đã nạp tới lúc đó."""
-    return {**G.THAM_SO, **{x: tuple(y) for x, y in (m.get("bo_kl") or {}).items()}}
+def _bo_cua_log(m: Dict[str, Any], so_hieu: Optional[int]) -> Dict[str, Tuple[float, ...]]:
+    """Bộ số ghi trong log, phần không ghi lấy theo bản firmware đã chạy (số hiệu robot báo về). Log ghi bộ trong mã trên máy: chưa NẠP bộ đó thì tin số hiệu robot báo."""
+    ghi = {x: tuple(y) for x, y in (m.get("bo_kl") or {}).items()}
+    if m.get("bo_kl_chua_nap") or (so_hieu != DL.SO_HIEU_LQG and ghi and any(so_hieu != h and all(np.allclose(y, b[x]) for x, y in ghi.items()) for h, b in ((DL.SO_HIEU_LQG, G.THAM_SO), (DL.SO_HIEU_C115, G.C115), (DL.SO_HIEU_C114, G.C114)))):
+        ghi = {}
+    return {**(G.C115 if so_hieu == DL.SO_HIEU_C115 else G.C114 if so_hieu == DL.SO_HIEU_C114 else G.C105 if so_hieu == DL.SO_HIEU_C105 else G.C106 if so_hieu == DL.SO_HIEU_C106 else G.C107 if so_hieu == DL.SO_HIEU_C107 else G.C112 if so_hieu in (DL.SO_HIEU_C113, DL.SO_HIEU_C112) else G.C111 if so_hieu == DL.SO_HIEU_C111 else G.C110 if so_hieu == DL.SO_HIEU_C110 else G.C108 if so_hieu in (DL.SO_HIEU_C108, DL.SO_HIEU_C109) else G.THAM_SO), **ghi}
 
 
 def lay_log(path: Path) -> Dict[str, Any]:
@@ -92,23 +96,42 @@ def lay_log(path: Path) -> Dict[str, Any]:
         raise ValueError("robot lấy lại mốc encoder giữa bài, không dùng được log này")
     a = _ti_le_gio(P, cuoi, t, r["_q_mm"][k] / dq); s = _gio_bat_dau(P, cuoi, t, e[:, 3], a); tt = np.clip((t - t[0] - s) * a, 0, cuoi); X = P(tt); u0 = B(tt)
     z: Dict[str, Any] = {"file": str(path), "ten": str(m.get("chuoi", "")), "luc": str(m.get("bat_dau", "")), "lqg": lqg, "co_u_tool": bool(np.abs(u0).max() > 0), "t": t - t[0], "ti_le_gio": a, "e": e, "X": X, "u0": u0, "dq": dq, "viet": r["_viet"][k],
-                         "J": DL._jacobian_dau_but(r["_q_mm"][k], d_mm=(134.0, 0.0, 0.0, 373.0, 0.0, r["d6_mm"])), "ngat": r["ngat"], "da_bu": G.ma_sat_da_bu(X[:, 1]) if lqg else None, "lech_u": {}}
-    z["d"] = {j: e[:, j] for j in G.KHOP}
+                         "J": DL._jacobian_dau_but(r["_q_mm"][k], d_mm=(134.0, 0.0, 0.0, 373.0, 0.0, r["d6_mm"])), "ngat": r["ngat"], "da_bu": {}, "lech_u": {}}
+    z["d"] = {j: e[:, j] for j in G.KHOP}; z["tam"] = np.linalg.norm(z["J"][:, :2, 0], axis=1)      # tầm với của bút tính từ trục khớp 1, mm: quyết định cánh tay lắc nhanh hay chậm
     if lqg:
         if not r["so_hieu_lqg"]:
             raise ValueError("log LQG này chạy firmware trước C105, không cùng bộ LQG")
-        i = np.rint((r["_t_bu"] - t[0]) * DL.FS_TLM).astype(int) + MAU_KHUNG - 1; co = (i >= 0) & (i < len(t)); thu = [_bo_cua_log(m), G.doc_h(), G.THAM_SO]
-        for j in G.KHOP:
-            tot: Any = (np.inf, None, None)
-            for ts in thu:
-                moc = np.full(len(t), np.nan); moc[i[co]] = r["_bu"][co, j]; d0, _, le = G.nhieu_ngoai(e[:, j], X[:, j], j, ts, moc, z["da_bu"] if j == 1 else None)
-                if le < tot[0] - 1e-9:
-                    tot = (le, d0, ts)
-            le, d0, ts = tot
-            if le > LECH_U_MAX:
-                raise ValueError(f"log này chạy bộ số khác (khớp {j + 1}: xung bù tính lại lệch {le:.1f} xung mỗi khung). Dùng log Chạy thường thì không cần biết bộ số")
-            z["d"][j], z["lech_u"][j] = d0, le; z["bo_chay"] = ts
+        i = np.rint((r["_t_bu"] - t[0]) * DL.FS_TLM).astype(int) + MAU_KHUNG - 1; co = (i >= 0) & (i < len(t)); cu = r["so_hieu_lqg"] == DL.SO_HIEU_C105; thu = [_bo_cua_log(m, r["so_hieu_lqg"])] + ([G.C105] if cu else [G.doc_h(), G.THAM_SO, G.C115, G.C114, G.C112, G.C111, G.C110, G.C108, G.C107])
+        z["da_bu"] = {j: G.ma_sat_da_bu(X[:, j], j) for j in ((1,) if cu else range(5))}      # C105 chỉ trừ ma sát ở khớp 2
+        tot: Any = (np.inf, None, None, None)
+        for ts in thu:                                       # mọi khớp phải cùng một bộ
+            ra = {}
+            for j in G.KHOP:
+                moc = np.full(len(t), np.nan); moc[i[co]] = r["_bu"][co, j]; ra[j] = G.nhieu_ngoai(e[:, j], X[:, j], j, ts, moc, z["da_bu"].get(j), z["tam"])
+            le = max(x[2] for x in ra.values())
+            if le < tot[0] - 1e-9:
+                tot = (le, {j: x[0] for j, x in ra.items()}, ts, {j: x[2] for j, x in ra.items()})
+            if le <= LECH_U_MAX:                             # đúng bộ thì thôi, không thử bộ khác
+                break
+        le, d0, ts, tung = tot
+        if le > LECH_U_MAX:
+            raise ValueError(f"log này chạy bộ số khác (khớp {max(tung, key=tung.get) + 1}: xung bù tính lại lệch {le:.1f} xung mỗi khung). Dùng log Chạy thường thì không cần biết bộ số")
+        z["d"], z["lech_u"], z["bo_chay"] = d0, tung, ts
     return z
+
+
+def lech_cham(z: Dict[str, Any], e: np.ndarray) -> np.ndarray:
+    """Khớp 1..5 lệch chậm khỏi quỹ đạo bao nhiêu lúc viết: µm ở đầu bút, RMS, dưới 5 Hz. Chỗ khớp phải tới = vị trí lệnh sau độ chậm bình thường của driver, bỏ phần tool cố ý đi thêm để bù ma sát.
+    Khớp 1: bỏ luôn phần chậm đều theo tốc độ, vì tool đã phát khớp này sớm hơn."""
+    from scipy.signal import butter, sosfiltfilt
+
+    sos = butter(4, 5.0, fs=DL.FS_TLM, output="sos"); v = z["viet"]; ra = np.zeros(5)
+    for j in range(5):
+        X = z["X"][:, j]; q = X - X[0]; q = (G.toi_encoder(q, j, G.THAM_SO) if G.THAM_SO["loc"][j] else G._tre(q, G.THAM_SO["T_d"][j])) + X[0]; b = z["da_bu"].get(j); s = sosfiltfilt(sos, e[:, j] + X - q - (0 if b is None else b))[v]; s = s - s.mean()
+        if G.THAM_SO["loc"][j]:
+            w = sosfiltfilt(sos, np.gradient(q))[v]; w = w - w.mean(); s = s - w * (w @ s) / max(float(w @ w), 1e-12)
+        ra[j] = np.sqrt(np.mean(np.sum((z["J"][v][:, :, j] * (s * z["dq"][j])[:, None]) ** 2, axis=1))) * 1e3
+    return ra
 
 
 def dau_but(z: Dict[str, Any], e: np.ndarray) -> Dict[str, Any]:
@@ -116,7 +139,7 @@ def dau_but(z: Dict[str, Any], e: np.ndarray) -> Dict[str, Any]:
     và tín hiệu theo thời gian."""
     x = e + z["u0"]; x = x - np.median(x[:200], axis=0); f = DL._bandpass(x * z["dq"], DL.FS_TLM); p = np.einsum("nij,nj->ni", z["J"], f) * 1e3; v = z["viet"]
     tung = np.sqrt(np.mean(np.sum((z["J"][v] * f[v][:, None, :]) ** 2, axis=1), axis=0)) * 1e3
-    return {"um": float(np.sqrt(np.mean(np.sum(p[v] ** 2, axis=1)))), "tung_khop_um": tung, "khop": (np.sqrt(np.mean(f[v] ** 2, axis=0)) / z["dq"]), "p": p, "f": f / z["dq"]}
+    return {"um": float(np.sqrt(np.mean(np.sum(p[v] ** 2, axis=1)))), "tung_khop_um": tung, "khop": (np.sqrt(np.mean(f[v] ** 2, axis=0)) / z["dq"]), "p": p, "f": f / z["dq"], "lech_um": lech_cham(z, e)}
 
 
 def truoc(z: Dict[str, Any]) -> Dict[str, Any]:
@@ -131,7 +154,7 @@ def sau(z: Dict[str, Any], ts: Dict[str, Sequence[float]]) -> Dict[str, Any]:
     """Khi chạy bộ số ts."""
     e = z["e"].copy(); ngat: List[int] = []; u = {}
     for j, d in z["d"].items():
-        a = G.vong_kin(d, z["X"][:, j], j, ts, z["da_bu"] if j == 1 else None); e[:, j] = a["e"]; u[j] = a["u"]
+        a = G.vong_kin(d, z["X"][:, j], j, ts, z["da_bu"].get(j), tam=z["tam"]); e[:, j] = a["e"]; u[j] = a["u"]
         if a["tu_ngat"]:
             ngat.append(j + 1)
     return {**dau_but(z, e), "u": u, "tu_ngat": ngat}
@@ -150,8 +173,8 @@ def do_mot_so(zs: Sequence[Dict[str, Any]], ts: Dict[str, Sequence[float]], j: i
     """Đổi một ô quanh giá trị đang có, mỗi giá trị tính lại K, L, dự trữ ổn định và rung đầu bút (RMS chung các log)."""
     ra = []
     for i, h in enumerate(he_so):
-        bo = doi_bo(ts, j, khoa, float(f"{ts[khoa][j] * h:.3g}")); ly = G.kiem_bo(bo); Kf, K, *kh = G.khop(*(bo[x][j] for x in ("T", "W", "V", "W_n", "Q", "R")))
-        r = [sau(z, bo) for z in zs] if not ly else []; ra.append({"gia_tri": bo[khoa][j], "K": float(K[0]), "L": float(Kf[0]), "du_tru": G.du_tru(Kf, K, *kh)[0], "ly_do": ly or ("tự ngắt" if any(x["tu_ngat"] for x in r) else ""),
+        bo = doi_bo(ts, j, khoa, float(f"{ts[khoa][j] * h:.3g}")); ly = G.kiem_bo(bo); a = G.khop(bo, j)
+        r = [sau(z, bo) for z in zs] if not ly else []; ra.append({"gia_tri": bo[khoa][j], "K": a["kd"], "L": float(a["Kf"][0]), "du_tru": G.du_tru(a)[0], "ly_do": ly or ("tự ngắt" if any(x["tu_ngat"] for x in r) else ""),
                    "um": float(np.sqrt(np.mean([x["um"] ** 2 for x in r]))) if r else None, "khop": float(np.sqrt(np.mean([x["khop"][j] ** 2 for x in r]))) if r else None})
         if bao:
             bao(i + 1, len(he_so))

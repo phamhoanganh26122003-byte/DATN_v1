@@ -315,6 +315,12 @@ class BangStm32DayDu:
             self._gan_kenh_lqg()
             if self.gon:
                 self._gan_do_cong()
+                from tich_hop.e_robot_that.gui_doan import GuiDoan      # giữ 1,24 s quỹ đạo trong STM32 thay vì 0,32 s, không gửi quá hàng đợi
+                def ghi_khung(t: float, r: Dict[str, Any]) -> None:
+                    g = getattr(self.kenh, "_ghi", None)
+                    if g is not None:
+                        g.ghi(t, r)
+                self.gui_doan = GuiDoan(self.app.link, self.mod, lambda t: self.app._log(t, "TOOL"), ghi_khung)
         self.win.protocol("WM_DELETE_WINDOW", self.dong)
 
     def _gon_nhom_pvt(self) -> None:

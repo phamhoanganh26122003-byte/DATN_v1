@@ -15,25 +15,25 @@
   },
   {
    "kiem": "Chữ bị xoay so với tờ giấy (độ)",
-   "gia_tri": 0.017,
+   "gia_tri": 0.055,
    "yeu_cau": "không quá 1.0",
    "ket_qua": "ĐẠT"
   },
   {
    "kiem": "Hướng nghiêng bút lệch so với video (độ)",
-   "gia_tri": 0.265,
+   "gia_tri": 0.115,
    "yeu_cau": "không quá 15.0",
    "ket_qua": "ĐẠT"
   },
   {
    "kiem": "Góc bút lệch bước 8 (độ), lớn nhất",
-   "gia_tri": 0.239,
+   "gia_tri": 0.249,
    "yeu_cau": "không quá 2.0",
    "ket_qua": "ĐẠT"
   },
   {
    "kiem": "Điểm mực (tâm xoay) lệch nét (mm), lớn nhất",
-   "gia_tri": 0.401,
+   "gia_tri": 0.427,
    "yeu_cau": "không quá 0.8",
    "ket_qua": "ĐẠT"
   },
@@ -51,26 +51,26 @@
   },
   {
    "kiem": "Độ ấn lớn nhất (mm)",
-   "gia_tri": 5.927,
+   "gia_tri": 3.855,
    "yeu_cau": "không quá 8.0",
    "ket_qua": "ĐẠT"
   },
   {
    "kiem": "Nghiêng lớn nhất (độ)",
-   "gia_tri": 45.0,
+   "gia_tri": 41.945,
    "yeu_cau": "không quá 45.1",
    "ket_qua": "ĐẠT"
   }
  ],
  "thong_tin": {
-  "thoi_gian_s": 13.58,
-  "v_viet_trung_vi_mm_s": 14.51,
-  "v_viet_thap_nhat_mm_s": 8.42,
-  "toc_do_khong_deu_%": 14.47,
-  "xoay_nhanh_nhat_do_moi_mm": 0.73,
-  "goc_but_lech_video_trung_vi_do": 3.39,
-  "phu_muc_%": 91.93,
-  "tran_%": 10.76,
+  "thoi_gian_s": 13.16,
+  "v_viet_trung_vi_mm_s": 14.95,
+  "v_viet_thap_nhat_mm_s": 8.7,
+  "toc_do_khong_deu_%": 12.21,
+  "xoay_nhanh_nhat_do_moi_mm": 0.81,
+  "goc_but_lech_video_trung_vi_do": 2.22,
+  "phu_muc_%": 93.93,
+  "tran_%": 18.34,
   "so_net": 1
  }
 }

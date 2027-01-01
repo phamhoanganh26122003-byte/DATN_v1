@@ -1,7 +1,7 @@
 """CHUẨN HỆ QUY CHIẾU ĐẦU BÚT (20/12/2026, theo yêu cầu người dùng: "hệ quy chiếu phải đúng trước").
 
 Một nguồn duy nhất cho mọi phần của tool (IK/FK, Excel, mô phỏng LQG, MATLAB, firmware) và để đối chiếu
-mô phỏng Simscape của đồ án.
+mô phỏng Simscape LQR_LQG_Robot_6DOF_v2 (chỉ đọc).
 
 1. Base {0} (hệ của tool/firmware): DH chuẩn A_i = Rz(q_i) Tz(d_i) Tx(a_i) Rx(alpha_i), theta_i = q_i (không offset).
    +Z0 hướng lên dọc trục khớp 1, gốc ở chân đế (khớp 2 cao d1 trên gốc), mm.

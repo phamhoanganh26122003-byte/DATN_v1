@@ -1,6 +1,6 @@
 function DUNG_MO_HINH(v2)
 % Dung robot_c54_lqg.slx: co cau Simscape Multibody tu CAD (ban v2: model\robot_v2_co_cau.slx) + truyen dong + encoder + bo dieu khien LQR/LQG C54.
-% v2: thu muc E:\datn\matlab_lqg_v2 (chi doc). CHAY_SIMULINK goi giup; cac bien *_c54 phai co san trong base workspace.
+% v2: thu muc co_cau_robot canh file nay (CAD, khoi luong, mo hinh co cau). CHAY_SIMULINK goi giup; cac bien *_c54 phai co san trong base workspace.
 % Bam Run o file nay (khong co tham so): tu nap thong so, dung mo hinh neu chua co, roi mo ra xem.
 if nargin < 1, addpath(fileparts(mfilename('fullpath'))); CHAY_SIMULINK('', 'xem'); return; end
 tm = fileparts(mfilename('fullpath')); m = 'robot_c54_lqg'; tep = fullfile(tm, [m '.slx']); assert(~bdIsLoaded(m), 'Dong mo hinh %s truoc khi dung lai.', m);

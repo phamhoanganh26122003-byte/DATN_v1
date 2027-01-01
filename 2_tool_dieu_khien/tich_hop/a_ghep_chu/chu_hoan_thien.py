@@ -69,10 +69,10 @@ def _ti_le_40(e: Dict[str, Any], la_dau: bool) -> float:
     """Hệ số phóng của chữ ở cỡ 40 mm, đúng cách bo_cuc_va_ghep_ti_le tính."""
     from . import ti_le_chu_viet as tl
     if la_dau:
-        d = tl.doc_cau_hinh_ti_le_chu_viet()["dau_thanh"]
+        cfg = tl.doc_cau_hinh_ti_le_chu_viet(); d = cfg["dau_thanh"]
         canh = max(e["tone_w"], e["tone_h"])
         k = float(d["o_vuong_u"])
-        return CO_CHU_MM * (min(float(d.get("dau_nang_max_u", 0.22)), k) if e["tone_key"] == "DAU_NANG" else k) / canh
+        return CO_CHU_MM * (min(tl.canh_dau_nang_u(cfg)[0], k) if e["tone_key"] == "DAU_NANG" else k) / canh
     return CO_CHU_MM * (float(e["spec"]["y_top_u"]) - float(e["spec"]["y_bot_u"])) / float(e["body_h"])
 
 
@@ -144,6 +144,8 @@ def thay_du_lieu(moi: Dict[str, Dict[str, Any]]) -> Path:
                                      "chu": {t: {k: v for k, v in e.items() if k not in MANG} for t, e in chu.items()}}, ensure_ascii=False, indent=1), "utf-8")
     _GOI.clear()
     _NHO.clear()
+    from . import chuan_xu_ly_anh
+    chuan_xu_ly_anh.ghi()                                       # chữ mới thì số đo gốc (cao, rộng, độ đậm trong video) cũng ghi lại
     return FILE_NPZ
 
 

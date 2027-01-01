@@ -4,7 +4,7 @@ VÀO   06_thu_tu_net.json (bề rộng mực), 07_net_don_gian.json
 RA    09_luc_an.csv    net, s_mm, be_rong_muc_mm (bề rộng mực đo được, thu về cỡ viết), be_rong_viet_mm (bề rộng robot sẽ viết), an_mm (độ ấn, dương = xuống)
 
   1. Bề rộng đổi êm dọc nét: dao động ngắn hơn BUOC_SONG_MM bị san phẳng, giữ chỗ thanh chỗ đậm.
-  2. Nhân một hệ số chung cho cả chữ để bề rộng trung bình bằng 0,14 lần cỡ chữ (chữ nào cũng đậm như nhau), giống tool.
+  2. Nhân một hệ số chung cho cả chữ để bề rộng trung bình bằng 0,14 lần cỡ chữ (chữ nào cũng đậm như nhau; riêng e lấy đúng độ đậm trong video).
   3. Đổi bề rộng ra độ ấn theo bảng ngòi bút, trong khoảng 0,3–7,9 mm, đổi không quá 0,35 mm mỗi mm kéo. Dốc ấn xuống ở đầu nét và nhấc lên ở cuối nét do tool thêm lúc lập lịch."""
 from pathlib import Path
 import numpy as np
@@ -17,6 +17,7 @@ from ma_nguon.giai_doan_3_don_gian.b07_don_gian_net import gia_tri
 BUOC_SONG_MM = 40.0         # 20 → 40: quãng bút lên xuống giảm 24 %, phủ mực giảm 0,7 điểm %, vẫn giữ nét thanh nét đậm
 AN_NHO_NHAT_MM = 0.3
 DOC_AN = 0.35               # mm ấn thêm cho mỗi mm kéo
+BE_RONG_RIENG = {"E": 0.108}   # chữ e: bề rộng nét đo trong video chia cỡ chữ; đậm 0,14 thì bịt lòng chữ
 NGOI_AN_MM = [1.0, 7.1, 11.0, 13.1, 15.0]                    # bảng của tool: ấn sâu bao nhiêu thì nét rộng bấy nhiêu
 NGOI_RONG_MM = [3.0, 9.6, 11.2, 13.2, 17.2]
 
@@ -41,7 +42,7 @@ def chay(d: Path, chu: str = "") -> dict:
         # điểm gốc gần nhất, ưu tiên cùng tiến độ để chỗ nét cắt nhau không lấy nhầm bề rộng
         e = ((P[:, None] - Q[None]) ** 2).sum(2) + (60.0 * (f[:, None] - t[None])) ** 2; b = median_filter(x[e.argmin(1), 2] * tl, size=9, mode="nearest")          # bỏ gai do ghép nhầm
         so.append(np.full(len(s), i + 1)); ss.append(s); muc.append(b); tr.append(np.maximum(tron_be_rong(s, b, BUOC_SONG_MM), 0.2))
-    w = np.concatenate(tr); dich = 40.0 * bang_ti_le()["do_dam_net"]["be_rong_u"]; lo, hi = NGOI_RONG_MM[0], float(be_rong_tu_an(AN_TOI_DA_MM)); a, c = 1e-3, 1e3
+    w = np.concatenate(tr); bdd = bang_ti_le()["do_dam_net"]; dich = 40.0 * BE_RONG_RIENG.get(chu.strip().upper(), bdd["be_rong_u"]); lo, hi = NGOI_RONG_MM[0], float(be_rong_tu_an(AN_TOI_DA_MM)); a, c = 1e-3, 1e3
     for _ in range(60):                                             # tìm hệ số độ đậm sau khi đã kẹp trong khả năng của ngòi
         k = (a * c) ** 0.5; a, c = (k, c) if np.clip(w * k, lo, hi).mean() < dich else (a, k)
     z = np.maximum(an_tu_be_rong(np.clip(w * k, lo, hi)), AN_NHO_NHAT_MM); cat = np.cumsum([len(s) for s in ss])[:-1]; em = []

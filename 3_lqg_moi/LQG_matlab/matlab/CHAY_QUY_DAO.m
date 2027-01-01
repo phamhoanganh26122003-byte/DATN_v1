@@ -1,6 +1,6 @@
 function kq = CHAY_QUY_DAO(tep, tc)
 % CHAY_QUY_DAO - mo phong KHONG bu / LQG voi quy dao BAT KY, kem robot 3D.
-%   LQG = LQR nhin truoc cho ca bai (lqr_nhin_truoc.m) + LQG phan lech khop 2,4 + khu gon khop 1,5 (stm32_lqg.m), nhu tool va firmware DATN_v1 hien nay.
+%   LQG = LQR nhin truoc cho ca bai (lqr_nhin_truoc.m) + LQG du 6 khop + khu gon khop 1,5 (stm32_lqg.m), nhu tool va firmware DATN_v1 hien nay.
 %   CHAY_QUY_DAO                      bam Run: hien hop chon file Excel/CSV
 %   CHAY_QUY_DAO('C:\...\chu.xlsx')   chay thang mot file
 %   CHAY_QUY_DAO('tron.csv', struct('v_mm_s',50,'a_mm_s2',300,'muot_ms',20))   doi toc do cho file chi co XYZ

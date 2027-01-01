@@ -11,8 +11,8 @@ xem = nargin > 1 && ischar(che_do) && strcmpi(che_do, 'xem'); if xem, che_do = [
 if nargin < 1 || isempty(tep), [f,d] = uigetfile({'*.xlsx;*.xls;*.csv','Quy dao'}, 'Chon file quy dao', fullfile(fileparts(tm),'quy_dao')); if isequal(f,0), kq = []; return; end; tep = fullfile(d,f); end
 if ~xem && (nargin < 2 || isempty(che_do)), che_do = [0 2]; end
 can = {'simulink','Simulink'; 'nesl_utility','Simscape'; 'sm_lib','Simscape Multibody'}; thieu = can(cellfun(@(x) exist(x,'file') == 0 && exist(x) == 0, can(:,1)), 2); assert(isempty(thieu), 'MATLAB nay chua cai: %s. Vao Home > Add-Ons de cai.', strjoin(thieu(:).', ', '));
-if nargin < 4 || isempty(v2), v2 = 'E:\datn\matlab_lqg_v2'; end
-if ~exist(fullfile(v2,'cad','robot_v2_DataFile.m'),'file'), v2 = uigetdir('','Chon thu muc matlab_lqg_v2 (co cad, model, controller)'); assert(ischar(v2), 'Can thu muc matlab_lqg_v2 de lay mo hinh CAD.'); end
+if nargin < 4 || isempty(v2), v2 = fullfile(tm,'co_cau_robot'); end
+if ~exist(fullfile(v2,'cad','robot_v2_DataFile.m'),'file'), v2 = uigetdir('','Chon thu muc co_cau_robot (co cad, model, controller)'); assert(ischar(v2), 'Can thu muc co_cau_robot de lay mo hinh CAD.'); end
 addpath(fullfile(v2,'cad'), fullfile(v2,'controller'));
 p = b1_tham_so_robot();
 p.rw = [2 1 0.8 1.5 1 1]; p.q_load = 1.0; p.q_motor = 1e-3; p.he_so_tau = [0.4 0.9 0.8 0.6 0.8 0]; p.w_luc = 0.01; p.he_so_hc = 0.25;      % trong so LQG C54 (23/12/2026); b1 khong con giu tu 28/12 nen dat ngay day

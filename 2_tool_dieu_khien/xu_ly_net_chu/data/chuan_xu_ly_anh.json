@@ -1,0 +1,245 @@
+{
+ "nguon": "1_xu_ly_anh/ket_qua, bước 7 và bước 9",
+ "don_vi": "mm trên tờ giấy trong video",
+ "chu": {
+  "A": {
+   "cao_mm": 113.07,
+   "ngang_mm": 131.78,
+   "canh_mm": 131.78,
+   "rong_tb_mm": 13.77,
+   "rong_chia_cao": 0.1218
+  },
+  "B": {
+   "cao_mm": 163.07,
+   "ngang_mm": 81.41,
+   "canh_mm": 163.07,
+   "rong_tb_mm": 10.33,
+   "rong_chia_cao": 0.0633
+  },
+  "C": {
+   "cao_mm": 135.55,
+   "ngang_mm": 100.03,
+   "canh_mm": 135.55,
+   "rong_tb_mm": 15.59,
+   "rong_chia_cao": 0.115
+  },
+  "D": {
+   "cao_mm": 193.77,
+   "ngang_mm": 87.2,
+   "canh_mm": 193.77,
+   "rong_tb_mm": 11.69,
+   "rong_chia_cao": 0.0603
+  },
+  "E": {
+   "cao_mm": 137.42,
+   "ngang_mm": 87.69,
+   "canh_mm": 137.42,
+   "rong_tb_mm": 14.99,
+   "rong_chia_cao": 0.1091
+  },
+  "G": {
+   "cao_mm": 129.39,
+   "ngang_mm": 79.18,
+   "canh_mm": 129.39,
+   "rong_tb_mm": 18.62,
+   "rong_chia_cao": 0.1439
+  },
+  "H": {
+   "cao_mm": 160.01,
+   "ngang_mm": 123.55,
+   "canh_mm": 160.01,
+   "rong_tb_mm": 13.56,
+   "rong_chia_cao": 0.0847
+  },
+  "I": {
+   "cao_mm": 130.87,
+   "ngang_mm": 7.44,
+   "canh_mm": 174.69,
+   "rong_tb_mm": 17.15,
+   "rong_chia_cao": 0.131
+  },
+  "K": {
+   "cao_mm": 148.16,
+   "ngang_mm": 118.94,
+   "canh_mm": 148.16,
+   "rong_tb_mm": 15.14,
+   "rong_chia_cao": 0.1022
+  },
+  "L": {
+   "cao_mm": 122.65,
+   "ngang_mm": 48.85,
+   "canh_mm": 122.65,
+   "rong_tb_mm": 18.31,
+   "rong_chia_cao": 0.1493
+  },
+  "M": {
+   "cao_mm": 151.76,
+   "ngang_mm": 134.43,
+   "canh_mm": 151.76,
+   "rong_tb_mm": 17.85,
+   "rong_chia_cao": 0.1176,
+   "chan_than": 0.4275
+  },
+  "N": {
+   "cao_mm": 94.87,
+   "ngang_mm": 111.06,
+   "canh_mm": 111.06,
+   "rong_tb_mm": 19.03,
+   "rong_chia_cao": 0.2005
+  },
+  "O": {
+   "cao_mm": 150.27,
+   "ngang_mm": 108.06,
+   "canh_mm": 150.27,
+   "rong_tb_mm": 15.67,
+   "rong_chia_cao": 0.1043
+  },
+  "P": {
+   "cao_mm": 172.89,
+   "ngang_mm": 69.76,
+   "canh_mm": 172.89,
+   "rong_tb_mm": 15.02,
+   "rong_chia_cao": 0.0869
+  },
+  "Q": {
+   "cao_mm": 164.67,
+   "ngang_mm": 61.19,
+   "canh_mm": 164.67,
+   "rong_tb_mm": 12.19,
+   "rong_chia_cao": 0.074
+  },
+  "R": {
+   "cao_mm": 119.24,
+   "ngang_mm": 140.05,
+   "canh_mm": 140.05,
+   "rong_tb_mm": 16.11,
+   "rong_chia_cao": 0.1351
+  },
+  "S": {
+   "cao_mm": 116.29,
+   "ngang_mm": 130.52,
+   "canh_mm": 130.52,
+   "rong_tb_mm": 12.81,
+   "rong_chia_cao": 0.1102
+  },
+  "T": {
+   "cao_mm": 135.47,
+   "ngang_mm": 117.76,
+   "canh_mm": 135.47,
+   "rong_tb_mm": 17.6,
+   "rong_chia_cao": 0.1299
+  },
+  "U": {
+   "cao_mm": 136.89,
+   "ngang_mm": 133.46,
+   "canh_mm": 136.89,
+   "rong_tb_mm": 18.75,
+   "rong_chia_cao": 0.137
+  },
+  "V": {
+   "cao_mm": 115.28,
+   "ngang_mm": 147.77,
+   "canh_mm": 147.77,
+   "rong_tb_mm": 11.51,
+   "rong_chia_cao": 0.0998
+  },
+  "X": {
+   "cao_mm": 116.89,
+   "ngang_mm": 129.91,
+   "canh_mm": 129.91,
+   "rong_tb_mm": 14.85,
+   "rong_chia_cao": 0.127
+  },
+  "Y": {
+   "cao_mm": 109.52,
+   "ngang_mm": 97.5,
+   "canh_mm": 109.52,
+   "rong_tb_mm": 10.29,
+   "rong_chia_cao": 0.094
+  },
+  "Ă": {
+   "cao_mm": 123.6,
+   "ngang_mm": 136.32,
+   "canh_mm": 188.57,
+   "rong_tb_mm": 18.83,
+   "rong_chia_cao": 0.1523
+  },
+  "Â": {
+   "cao_mm": 124.96,
+   "ngang_mm": 133.92,
+   "canh_mm": 193.64,
+   "rong_tb_mm": 14.7,
+   "rong_chia_cao": 0.1177
+  },
+  "Đ": {
+   "cao_mm": 155.12,
+   "ngang_mm": 107.3,
+   "canh_mm": 155.12,
+   "rong_tb_mm": 13.82,
+   "rong_chia_cao": 0.0891
+  },
+  "Ê": {
+   "cao_mm": 160.82,
+   "ngang_mm": 86.6,
+   "canh_mm": 215.68,
+   "rong_tb_mm": 16.57,
+   "rong_chia_cao": 0.1031
+  },
+  "Ô": {
+   "cao_mm": 91.94,
+   "ngang_mm": 69.63,
+   "canh_mm": 126.27,
+   "rong_tb_mm": 12.43,
+   "rong_chia_cao": 0.1352
+  },
+  "Ơ": {
+   "cao_mm": 146.72,
+   "ngang_mm": 108.07,
+   "canh_mm": 211.96,
+   "rong_tb_mm": 19.1,
+   "rong_chia_cao": 0.1302
+  },
+  "Ư": {
+   "cao_mm": 127.67,
+   "ngang_mm": 138.72,
+   "canh_mm": 211.97,
+   "rong_tb_mm": 14.1,
+   "rong_chia_cao": 0.1104
+  },
+  "DAU_SAC": {
+   "cao_mm": 76.04,
+   "ngang_mm": 85.79,
+   "canh_mm": 85.79,
+   "rong_tb_mm": 16.62,
+   "rong_chia_cao": null
+  },
+  "DAU_HUYEN": {
+   "cao_mm": 55.42,
+   "ngang_mm": 101.19,
+   "canh_mm": 101.19,
+   "rong_tb_mm": 16.46,
+   "rong_chia_cao": null
+  },
+  "DAU_HOI": {
+   "cao_mm": 90.68,
+   "ngang_mm": 47.47,
+   "canh_mm": 90.68,
+   "rong_tb_mm": 22.25,
+   "rong_chia_cao": null
+  },
+  "DAU_NGA": {
+   "cao_mm": 55.55,
+   "ngang_mm": 122.99,
+   "canh_mm": 122.99,
+   "rong_tb_mm": 21.0,
+   "rong_chia_cao": null
+  },
+  "DAU_NANG": {
+   "cao_mm": 1.88,
+   "ngang_mm": 1.25,
+   "canh_mm": 1.88,
+   "rong_tb_mm": 35.84,
+   "rong_chia_cao": null
+  }
+ }
+}

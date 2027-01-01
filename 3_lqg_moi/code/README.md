@@ -28,7 +28,7 @@ Các file trên gọi thẳng mã đang dùng, không giữ bản sao:
 | `../../2_tool_dieu_khien/tich_hop/b_lap_lich/lq_nhin_truoc.py` | **phần LQR nhìn trước**: `tinh_bu` (phần bù trơn), `lam_tron_nut` (tròn xung sao cho ít rung) |
 | `../../2_tool_dieu_khien/tich_hop/b_lap_lich/bu_san.py` | gắn vào lịch của tool, kiểm giới hạn, chặn bù hai lần |
 | `../../4_stm32/firmware_stm32_khu_gon/Core/Src/lqg_rung_khau_v461.c` | luật chạy trên STM32: khử gợn, LQR, và Kalman của bản C104 |
-| `../../4_stm32/firmware_stm32_khu_gon/Core/Inc/lqg_phan_lech_v461.h` | LQG phần lệch chạy trên STM32 (C105) |
+| `../../4_stm32/firmware_stm32_khu_gon/Core/Inc/lqg_phan_lech_v461.h` | LQG phần lệch chạy trên STM32 (C116) |
 
 ---
 

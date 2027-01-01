@@ -46,7 +46,7 @@ Mở file này bằng Notepad. Phần kỹ thuật và bảng số nằm ở REA
      vao_ra_but_....png  đầu vào, đầu ra của đầu bút theo X, Y, Z, kèm sai lệch
      rung_khau.csv       số rung, sai lệch, xung bù của từng khớp
    Bốn hình khau_rung, bu_rung, vao_ra cũng hiện sẵn trên màn hình MATLAB để phóng to.
-   Khớp 6 không được bù (bù = 0) nên hai đường trùng nhau.
+   Khớp 6 chỉ được bù tối đa 3 xung nên hai đường gần trùng nhau.
 
 
 6. LỖI THƯỜNG GẶP
@@ -57,9 +57,9 @@ Mở file này bằng Notepad. Phần kỹ thuật và bảng số nằm ở REA
    "Not enough input arguments"
         Đã bấm Run nhầm một file hàm; mở CHAY_QUY_DAO.m và chạy file đó.
    Muốn xem mô hình Simulink
-        Mở simulink\DUNG_MO_HINH.m rồi bấm Run. Cần Simulink, Simscape,
-        Simscape Multibody và thư mục matlab_lqg_v2 (CAD, không kèm
-        trong repo); không thấy ở E:\datn thì chương trình hỏi chỗ để.
+        Mở simulink\LQG_6_khop.slx (sáu vòng LQG) hoặc simulink\robot_6dof_lqg.slx
+        (cả robot 3D) rồi bấm Run. Mô hình cả robot cần thêm Simscape,
+        Simscape Multibody (CAD ở simulink/co_cau_robot).
 
 
 7. TỪ NGỮ
@@ -69,4 +69,4 @@ Mở file này bằng Notepad. Phần kỹ thuật và bảng số nằm ở REA
    RMS              giá trị rung trung bình
 
    Số giảm rung ở đây là MÔ PHỎNG. Số thật phải đo trên robot.
-   Bản 29/12/2026 đã chạy thử bằng GNU Octave 8, chưa chạy bằng MATLAB.
+   Đã chạy thử bằng GNU Octave 8 và MATLAB R2024b, hai bên ra cùng số.

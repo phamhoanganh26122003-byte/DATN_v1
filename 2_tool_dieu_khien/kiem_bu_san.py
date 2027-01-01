@@ -3,6 +3,7 @@
     python -m pytest -q kiem_bu_san.py        khoảng nửa phút
 """
 import dataclasses
+import re
 import sys
 from pathlib import Path
 
@@ -18,9 +19,9 @@ def _khong_tu_dong():
     """Phép thử nào mở app thì app bật tự chọn tốc độ; tắt lại để các phép thử sau lập đúng lịch 15 mm/s."""
     from tich_hop.b_lap_lich import thoi_gian_chu as TG
 
-    TG.TU_DONG[0] = False
+    TG.TU_DONG[0] = False; TG.MUC_CHON[0] = "em"
     yield
-    TG.TU_DONG[0] = False
+    TG.TU_DONG[0] = False; TG.MUC_CHON[0] = "em"
 
 
 @pytest.fixture(scope="module")
@@ -150,6 +151,14 @@ def test_doi_cho_dat_giay_hay_co_chu_roi_xuat_excel_thi_theo_o_moi(tool, tmp_pat
     finally: w.var_giay_y.set("")
 
 
+@pytest.fixture
+def an_kieu_cu(monkeypatch):
+    """Hai phép thử phần lập lịch và bù tay lắc so tỉ lệ với đường bút ấn sâu ngày 30/12: giữ đúng đường đó làm ca thử, không đổi mức so."""
+    from tich_hop.a_ghep_chu import ngoi_that as nt
+
+    monkeypatch.setattr(nt, "thong_so", lambda cfg=None: {**nt.MAC_DINH, "bat": False})
+
+
 def _lap(chu, co, **k):
     from tich_hop.a_ghep_chu.ghep_chu import tao_quy_dao
     from tich_hop.b_lap_lich.dieu_khien import kiem_tra_quy_dao
@@ -187,7 +196,7 @@ def _duong_but(k):
 
 
 @pytest.mark.parametrize("chu", ["S", "M", "ĐẸP"])
-def test_cham_cho_doi_chieu_ma_net_giu_nguyen(chu, monkeypatch):
+def test_cham_cho_doi_chieu_ma_net_giu_nguyen(chu, monkeypatch, an_kieu_cu):
     """So lịch mới với lịch cũ: nét lệch không quá 0,1 mm, bút không chậm hơn 5 mm/s giữa nét, và khớp 2 đảo chiều êm hơn hẳn."""
     from tich_hop.b_lap_lich import duong_lien_mach as D, loc_quy_dao as F
     from scipy.spatial import cKDTree
@@ -394,6 +403,28 @@ def test_moi_chu_viet_10_toi_15_giay(chu, co):
     assert (np.asarray(g["dp"]).sum(0) == 0).all() and D._DANG_CHON == truoc
 
 
+def test_muc_nhanh_theo_v_a_trong_bang():
+    """Mức nhanh: mỗi chữ 5–8 giây; hạ v/s² hoặc v/s trong bảng thì chữ viết chậm lại và lịch không vượt trần mới; nét vẫn sát đường chữ; thông số chọn tay không bị đổi."""
+    from tich_hop.a_ghep_chu.ghep_chu import tao_quy_dao
+    from tich_hop.b_lap_lich import duong_lien_mach as D, thoi_gian_chu as TG
+    from tich_hop.b_lap_lich.dieu_khien import kiem_tra_quy_dao
+    from tich_hop.b_lap_lich.loc_quy_dao import LECH_NET_MAX_MM
+    from tich_hop.dung_chung.nguon_dong_hoc import lay_thong_so_nguon
+    from tich_hop.d_lqr_lqg import he_so_lqr as H
+    sp = lay_thong_so_nguon("v461"); V, A = np.asarray(sp.safe_motor_rps, float), np.asarray(sp.safe_motor_accel_rps2, float); truoc = dict(D._DANG_CHON); TG.TU_DONG[0] = True; TG.MUC_CHON[0] = "nhanh"
+    for chu in ("A", "S"):
+        ra = []
+        for rv, ra_ in ((1.0, 1.0), (1.0, 0.5), (0.2, 1.0)):
+            k = kiem_tra_quy_dao(tao_quy_dao(chu, 40.0), v_max_rps=tuple(rv * V), a_max_rps2=tuple(ra_ * A)); assert k.ok, k.issues
+            i = k.info["thoi_gian_chu"]; ra.append(i["viet_moi_chu_s"]); assert i["dat"] and 5.0 <= i["viet_moi_chu_s"] <= 8.0 and k.info["loc_quy_dao"]["lech_net_max_mm"] <= LECH_NET_MAX_MM
+            g = k.pvt_q46_info["q46_dict"]; toc, gia, _ = H.dinh_bang(g["dt_slots"], g["dp"], np.asarray(g["v0_raw"]) / .16, np.asarray(g["v1_raw"]) / .16)
+            assert (np.asarray(toc) <= V + 1e-6).all() and (np.asarray(gia) <= A + 1e-6).all(), (chu, rv, ra_, toc, gia)      # đường phát (đã tròn xung) dưới trần an toàn
+            P = np.asarray(k.points_goc, float); q = P[:, 1:7] * np.array([18.0, 70, 100, 33, 21, 1]) / 360; w = np.gradient(q, P[:, 0], axis=0)      # đường trơn dưới đúng trần đặt trong bảng
+            assert (np.abs(w).max(0) <= rv * V + 0.01).all() and (np.abs(np.gradient(w, P[:, 0], axis=0)).max(0) <= ra_ * A + 0.1).all(), (chu, rv, ra_, np.abs(w).max(0))
+        assert ra[1] > ra[0] + 0.3 and ra[2] > ra[0] + 0.3, ra
+    assert D._DANG_CHON == truoc
+
+
 def test_phan_bu_lqg_theo_dau_but_d6():
     """Đổi d6 thì phần bù LQG tính theo đúng bút đó, kể cả ở tiến trình riêng; M, G không đổi nên hệ số trong STM32 vẫn đúng."""
     from tich_hop.d_lqr_lqg import mo_hinh as mh
@@ -413,17 +444,43 @@ def test_phan_bu_lqg_theo_dau_but_d6():
 
 # ---------------- K, L và rung sau LQG ----------------
 def test_k_l_trung_file_h_va_ghi_doc_lai(tmp_path):
-    """Bộ C105 phải sinh lại đúng từng byte phần mã của file .h đang nạp; ghi bộ khác rồi đọc lại phải ra đúng bộ đó; bộ kém ổn định thì không cho ghi."""
+    """Bộ gốc (C116) phải sinh lại đúng từng byte phần mã của file .h đang nạp; ghi bộ khác rồi đọc lại phải ra đúng bộ đó; bộ kém ổn định thì không cho ghi."""
     from tich_hop.d_lqr_lqg import lqg_phan_lech as G
     from tich_hop.e_robot_that.rung_sau_lqg import doi_bo
 
     f = tmp_path / "lqg_phan_lech_he_so.h"; assert G.ghi_h(G.THAM_SO, f) and not G.ghi_h(G.THAM_SO, f) and G.doc_h(f) == {k: tuple(map(type(v[0]), v)) for k, v in G.THAM_SO.items()}
-    b = doi_bo(G.THAM_SO, 1, "R", 60); assert G.ghi_h(b, f) and G.doc_h(f)["R"][1] == 60 and G.doc_h(f)["R"][3] == 300
-    s = f.read_text("utf-8"); f.write_text(s.replace("0.055899229f", "0.065899229f"), encoding="utf-8")
+    b = doi_bo(G.THAM_SO, 1, "R", 60); assert G.ghi_h(b, f) and G.doc_h(f)["R"][1] == 60 and G.doc_h(f)["R"][3] == 1000
+    s = f.read_text("utf-8"); x = re.search(r"0\.\d{6,}f", s.split("LQGL_HS[6]")[1]).group(); f.write_text(s.replace(x, "0.5" + x[2:], 1), encoding="utf-8")
     with pytest.raises(ValueError, match="sửa tay"): G.doc_h(f)
-    with pytest.raises(ValueError, match="dự trữ"): G.ghi_h(doi_bo(G.THAM_SO, 1, "R", 5), f)
+    with pytest.raises(ValueError, match="dự trữ"): G.ghi_h(doi_bo(G.THAM_SO, 1, "R", 0.2), f)
     with pytest.raises(ValueError, match="khoảng"): G.ghi_h(doi_bo(G.THAM_SO, 3, "V", 0), f)
+    assert G.THAM_SO["bat"] == (1,) * 6 and G.kiem_bo(G.THAM_SO) == "" and G.du_tru(G.khop(G.THAM_SO, 2))[0] >= 4      # cả 6 khớp đều chạy LQG; khớp 3 chừa dự trữ lớn vì từng tự rung
     if G.FILE_H.is_file(): assert G.kiem_bo(G.doc_h()) == ""
+
+
+def test_bu_tay_lac(an_kieu_cu):
+    """Khớp 1 đi thêm cho cánh tay lắc: hai đầu bằng 0, vẫn qua mọi cổng tốc độ và gia tốc, cùng thời gian; tay lắc theo mô hình đo được thì đầu bút lệch ít hơn hẳn."""
+    from tich_hop.d_lqr_lqg import lqg_phan_lech as G
+
+    kh = _lap("I", 20.0); assert kh.ok, kh.issues
+    P = np.asarray(kh.points_goc, float); t = P[:, 0] - P[0, 0]; but = np.asarray(kh.but_xuong_planned, float); r = [B.tinh(t, P[:, 1:7], kh.points_but[:, 1:7], but, {"khop": "nhan_dang", "tay": x}) for x in (0.0, 1.0)]
+    k2 = B.lap_ke_hoach(kh, r[1]); assert k2.info["bu_san"]["tay_lac"] > 0 and k2.duration_s == kh.duration_s and np.abs(r[1]["b"][[0, -1]]).max() == 0
+    x = np.arange(0, t[-1], 1e-3); v = np.interp(x, t, but) > .99; tam = np.interp(x, t, np.linalg.norm(L.mh.tcp_batch_v461(np.radians(P[:, 1:7]))[:, :2], axis=1) * 1e3); lech = []
+    for y in r:                                              # tay đi theo động cơ, tần số 1975 / tầm với, tắt dần 0,045
+        d = np.interp(x, t, P[:, 1] + y["b"][:, 0]); w = 2 * np.pi * G.TAY_F / tam; p = 0.0; q = d[0]; e = np.empty(len(x)); dv = np.gradient(d) * 1e3
+        for i in range(len(x)):
+            p += 1e-3 * (-2 * .045 * w[i] * (p - dv[i]) - w[i] ** 2 * (q - d[i])); q += 1e-3 * p; e[i] = q
+        e = np.radians(e - np.interp(x, t, P[:, 1])) * tam; e = e - np.convolve(e, np.ones(500) / 500, "same"); lech.append(e[v].std())
+    assert lech[1] < .7 * lech[0], lech
+
+
+def test_khop_1_khong_tu_lac():
+    """31/12 13:03: C114 làm cánh tay tự lắc 4,4 Hz. Tính cả tay lắc thì C114 phải lộ ra là mất ổn định và bị chặn ghi; bộ đang dùng phải tắt dần ở mọi tầm với."""
+    from tich_hop.d_lqr_lqg import lqg_phan_lech as G
+
+    assert "dự trữ" in G.kiem_bo(G.C114) and G.du_tru(G.khop(G.C114, 0))[0] < 1 and G.du_tru(G.khop(G.THAM_SO, 0))[0] > 4
+    n = 16000; d = np.zeros(n); d[500:620] = 15.0; X = np.zeros(n); cuoi = lambda ts, r: np.ptp(G.vong_kin(d, X, 0, ts, tam=np.full(n, float(r)))["e"][-1000:])
+    assert cuoi(G.C114, 600) > 20 and all(cuoi(b, r) < 1 for b in (G.THAM_SO, G.C115) for r in (330, 450, 600))
 
 
 def test_vong_kin_giam_lech_va_dung_lai_duoc():
@@ -431,8 +488,9 @@ def test_vong_kin_giam_lech_va_dung_lai_duoc():
     from tich_hop.d_lqr_lqg import lqg_phan_lech as G
 
     n = 12000; t = np.arange(n) / 1e3; X = np.rint(1.1 * np.arange(n)); d2 = 12 * np.sin(2 * np.pi * .9 * t); d4 = 3 * np.cos(2 * np.pi * X / 80)
-    for j, d in ((1, d2), (3, d4)):
-        a = G.vong_kin(d, X, j, G.THAM_SO); assert not a["tu_ngat"] and np.std(a["e"][3000:]) < .5 * np.std(d[3000:])
+    for j, d in ((0, d2), (1, d2), (2, d2), (3, d4), (4, d2)):
+        X = X * 0 if j == 0 else np.rint(1.1 * np.arange(n))       # khớp 1: d không gồm độ chậm của driver nên cho lệnh đứng yên
+        a = G.vong_kin(d, X, j, G.THAM_SO); assert not a["tu_ngat"] and np.std(a["e"][3000:]) < (.5 if j in (1, 3) else 1.0) * np.std(d[3000:]), j
         m = np.full(n, np.nan); m[6::7] = a["u"][6::7]; d0, u, s = G.nhieu_ngoai(a["e"], X, j, G.THAM_SO, m); assert s < 0.7 and np.sqrt(np.mean((d0 - d)[3000:] ** 2)) < 0.7, (j, s)
 
 
@@ -448,3 +506,50 @@ def test_do_rung_tren_log_that():
         if z["lqg"] and len(z["t"]) < 60000:
             bo = z["bo_chay"]; do, tinh = R.do_that(z)["um"], R.sau(z, bo)["um"]; assert abs(tinh / do - 1) < 0.10, (ten, do, tinh); return
     pytest.skip("chưa có log LQG dùng được")
+
+
+def test_vung_viet_tu_xuong_dong():
+    """30/12: 'bách khoa' 60 mm một dòng thì đầu bút ra tới 635 mm. Phải tự thành hai dòng và mọi điểm nằm trong vùng viết; chuỗi vừa thì giữ một dòng."""
+    from tich_hop.a_ghep_chu import vung_viet as v
+    from tich_hop.b_lap_lich.dieu_khien import tao_quy_dao_kem_hien_thi as tao
+    def lam(c, u):
+        qd = tao(chuoi=c, co_chu_mm=u, khoang_chu=0.3 * u, khoang_dong=5 * u, vi_tri_giay={"kho_giay": "FREE", "vung_viet": True},
+                 cfg={"ti_le_chu_viet": True, "he_so_rong": 1.0, "phien_ban_xu_ly_anh": "V42.5", "nguon_datn": "v461"})[0]
+        return qd, qd.meta["ti_le_chu_viet"]["vung_viet_robot"]
+    qd, k = lam("bách khoa", 60.0)
+    r = np.hypot(qd.xyz_mm[:, 0], qd.xyz_mm[:, 1])
+    assert k["dat"] and k["dong"] == ["bách", "khoa"] and v.R_TRONG <= r.min() and r.max() <= v.R_NGOAI and k["du_khop_do"] >= v.DU_KHOP
+    assert qd.meta["chuoi"] == "bách khoa"
+    a, b = [np.array([c["baseline_y_mm"] for c in qd.meta["ti_le_chu_viet"]["char_records"] if c["line_idx"] == i]) for i in (0, 1)]
+    assert np.ptp(a) == 0 and np.ptp(b) == 0 and b[0] - a[0] >= 2.8 * 60 - 1e-6          # chữ 2,5u ở dòng dưới không chạm dòng trên
+    for c, u in (("bách khoa", 60.0), ("chúc mừng năm mới", 40.0)):      # 31/12: dòng nào cũng nằm giữa, kể cả dòng ngắn; đường viết trước robot cân quanh trục X (y = 0)
+        qd, k = lam(c, u); assert len(k["dong"]) == 2 and k["dat"]
+        for i in (0, 1):
+            w = np.concatenate([qd.xyz_mm[s[0]:s[1], 1] for r in qd.meta["ti_le_chu_viet"]["char_records"] if r["line_idx"] == i for s in (r["base_idx_range"], r["tone_idx_range"]) if s])
+            assert abs(w.max() + w.min()) / 2 < 2.0, (c, i, w.min(), w.max())
+    assert lam("hello", 60.0)[1]["dong"] == ["hello"]
+    k = lam("nguyễn", 80.0)[1]
+    assert not k["dat"] and lam("nguyễn", k["co_lon_nhat_mm"])[1]["dat"]
+
+
+def test_do_an_theo_co_chu_va_bu_keo_le():
+    """Z không dùng chung cho mọi cỡ: chữ nhỏ ấn nhẹ hơn; cán bút dời đi thì mực mô phỏng nằm đúng nét, vòng nhỏ không bị co lại."""
+    from tich_hop.a_ghep_chu import ngoi_that as nt
+    from tich_hop.a_ghep_chu.ghep_chu import tao_quy_dao
+    t = {**nt.MAC_DINH, "bu_keo_le": 1.0}
+    an = [tao_quy_dao("o", u).meta["do_dam_net"]["ngoi_that"]["an_tb_mm"] for u in (40.0, 70.0, 100.0)]
+    assert an[0] < an[1] < an[2] and an[0] >= t["an_min_mm"] - 0.01 and an[2] < 8.0
+    f = np.linspace(0, 2 * np.pi, 240); Q = 12.0 * np.column_stack([np.cos(f), np.sin(f)]); a = np.full(240, 1.0); u = np.zeros((240, 2))
+    P, b, _ = nt.bu(Q, a, u, t); C, C0 = nt.muc_in(P, b, t), nt.muc_in(Q, a, t); r, r0 = np.hypot(*C[60:].T), np.hypot(*C0[120:].T)
+    assert len(P) == 240 and abs(np.median(r) - 12.0) < 0.6 and np.median(r0) < 8.0        # không bù thì vòng 12 mm co còn dưới 8 mm
+
+
+def test_co_chu_suy_tu_so_do_xu_ly_anh():
+    """Nét chữ là bản phóng đồng dạng của xử lý ảnh; bề rộng nét và chân chữ m suy từ số đo gốc, không ghi tay."""
+    from tich_hop.a_ghep_chu import chu_hoan_thien as c, chuan_xu_ly_anh as x, ti_le_chu_viet as t
+    d = x.doc(); assert set(d) == set(c.CHU + c.DAU) and abs(x.rong_theo_u() - np.median([d[k]["rong_tb_mm"] / d[k]["cao_mm"] for k in d if t._spec_ky_tu(k)["nhom"] == "1u" and k in c.CHU])) < 1e-3
+    for k, u in (("M", 50.0), ("N", 50.0), ("E", 50.0), ("O", 50.0)):
+        g = c.lay(k, "V42.5", False); i = g["body_mask"]; b = t.bo_cuc_va_ghep_ti_le(k.lower(), u, "V42.5", tu_xuong_dong=False); r = b["char_records"][0]["base_idx_range"]
+        p = b["xy_read"][r[0]:r[1]]; q = g["xy_read"]; h = np.ptp(p[i], axis=0) / np.ptp(q[i], axis=0)
+        assert abs(h[0] / h[1] - 1.0) < 1e-6 and abs(np.ptp(p[i][:, 1]) - u * t._spec_ky_tu(k)["tong_cao_u"]) < 1e-6
+    m = d["M"]["chan_than"]; assert abs(t._spec_ky_tu("M")["y_bot_u"] + m / (1 - m)) < 1e-9

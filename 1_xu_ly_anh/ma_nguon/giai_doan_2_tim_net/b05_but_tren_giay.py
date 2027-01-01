@@ -3,7 +3,7 @@
 VÀO   02_tu_the_but.csv, 02_thong_so.json, 03_giay.json, 04_tim_net.csv
 RA    05_but_tren_giay.csv
         khung, t_s, do_duoc        1 đo được, 0 nội suy chỗ mất mã ngắn (không quá 5 khung hình); mất lâu hơn thì các cột sau để trống
-        cham_giay                  1 khi mũi bút thấp hơn 1 mm và trục bút cắt giấy ở gần nét mực
+        cham_giay                  1 khi mũi bút thấp hơn 1 mm và trục bút cắt giấy ở gần nét mực (chữ e: đang viết dở mà mũi nhích lên dưới 3 mm thì vẫn là chạm)
         x_mm, y_mm, z_mm           mũi bút. Z âm là độ ấn (mm) nếu lông bút không cong
         muc_x_mm, muc_y_mm         điểm mực: chỗ trục bút cắt mặt giấy, cũng là TÂM XOAY khi bút nghiêng trên giấy
         roll_do, pitch_do, yaw_do  R = Rz·Ry·Rx, +Z của bút ra mũi, bút đứng thẳng là 180, 0, 0
@@ -20,13 +20,17 @@ from ma_nguon.dung_chung.chung import R_sang_rpy, can, doc_csv, doc_json, ghi_cs
 
 NOI_TOI_DA = 5          # khung hình
 Z_CHAM = 1.0            # mm, sai số Z của phép đo khoảng 1–2 mm
+Z_GIU = {"E": 3.0}      # mm, đang viết thì tới mức này vẫn coi là còn chạm. Chỉ chữ e cần: đuôi chữ đo 1,1–2,5 mm mà vẫn ra mực; chữ khác theo Z_CHAM
 GAN_MUC = 25.0          # mm, lông bút bị kéo cong nên trục bút cắt giấy cách nét mực tới chừng này
 LAT = np.diag([1.0, -1.0, -1.0])                    # +Z khối mã về đuôi bút → +Z của bút ra mũi
 
 
-def cham_giay(tip, muc, co, tim) -> np.ndarray:
+def cham_giay(tip, muc, co, tim, z_giu: float = Z_CHAM) -> np.ndarray:
     ok = np.zeros(len(tip), bool); k = np.flatnonzero(co)
-    ok[k] = (tip[k, 2] <= Z_CHAM) & (cKDTree(tim).query(muc[k])[0] <= GAN_MUC)
+    gan = cKDTree(tim).query(muc[k])[0] <= GAN_MUC; ok[k] = (tip[k, 2] <= Z_CHAM) & gan; giu = np.zeros(len(tip), bool); giu[k] = (tip[k, 2] <= z_giu) & gan
+    c = np.flatnonzero(np.diff(np.r_[0, giu.astype(int), 0]))
+    for a, b in zip(c[::2], c[1::2]):                                        # nối dài tới chỗ nhấc hẳn bút, chỉ khi quãng đó có lúc chạm chắc chắn
+        ok[a:b] = ok[a:b].any()
     for gia_tri in (False, True):                                            # lấp chỗ hở rồi bỏ đoạn quá ngắn, dưới 3 khung hình
         c = np.flatnonzero(np.diff(np.r_[0, (ok == gia_tri).astype(int), 0]))
         for a, b in zip(c[::2], c[1::2]):
@@ -53,7 +57,7 @@ def chay(d: Path, chu: str = "") -> dict:
     tip[k] = ((R @ np.array(ts["mui_but_trong_khoi_ma_mm"], float) + P) - O) @ G
     Rb[k] = G.T @ R @ LAT; a = Rb[k][:, :, 2]
     muc[k] = (tip[k] - a * (tip[k, 2] / a[:, 2])[:, None])[:, :2]
-    cham = cham_giay(tip, muc, co, np.column_stack([tim["x_mm"], tim["y_mm"]]))
+    cham = cham_giay(tip, muc, co, np.column_stack([tim["x_mm"], tim["y_mm"]]), Z_GIU.get(chu.strip().upper(), Z_CHAM))
     # góc xoắn quanh thân bút = phần còn lại sau khi bỏ phép ngả ngắn nhất
     u = truc_sang_phang(a); Q = np.swapaxes(phang_sang_R(u), 1, 2) @ Rb[k]; xo = np.arctan2(Q[:, 1, 0], Q[:, 0, 0])
     moc = float(np.angle(np.exp(1j * xo[cham[k]] if cham.any() else 1j * xo).mean())); c, s = np.cos(-moc), np.sin(-moc)

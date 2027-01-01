@@ -7,10 +7,31 @@ RA    11_quy_dao_robot.csv, 11_quy_dao_robot.xlsx     cách đều 20 ms
         J1..J6 (do), but (1 trên giấy), v (mm/s) tốc độ mũi bút
 
 Tool làm ba việc: đường đi liền mạch (vào nét, ra nét, nhấc bút đều cong trơn, không dừng) → giải khớp từng điểm → tốc độ đều, hãm trước chỗ cong."""
+from contextlib import contextmanager
 from pathlib import Path
 import numpy as np
 from ma_nguon.dung_chung.chung import CO_CHU_MM, DAU, R_sang_rpy, chuan, ghi_csv, ghi_json, tool, ten_tep
+from ma_nguon.giai_doan_3_don_gian.b09_luc_an import BE_RONG_RIENG
 from ma_nguon.giai_doan_4_ra_robot import b10_du_lieu_tool as b10
+
+
+@contextmanager
+def theo_video():
+    """Lập quỹ đạo đúng như số đo trong video để bước 12 so được với mực thật. Khi viết trên robot, tool tự làm thêm: đổi độ ấn theo bút thật (ngoi_that.py), vẽ dấu chấm tròn, chừa chỗ cho chân chữ m."""
+    tl = tool("a_ghep_chu.ti_le_chu_viet"); doc, canh = tl.doc_cau_hinh_ti_le_chu_viet, tl.canh_dau_nang_u
+
+    def doc_video():
+        c = doc(); c["ngoi_that"] = {**(c.get("ngoi_that") or {}), "bat": False}; c["do_dam_net"] = {**{k: v for k, v in c["do_dam_net"].items() if k in ("bat", "be_rong_u")}, "be_rong_u_rieng": BE_RONG_RIENG}
+        for n in c["nhom_ky_tu"].values():
+            if n.get("nhom") == "1u_duoi":
+                n["nhom"] = "1u"
+        return c
+
+    tl.doc_cau_hinh_ti_le_chu_viet, tl.canh_dau_nang_u = doc_video, lambda c: (float(c["dau_thanh"]["dau_nang_max_u"]), float(c["do_dam_net"]["be_rong_u"]))
+    try:
+        yield
+    finally:
+        tl.doc_cau_hinh_ti_le_chu_viet, tl.canh_dau_nang_u = doc, canh
 
 
 def lap(d: Path, chu: str, co_chu: float = CO_CHU_MM):
@@ -18,13 +39,15 @@ def lap(d: Path, chu: str, co_chu: float = CO_CHU_MM):
     cht = tool("a_ghep_chu.chu_hoan_thien"); ten = ten_tep(chu) if chu in DAU else chu
     cht.dung_tam(ten, b10.doc(d))
     try:
-        q = tool("a_ghep_chu.ti_le_chu_viet").tao_quy_dao_dau_thanh_doc_lap(ten, co_chu_mm=co_chu)[0] if chu in DAU else tool("a_ghep_chu.ghep_chu").tao_quy_dao(chu, co_chu)
-        # Ở đây chỉ xét nét chữ. Đoạn đi vào và về HOME để tự tính như lúc lập ket_qua; khi chạy robot, tool đặt cố định 2 giây (loc_quy_dao.D1_D3_S). Lượn góc sẵn (giu_goc) cũng giữ như lúc lập ket_qua.
-        loc, dm = tool("b_lap_lich.loc_quy_dao"), tool("b_lap_lich.duong_lien_mach"); cu, loc.D1_D3_S = loc.D1_D3_S, None; cu_goc, dm.CHAY_EM["giu_goc"] = dm.CHAY_EM["giu_goc"], True
-        try:
-            return q, tool("b_lap_lich.dieu_khien").kiem_tra_quy_dao(q, che_do_lap_lich="em_hon")
-        finally:
-            loc.D1_D3_S = cu; dm.CHAY_EM["giu_goc"] = cu_goc
+        with theo_video():
+            q = tool("a_ghep_chu.ti_le_chu_viet").tao_quy_dao_dau_thanh_doc_lap(ten, co_chu_mm=co_chu)[0] if chu in DAU else tool("a_ghep_chu.ghep_chu").tao_quy_dao(chu, co_chu)
+            q.meta["net_cham"] = []
+            # Ở đây chỉ xét nét chữ. Đoạn đi vào và về HOME để tự tính như lúc lập ket_qua; khi chạy robot, tool đặt cố định 2 giây (loc_quy_dao.D1_D3_S). Lượn góc sẵn (giu_goc) cũng giữ như lúc lập ket_qua.
+            loc, dm = tool("b_lap_lich.loc_quy_dao"), tool("b_lap_lich.duong_lien_mach"); cu, loc.D1_D3_S = loc.D1_D3_S, None; cu_goc, dm.CHAY_EM["giu_goc"] = dm.CHAY_EM["giu_goc"], True
+            try:
+                return q, tool("b_lap_lich.dieu_khien").kiem_tra_quy_dao(q, che_do_lap_lich="em_hon")
+            finally:
+                loc.D1_D3_S = cu; dm.CHAY_EM["giu_goc"] = cu_goc
     finally:
         cht.dung_tam(ten, None)
 

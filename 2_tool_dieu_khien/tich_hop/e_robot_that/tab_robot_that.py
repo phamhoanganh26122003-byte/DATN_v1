@@ -19,13 +19,10 @@ from .du_lieu_robot import DO_MOI_MRAD
 XANH, DO, VANG, XAM = "#16A34A", "#DC2626", "#D97706", "#9CA3AF"
 MAU_CHU = {"ok": XANH, "loi": DO, "cho": VANG, "": "#374151"}
 CHUA_CO_CHU = "Chưa có chữ: tạo ở tab Ghép chữ, quay lại đây là chữ tự vào giao diện."
-CAC_BUOC = ("1. Nạp firmware", "2. Kết nối", "3. Quỹ đạo", "4. Chạy & ghi", "5. So sánh")
 
 
 class TabRobotThat:
     """Mixin cho AppTichHop."""
-
-    RT_TOC_DO = "Tốc độ viết: đặt sẵn, 10–15 giây mỗi chữ"
 
     # ================================================================ dựng màn hình
     def _build_tab_bang_stm32(self) -> None:
@@ -42,7 +39,6 @@ class TabRobotThat:
         self.var_rt_lan_chay = tk.StringVar(value="Bước tiếp: chọn cổng COM rồi bấm KẾT NỐI.")
         self._rt_logs: List[Path] = []
         self._rt_ho_so_ban = False
-        self.var_rt_tu_ve = tk.BooleanVar(value=True)
         self._rt_do_thi: Any = None
         self._rt_q: "queue.Queue[tuple]" = queue.Queue()
         self._rt_moc_tu = 0.0
@@ -90,20 +86,6 @@ class TabRobotThat:
         self.trang_chi_tiet = ttk.Frame(tab)
         tab = self.trang_chi_tiet
 
-        # --- thanh 5 bước
-        bar = ttk.Frame(tab)
-        bar.pack(fill=tk.X, pady=(0, 6))
-        self._rt_den: List[tk.Label] = []
-        for i, ten in enumerate(CAC_BUOC):
-            if i:
-                ttk.Label(bar, text="→", foreground=XAM).pack(side=tk.LEFT, padx=2)
-            o = tk.Frame(bar, bd=1, relief=tk.GROOVE, bg="#F9FAFB", padx=8, pady=3)
-            o.pack(side=tk.LEFT, fill=tk.X, expand=True)
-            d = tk.Label(o, text="●", fg=XAM, bg="#F9FAFB", font=("TkDefaultFont", 11, "bold"))
-            d.pack(side=tk.LEFT, padx=(0, 5))
-            tk.Label(o, text=ten, bg="#F9FAFB", fg="#111827", font=("TkDefaultFont", 9, "bold")).pack(side=tk.LEFT)
-            self._rt_den.append(d)
-
         than = ttk.Frame(tab)
         than.pack(fill=tk.X)
         than.columnconfigure(0, weight=1, uniform="c")
@@ -119,7 +101,6 @@ class TabRobotThat:
         self._dung_the_firmware(self._the(trai, "Nạp firmware LQR / LQG vào STM32"))
         self._dung_the_ket_noi(self._the(trai, "Kết nối lại sau khi mất COM"))
         self._dung_the_so_sanh(self._the(phai, "So sánh rung Chạy thường và LQG (encoder ở động cơ, không phải ở khâu)"), THU_MUC_LOG)
-        self._dung_nang_cao(phai, THU_MUC_LOG)
 
         try:
             n = tim_realtime()
@@ -224,40 +205,47 @@ class TabRobotThat:
                           (4, "Chạy LQG", "Có bù rung: máy tính cộng sẵn phần bù vào quỹ đạo, STM32 sửa tiếp theo encoder. Cần firmware mới nhất. Mức giảm rung mới có số mô phỏng.")):
             rb = self.rad_rt_cd[m] = ttk.Radiobutton(r0, text=t, value=m, variable=self.var_rt_cd, style="CheDo.TRadiobutton", command=self.on_rt_doi_che_do)
             rb.pack(side=tk.LEFT, padx=(0, 12))
-            self._add_tooltip(rb, tip + " Áp dụng cho nút Chạy quỹ đạo, CHẠY QĐ, và chạy tay (−/+, CHẠY, jog đầu bút). HOME luôn chạy thường.")
+            self._add_tooltip(rb, tip + " Áp dụng cho nút CHẠY QĐ và chạy tay (−/+, CHẠY, jog đầu bút). HOME luôn chạy thường.")
         ttk.Style().configure("CheDo.TRadiobutton", font=("Segoe UI", 11, "bold"))
-        self.btn_rt_chay = ttk.Button(r0, text="▶ Chạy quỹ đạo", style="Chinh.TButton", state="disabled", command=self.on_rt_chay)
-        self.btn_rt_chay.pack(side=tk.LEFT, padx=(0, 6))
-        self._add_tooltip(self.btn_rt_chay, "Chạy chữ hoặc file Excel đang nằm trong bảng, theo chế độ đang chọn. Giống nút CHẠY QĐ.")
-        self.btn_rt_he_so = ttk.Button(r0, text="K, L và rung…", command=self.on_mo_he_so)
-        self.btn_rt_he_so.pack(side=tk.LEFT, padx=(10, 6))
-        self._add_tooltip(self.btn_rt_he_so, "Đổi các số sinh ra K (LQR) và L (Kalman), xem rung đầu bút trước và sau LQG tính từ log robot thật, rồi ghi vào firmware.")
+        self.var_rt_tay = tk.BooleanVar(value=True)
+        cb = ttk.Checkbutton(r0, text="bù tay lắc", variable=self.var_rt_tay, command=self._rt_doi_tay)
+        cb.pack(side=tk.LEFT, padx=(0, 12))
+        self._add_tooltip(cb, "Chỉ dùng khi Chạy LQG. Cả cánh tay lắc quanh trục đế 3,3–6 Hz khi khớp 1 tăng giảm tốc; đánh dấu thì động cơ khớp 1 đi sớm hơn một chút để cây bút đi đúng nét. "
+                              "Thời gian viết và giới hạn tốc độ không đổi. Mới tính trên mô hình: hãy viết cùng một chữ có và không đánh dấu rồi so nét trên giấy.")
         from tich_hop.b_lap_lich import thoi_gian_chu as tg
 
-        tg.TU_DONG[0] = True                               # tốc độ đặt sẵn theo từng chữ: mỗi chữ viết 10–15 giây ở mọi cỡ. Đổi v/s, v/s², d6 thì dò lại, vẫn trong các giới hạn đó
-        self.var_rt_toc_do = tk.StringVar(value=self.RT_TOC_DO)
-        lb = ttk.Label(r0, textvariable=self.var_rt_toc_do, foreground="#1E3A5F")
-        lb.pack(side=tk.LEFT, padx=(14, 0))
-        self._add_tooltip(lb, "Tool tự chọn tốc độ cho từng chữ, chạy thường và chạy LQG như nhau. Đổi v/s, v/s², d6 hay Lót đế thì tool dò lại tốc độ và kiểm lại lịch theo các ô đó; "
-                              "không đạt được 10–15 giây trong giới hạn đang đặt thì ghi rõ, không vượt giới hạn.")
-        r1 = ttk.Frame(tab)
-        r1.pack(fill=tk.X, pady=(3, 4))
-        self.btn_rt_chi_tiet = ttk.Button(r1, text="Nạp firmware, chi tiết ▸", command=lambda: self._rt_hien_trang(None))
-        self.btn_rt_chi_tiet.pack(side=tk.RIGHT, padx=(6, 0))
-        self.btn_rt_ho_so = ttk.Button(r1, text="Xuất hồ sơ", command=self.on_rt_xuat_ho_so)
-        self.btn_rt_ho_so.pack(side=tk.RIGHT, padx=(6, 0))
-        self._add_tooltip(self.btn_rt_ho_so, "Gom mọi lần chạy cùng chữ và cùng hệ số với lần mới nhất thành một thư mục để gửi người khác kiểm tra: "
-                                             "báo cáo, đồ thị, thông số, công thức, số liệu gốc.")
-        self.btn_rt_ss = ttk.Button(r1, text="So sánh hai chế độ", state="disabled", command=self._rt_so_sanh_nhanh)
-        self.btn_rt_ss.pack(side=tk.RIGHT, padx=(6, 0))
-        self.btn_rt_1lan = ttk.Button(r1, text="Đồ thị rung lần vừa chạy", state="disabled", command=self.on_rt_xem_mot_lan)
-        self.btn_rt_1lan.pack(side=tk.RIGHT, padx=(6, 0))
-        self._add_tooltip(self.btn_rt_1lan, "Rung từng khớp của lần chạy gần nhất, kể cả chạy tay một khâu. Đo bằng encoder ở động cơ.")
-        chu = ttk.Frame(r1)
-        chu.pack(side=tk.LEFT, fill=tk.X, expand=True)
-        self.lbl_rt_lan = self._dong(chu, self.var_rt_lan_chay, font=("TkDefaultFont", 10, "bold"), fg="#9A3412")
+        tg.TU_DONG[0] = True; tg.MUC_CHON[0] = "nhanh"     # v/s, v/s² trong bảng là trần, tốc độ của mọi chữ tính theo trần đó
+        self.btn_rt_chi_tiet = ttk.Button(r0, text="Nạp firmware, chi tiết ▸", command=lambda: self._rt_hien_trang(None))
+        self.btn_rt_chi_tiet.pack(side=tk.RIGHT, padx=(6, 10))
         self.var_rt_qd = tk.StringVar(value=CHUA_CO_CHU)
-        self.lbl_rt_qd = self._dong(chu, self.var_rt_qd)
+        self._bao_cho: Dict[int, str] = {}                     # giao diện điều khiển chưa mở: giữ câu mới nhất của từng loại
+        self._bao_cuoi = ""
+        for i, bien in enumerate((self.var_rt_lan_chay, self.var_rt_qd)):      # mọi thông báo của tool ghi vào ô THÔNG BÁO, không hiện thành dòng riêng
+            bien.trace_add("write", lambda *_a, i=i, v=bien: self._rt_bao(i, v.get()))
+
+    def _rt_bao(self, loai: int, t: str) -> None:
+        """Ghi một dòng vào ô THÔNG BÁO của giao diện điều khiển, bỏ câu vừa ghi xong."""
+        t = str(t).strip()
+        a = getattr(self.bang_stm32, "app", None) if self._bang_stm32_dang_mo() else None
+        if getattr(a, "_log", None) is None or getattr(a, "txt_log", None) is None:
+            self._bao_cho[loai] = t
+            return
+        self._bao_cho.pop(loai, None)
+        cu = getattr(a, "last_note", "")
+        gon = lambda s: str(s or "").replace(",", ".").strip(" .")
+        if not t or (t == self._bao_cuoi and not t.startswith("Đang chạy")) or gon(t) == gon(cu):
+            return
+        self._bao_cuoi = t
+        a._log(t, "TOOL")
+        a.last_note = cu                                      # câu cuối của bảng vẫn dùng để giải thích vì sao chưa chạy
+
+    def _rt_day_bao(self) -> None:
+        """Giao diện điều khiển vừa mở: ghi các câu đang chờ."""
+        if self._bao_cho and self._bang_stm32_dang_mo():
+            cho, self._bao_cho = self._bao_cho, {}
+            for i, t in sorted(cho.items(), reverse=True):
+                if i not in self._bao_cho:
+                    self._rt_bao(i, t)
 
     def on_mo_he_so(self) -> Any:
         """Cửa sổ K, L và rung đầu ra sau LQG. Không gửi gì xuống robot."""
@@ -334,29 +322,10 @@ class TabRobotThat:
         b = ttk.Button(r, text="File cũ…", command=self.on_rt_so_sanh)
         b.pack(side=tk.LEFT, padx=(0, 6))
         self._add_tooltip(b, "Chọn 1 file: xem đồ thị rung lần đó. Chọn nhiều file: so sánh các chế độ.")
-        ttk.Button(r, text="Mở thư mục", command=lambda: self._mo_thu_muc(thu_muc)).pack(side=tk.LEFT)
-        ttk.Checkbutton(f, text="Tự mở đồ thị rung sau mỗi lần robot chạy", variable=self.var_rt_tu_ve).pack(anchor=tk.W, pady=(4, 0))
-        self._rt_ve_bang()
-
-    def _dung_nang_cao(self, cha: tk.Widget, thu_muc: Path) -> None:
-        g = ttk.Frame(cha)
-        g.pack(fill=tk.X)
-        self.btn_rt_nc = ttk.Button(g, text="▶ Nâng cao", command=self._rt_bat_tat_nang_cao)
-        self.btn_rt_nc.pack(anchor=tk.W)
-        f = self.frm_rt_nc = ttk.LabelFrame(g, text="Chỉnh tay", padding=8)
-        r2 = ttk.Frame(f)
-        r2.pack(anchor=tk.W, pady=(6, 0))
-        ttk.Button(r2, text="Đọc trạng thái STM32", command=self.on_rt_doc_trang_thai).pack(side=tk.LEFT, padx=(0, 6))
-        self.btn_rt_ghi = ttk.Button(r2, text="Bắt đầu ghi", command=self.on_rt_ghi_tay)
-        self.btn_rt_ghi.pack(side=tk.LEFT)
+        ttk.Checkbutton(r, text="Tự ghi dữ liệu mỗi lần chạy", variable=self.var_rt_tu_ghi).pack(side=tk.LEFT, padx=(8, 12))
         self._dong(f, self.var_rt_info, fg="#1F4E79")
-        ttk.Checkbutton(f, text="Tự ghi dữ liệu mỗi lần chạy", variable=self.var_rt_tu_ghi).pack(anchor=tk.W, pady=(6, 0))
         self._dong(f, self.var_bang_nguon, fg="#475569")
-
-    def _rt_bat_tat_nang_cao(self) -> None:
-        mo = not self.frm_rt_nc.winfo_manager()
-        self.frm_rt_nc.pack(fill=tk.X, pady=(4, 0)) if mo else self.frm_rt_nc.pack_forget()
-        self.btn_rt_nc.configure(text="▼ Nâng cao" if mo else "▶ Nâng cao")
+        self._rt_ve_bang()
 
     def _dong_app(self) -> None:
         if self._nap_ban:
@@ -676,7 +645,7 @@ class TabRobotThat:
             elif m == 0:
                 giam = "mốc"
             elif m == 4:                                  # góc mong muốn đã kèm phần LQR, encoder trừ góc mong muốn không còn cùng nghĩa với KHÔNG và LQR
-                giam = "bấm So sánh hai chế độ"
+                giam = "File cũ…, chọn 2 file"
             elif g is None:
                 giam = "cần Chạy thường"
             elif float(g[khoa]) <= 0:
@@ -685,14 +654,25 @@ class TabRobotThat:
                 giam = f"{100 * (1 - v / float(g[khoa])):+.1f} %"
                 if db and float(g["rung_dau_but_um"]) > 0:
                     giam += f" (đầu bút {100 * (1 - r['rung_dau_but_um'] / float(g['rung_dau_but_um'])):+.1f} %)"
-            dl = "bù đã TỰ NGẮT" if r.get("ngat") else "hệ số KHÔNG khớp" if r.get("khop_ma") is False else ("encoder dao động → Kalman tự tắt" if m == 4 else "encoder dao động → tự về LQR") if r.get("ve_lqr") else (f"mất {r['mat_mau']} mẫu" if r.get("mat_mau") else "đủ mẫu")
+            dl = "bù đã TỰ NGẮT" if r.get("ngat") else "hệ số KHÔNG khớp" if r.get("khop_ma") is False else (("LQG tự tắt ở " + ", ".join(f"K{j}" for j in r["khop_cat"]) if r.get("khop_cat") else "LQG đã tự tắt") if m == 4 else "encoder dao động → tự về LQR") if r.get("ve_lqr") else (f"mất {r['mat_mau']} mẫu" if r.get("mat_mau") else "đủ mẫu")
             self.tree_rt.insert("", tk.END, values=(ten, dv(v), giam, dl))
             self.var_rt_o[m].set("đã chạy: " + dv(v))
-        self.btn_rt_ss.configure(state="normal" if sum(k in self._rt_kq for k in ("0", "4")) >= 2 else "disabled")
 
     def _rt_xoa_bu_san(self) -> None:
         """Đổi chữ thì bỏ phần bù của chữ cũ."""
         self._bs_kh, self._bs_goc = None, None
+
+    def _rt_doi_tay(self) -> None:
+        """Bật hay tắt phần bù cánh tay lắc: bỏ lịch LQG cũ (trả bảng về lịch gốc) rồi tính lại."""
+        b = self.bang_stm32 if self._bang_stm32_dang_mo() else None
+        if self._bs_ban or (b is not None and b.dang_chay()):
+            self.var_rt_tay.set(not self.var_rt_tay.get())
+            self.var_rt_lan_chay.set("Đang tính hoặc đang chạy, chưa đổi được. Đợi xong rồi bấm lại.")
+            return
+        if b is not None and self._bs_goc is not None and getattr(b, "dang_bu_san", lambda: False)():
+            b.doi_lich(self._bs_goc)
+        self._rt_xoa_bu_san()
+        self._rt_tinh_san_lqr()
 
     def _rt_tinh_san_lqr(self) -> None:
         """Vừa đưa chữ vào: tính luôn phần LQR cả bài cho LQG. Lịch không dùng được với LQG thì thôi, lý do hiện khi bấm Chạy LQG."""
@@ -710,7 +690,10 @@ class TabRobotThat:
         from tich_hop.b_lap_lich import bu_san as bs
 
         kh = self._bs_goc = self._kh_da_dua
-        goi = bs.dau_vao(kh); self._bs_ban = True
+        ts = bs.tham_so_robot()
+        if not self.var_rt_tay.get():
+            ts["tay"] = 0.0
+        goi = bs.dau_vao(kh, ts); self._bs_ban = True
 
         def _lam() -> None:
             try:
@@ -718,8 +701,7 @@ class TabRobotThat:
             except Exception as exc:
                 self._bs_q.put((kh, exc))
         threading.Thread(target=_lam, daemon=True).start()
-        self.btn_rt_chay.configure(text="Đang tính phần bù…")
-        self.var_rt_lan_chay.set("Đang tính phần bù cho Chạy LQG (2–15 giây). Xong thì nút chạy mở lại.")
+        self.var_rt_lan_chay.set("Đang tính phần bù cho Chạy LQG (2–15 giây). Xong rồi hãy bấm CHẠY QĐ.")
 
     def _rt_nhan_bu_san(self) -> None:
         try:
@@ -728,7 +710,6 @@ class TabRobotThat:
             return
         from tich_hop.b_lap_lich import bu_san as bs
         self._bs_ban = False
-        self.btn_rt_chay.configure(text="▶ Chạy quỹ đạo")
         if kh is not self._kh_da_dua:                   # đã đổi chữ trong lúc tính: tính cho chữ mới
             self._bs_kh = None
             self._rt_tinh_san_lqr()
@@ -742,8 +723,8 @@ class TabRobotThat:
             self.var_rt_lan_chay.set(f"Không tính được phần bù cho chữ này: {exc}. Vẫn chạy thường được.")
             return
         tt = self._bs_kh.info["bu_san"]
-        self._nhat_ky(f"{time.strftime('%H:%M:%S')} Đã tính phần bù cho cả bài, lớn nhất " + ", ".join(f"K{i + 1} {x:g}" for i, x in enumerate(tt["bu_max_xung"][:5])) + " xung.")
-        self.var_rt_lan_chay.set("Đã tính xong phần bù. Chọn Chạy thường hoặc Chạy LQG rồi bấm chạy.")
+        self._nhat_ky(f"{time.strftime('%H:%M:%S')} Đã tính phần bù cho cả bài, lớn nhất " + ", ".join(f"K{i + 1} {x:g}" for i, x in enumerate(tt["bu_max_xung"][:5])) + " xung" + (f", có bù tay lắc {100 * tt['tay_lac']:.0f} %." if tt.get("tay_lac") else ", không bù tay lắc."))
+        self.var_rt_lan_chay.set("Đã tính xong phần bù. Chọn Chạy thường hoặc Chạy LQG rồi bấm CHẠY QĐ.")
 
     def _rt_xoa_ket_qua(self) -> None:
         """Đổi quỹ đạo thì bỏ kết quả cũ khỏi bảng: chỉ so sánh các lần chạy cùng một quỹ đạo (file vẫn còn)."""
@@ -751,9 +732,6 @@ class TabRobotThat:
         for v in self.var_rt_o.values():
             v.set("chưa chạy")
         self._rt_ve_bang()
-
-    def _rt_so_sanh_nhanh(self) -> Any:
-        return self.on_rt_so_sanh([self._rt_kq[k]["file"] for k in ("0", "4") if k in self._rt_kq])
 
     @staticmethod
     def _rt_co_lqg(paths: Any) -> bool:
@@ -783,7 +761,6 @@ class TabRobotThat:
         if self._ss_ban:
             raise RuntimeError("Đang so sánh, đợi xong rồi bấm lại.")
         self._ss_ban = True
-        self.btn_rt_ss.configure(text="Đang so sánh…")
         co = 0x08000000 | 0x00004000 if sys.platform == "win32" else 0
 
         def _lam() -> None:
@@ -802,7 +779,6 @@ class TabRobotThat:
         except queue.Empty:
             return
         self._ss_ban = False
-        self.btn_rt_ss.configure(text="So sánh hai chế độ")
         if not dat:
             self._show_error("Chưa so sánh được", RuntimeError(chu))
             return
@@ -887,7 +863,6 @@ class TabRobotThat:
             self._show_error("Chưa xuất được hồ sơ", exc)
             return False
         self._rt_ho_so_ban = True
-        self.btn_rt_ho_so.configure(text="Đang xuất…", state="disabled")
         q: "queue.Queue[dict]" = queue.Queue()
 
         def _doc() -> None:
@@ -918,7 +893,6 @@ class TabRobotThat:
                 self.var_rt_lan_chay.set("Xuất hồ sơ: " + d["buoc"])
                 continue
             self._rt_ho_so_ban = False
-            self.btn_rt_ho_so.configure(text="Xuất hồ sơ", state="normal")
             if "loi" in d:
                 self.var_rt_lan_chay.set("Chưa xuất được hồ sơ.")
                 self._show_error("Chưa xuất được hồ sơ", RuntimeError(d["loi"]))
@@ -941,22 +915,7 @@ class TabRobotThat:
         b = self.bang_stm32 if self._bang_stm32_dang_mo() else None
         noi = b is not None and b.dang_ket_noi()
         chay = b is not None and b.dang_chay()
-        k = getattr(b, "kenh", None) if b is not None else None
-        ma_fw = getattr(k, "ma_fw", None) if k is not None else None
-        anh = (self._nap_bo_mach or {}).get("anh") or {}
-        fw_ok = anh.get("trung") or (ma_fw is not None and ma_fw == self._ma_tool)
-        fw_sai = self._nap_xong_lan_cuoi == "loi" or (ma_fw is not None and ma_fw != self._ma_tool)
         n_diem = b.so_diem() if b is not None else 0               # C54: trước đây đọc biến của bảng cũ, giao diện gọn luôn ra 0 nên nút chạy bị khóa
-        mau = [
-            DO if fw_sai else XANH if fw_ok else VANG if self._nap_ban else XAM,
-            XANH if noi else VANG if b is not None else XAM,
-            XANH if n_diem else VANG if self.quy_dao is not None else XAM,
-            VANG if chay else XANH if len(self._rt_kq) >= 2 else XAM,
-            XANH if len(self._rt_kq) >= 2 and "0" in self._rt_kq else XAM,
-        ]
-        for d, c in zip(self._rt_den, mau):
-            if str(d.cget("fg")) != c:
-                d.configure(fg=c)
         tt = "disabled" if chay else "normal"                  # C42: tính toán nặng làm khựng luồng COM
         if str(self.notebook.tab(self.tab_ghep, "state")) != tt:
             self.notebook.tab(self.tab_ghep, state=tt)
@@ -972,9 +931,6 @@ class TabRobotThat:
                 "Chưa đưa được vào giao diện: sang tab Ghép chữ bấm tạo lại chữ rồi quay lại đây.")
             if self.var_rt_qd.get() != t:
                 self.var_rt_qd.set(t)
-        chay_duoc = "normal" if (noi and b.stm32_tra_loi() and n_diem and not chay and k is not None and not self._nap_hong and not self._bs_ban) else "disabled"
-        if str(self.btn_rt_chay.cget("state")) != chay_duoc:
-            self.btn_rt_chay.configure(state=chay_duoc)
         viec = ("lần nạp vừa rồi HỎNG, chip chưa có chương trình đúng. Đừng bật ON; mở 'Nạp firmware, chi tiết' và nạp lại." if self._nap_hong else
                 b.viec_tiep_theo() if b is not None else "chưa mở được giao diện điều khiển, xem trang chi tiết.") or (
             "" if n_diem else "sang tab Ghép chữ tạo chữ rồi quay lại đây, chữ tự vào giao diện.")
@@ -983,7 +939,8 @@ class TabRobotThat:
             if self.var_rt_lan_chay.get() != t:
                 self.var_rt_lan_chay.set(t)
         elif self.var_rt_lan_chay.get().startswith(("Chưa chạy được", "Bước tiếp:")):
-            self.var_rt_lan_chay.set("Sẵn sàng. Chọn Chạy thường hoặc Chạy LQG rồi bấm chạy.")
+            self.var_rt_lan_chay.set("Sẵn sàng. Chọn Chạy thường hoặc Chạy LQG rồi bấm CHẠY QĐ.")
+        self._rt_day_bao()
         ten = {0: "Chạy thường", 4: "Chạy LQG"}[self.var_rt_cd.get()] if noi else ""
         t = f"Robot thật: {'ĐANG CHẠY' if chay else 'đã kết nối'} ({ten})" if noi else "Robot thật: chưa kết nối"
         if self.var_banner_mode.get() != t:

@@ -769,13 +769,13 @@ def kiem_tra_bang_thong_va_hang_doi_16(
 
 
 def kiem_tra_quy_dao(qd: QuyDao, **kw: Any) -> KeHoachChay:
-    """Lập và kiểm lịch chạy (tham số: xem _kiem_tra_quy_dao). Khi app bật "tự động 10–15 giây mỗi chữ" thì lịch êm được dò tốc độ viết theo thời gian,
+    """Lập và kiểm lịch chạy (tham số: xem _kiem_tra_quy_dao). Khi app bật tự chọn tốc độ thì tốc độ viết tính theo mức đang chọn và theo v/s, v/s² (thoi_gian_chu.py),
     ở đúng cỡ chữ đang lập; nằm ở đây để robot, Excel, LQG và hồ sơ luôn dùng cùng một lịch."""
     from . import thoi_gian_chu as tg
 
     chuoi = qd.meta.get("chuoi") if isinstance(qd.meta, dict) else None
     if tg.TU_DONG[0] and chuoi and kw.get("che_do_lap_lich", "em_hon") == "em_hon" and kw.get("part_index") is None:
-        return tg.lap(lambda: _kiem_tra_quy_dao(qd, **kw), str(chuoi))
+        return tg.lap(lambda: _kiem_tra_quy_dao(qd, **kw), str(chuoi), kw.get("v_max_rps"), kw.get("a_max_rps2"))
     return _kiem_tra_quy_dao(qd, **kw)
 
 

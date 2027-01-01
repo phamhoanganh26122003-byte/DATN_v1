@@ -8,7 +8,7 @@ RA    08_goc_but.csv    net, s_mm (quãng đường từ đầu nét), x_mm, y_m
 
   1. Ghép từng khung hình lúc bút chạm giấy với một điểm trên nét, chỉ tiến không lùi (quy hoạch động), để chỗ nét cắt nhau không lấy nhầm góc.
   2. Tìm đường góc trơn nhất gần với góc đo; dao động ngắn hơn BUOC_SONG_MM bị san phẳng, quãng nhấc bút giữa hai nét cũng tính là đường đi.
-  3. Không đổi quá XOAY_TOI_DA độ mỗi mm kéo; nghiêng không quá 45 độ. Bỏ phần tay xoắn bút quanh thân."""
+  3. Không đổi quá XOAY_TOI_DA (chữ E: XOAY_RIENG) độ mỗi mm kéo; nghiêng không quá 45 độ. Bỏ phần tay xoắn bút quanh thân."""
 from pathlib import Path
 import numpy as np
 from scipy.sparse import diags
@@ -17,6 +17,7 @@ from ma_nguon.dung_chung.chung import NGHIENG_TOI_DA_DO, R_sang_rpy, can, doc_cs
 from ma_nguon.giai_doan_3_don_gian.b07_don_gian_net import gia_tri
 
 XOAY_TOI_DA = 0.5           # độ / mm ở cỡ chữ 40 mm
+XOAY_RIENG = {"E": 0.9}     # chữ E: tay xoay nhanh ở đuôi chữ, 0,5 thì góc lệch video trung bình 5,1 độ, 0,9 còn 2,8 (tool cho tới 1,0)
 BUOC_SONG_MM = 60.0
 KHONG_MM = 12.0             # quãng thêm cho lúc nhấc lên, hạ xuống giữa hai nét
 DAU_NHO_MM = 45.0           # cả chữ ngắn hơn chừng này (5 dấu thanh) thì giữ một góc cố định
@@ -49,7 +50,7 @@ def chay(d: Path, chu: str = "") -> dict:
     f1, f2 = can(d, "05_but_tren_giay.csv", "07_net_don_gian.json"); B, N = doc_csv(f1), doc_json(f2)
     c = (B["cham_giay"] > .5) & np.isfinite(B["muc_x_mm"]); net = [gia_tri(n) for n in N["net"]]
     # lưới chung cho cả chữ: các nét nối tiếp, giữa hai nét là quãng nhấc bút
-    s0, dau, P = 0.0, [], []
+    s0, dau, P = 0.0, [], []; xoay = XOAY_RIENG.get(chu.strip().upper(), XOAY_TOI_DA)
     for i, (s, Q) in enumerate(net):
         if i:
             s0 += KHONG_MM + float(np.linalg.norm(Q[0] - net[i - 1][1][-1]))
@@ -64,7 +65,7 @@ def chay(d: Path, chu: str = "") -> dict:
         w = np.minimum(W, 3.0)
         for _ in range(30):
             Y = duong_goc(g, U, w, L) if L < 1e4 else np.repeat((W[:, None] * U).sum(0)[None] / W.sum(), len(g), 0)
-            if np.linalg.norm(np.diff(Y, axis=0), axis=1).max() <= XOAY_TOI_DA * h:
+            if np.linalg.norm(np.diff(Y, axis=0), axis=1).max() <= xoay * h:
                 break
             L *= 1.12
     else:

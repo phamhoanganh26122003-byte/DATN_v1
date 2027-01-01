@@ -21,7 +21,8 @@
     "khoang_cach_duoi_u": 0.25,
     "dau_nang_max_u": 0.22
   },
-  "do_dam_net": {"bat": true, "be_rong_u": 0.14},
+  "do_dam_net": {"bat": true, "theo_xu_ly_anh": true, "be_rong_u": 0.14, "be_rong_u_rieng": {"O": 0.103, "Ô": 0.103, "Ơ": 0.103, "E": 0.108, "Ê": 0.101}},
+  "ngoi_that": {"bat": true, "he_so": 7.56, "mu": 0.49, "bu_z_mm": 0.49, "rong_min_mm": 3.5, "keo_le": 1.03, "long_mm": 34.0, "bu_keo_le": 0.0, "an_min_mm": 0.5},
   "loc_quy_dao": {"bat": true, "cua_so_ms": [109, 84], "phat_som_ms": [15, 0, 0, 0, 0, 16]},
   "duong_lien_mach": {"bat": true, "cham_doi_chieu": true, "chay_em": {"v_viet_mm_s": 15}, "v_viet_mm_s": 20, "v_nhac_mm_s": 60, "cao_nhac_mm": 12},
   "nhom_ky_tu": {
@@ -32,7 +33,7 @@
     "E":  {"y_bot_u": 0.0,  "y_top_u": 1.0,  "tong_cao_u": 1.0,  "nhom": "1u"},
     "Ê":  {"y_bot_u": 0.0,  "y_top_u": 1.0,  "tong_cao_u": 1.0,  "nhom": "1u", "co_dau_phu": true},
     "I":  {"y_bot_u": 0.0,  "y_top_u": 1.0,  "tong_cao_u": 1.0,  "nhom": "1u", "co_dau_phu": true},
-    "M":  {"y_bot_u": 0.0,  "y_top_u": 1.0,  "tong_cao_u": 1.0,  "nhom": "1u"},
+    "M":  {"y_bot_u": 0.0,  "y_top_u": 1.0,  "tong_cao_u": 1.0,  "nhom": "1u_duoi"},
     "N":  {"y_bot_u": 0.0,  "y_top_u": 1.0,  "tong_cao_u": 1.0,  "nhom": "1u"},
     "O":  {"y_bot_u": 0.0,  "y_top_u": 1.0,  "tong_cao_u": 1.0,  "nhom": "1u"},
     "Ô":  {"y_bot_u": 0.0,  "y_top_u": 1.0,  "tong_cao_u": 1.0,  "nhom": "1u", "co_dau_phu": true},

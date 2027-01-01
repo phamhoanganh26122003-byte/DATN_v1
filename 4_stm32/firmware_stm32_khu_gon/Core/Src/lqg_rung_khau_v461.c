@@ -99,7 +99,6 @@ static struct {
     float hp[6][2], R[15], r[5], t[4], le, v, g, du, u[32]; int32_t x[32]; uint32_t k; int32_t h, nen;
 } g5;
 
-void lqgrk_gon_quen(void) { memset(&lqgrk_gon, 0, sizeof(lqgrk_gon)); memset(&g1, 0, sizeof(g1)); memset(&g5, 0, sizeof(g5)); }
 
 void lqgrk_dat_vi_tri(const int32_t xung[6]) { for (int i = 0; i < 6; i++) lqgrk_gon.x[i] = xung[i]; }
 
@@ -228,6 +227,88 @@ static float g1_giai(int i, float t[3])
     return g1.yy[i] - y0 * y0 - y1 * y1 - y2 * y2;
 }
 
+/* ===== C109 (30/12/2026): khu gon KHOP 1 theo dung driver cua robot that =====
+ * Log robot 28-30/12 (chay nhanh, xung bu lon) cho thay driver khop 1 lam muot lenh bang TRUNG BINH TRUOT 40 ms, khong phai bo loc bac hai 80 rad/s nhu g1 o tren gia dinh.
+ * Hai mo hinh giong nhau o duoi 10 Hz, nen log viet cham truoc day khong phan biet duoc. Trung binh truot co H(f) = sinc(40 ms * f): cham deu 20 ms moi tan so, va H = 0 o 25 Hz.
+ *   Hoc: encoder tru (trung binh 40 xung lenh gan nhat, ke ca xung bu), hoi quy theo gon chu ky 40, 20, 80 xung tai goc that cua dong co.
+ *   Bu:  u = -gon/H(f), f = toc do / chu ky. Khong phai doan truoc: goc dong co sau 20 ms nua chinh la vi tri lenh bay gio.
+ *   Tren 18 Hz giam dan, tren 23 Hz thoi bu: driver khong cho xung bu di qua, co bu chi them rung.
+ * Dat G1_DRIVER_40MS 0 roi bien dich lai la ve cach cu. */
+#ifndef G1_DRIVER_40MS
+#define G1_DRIVER_40MS 1
+#endif
+#define M1_L 40u                        /* ms */
+#define M1_LV 64u
+#define M1_N 7                          /* cos, sin 40; van toc; cos, sin 20; cos, sin 80 */
+static const float M1_LAM[M1_N] = {1.44f, 1.44f, .0056f, 4.f, 4.f, 4.f, 4.f}, M1_TRAN[M1_N] = {1.4f, 1.4f, 5.f, .6f, .6f, .3f, .3f};       /* bien do lon nhat duoc hoc (xung) */
+static const float M1_F0 = 18.f, M1_F1 = 23.f, M1_HOC = .012f, M1_QUEN = .99998f, M1_UMAX = 6.f;
+static struct { float hp[M1_N + 1][2], R[28], r[M1_N], t[M1_N], le, v, g, du, y0; int32_t w[M1_LV], x[M1_LV], h, nen; uint32_t k; } m1;
+
+static int giai7(const float *R, const float *r, float *t)      /* nhu giai_n, 7 an */
+{
+    float L[28], y[M1_N]; int c = 0, ok = 1;
+    for (int i = 0; i < M1_N; i++) {
+        const int hi = i * (i + 1) / 2; float b = r[i];
+        for (int j = 0; j <= i; j++, c++) { const int hj = j * (j + 1) / 2; float a = R[c] + (i == j ? M1_LAM[i] : 0.f); for (int l = 0; l < j; l++) a -= L[hi + l] * L[hj + l]; L[c] = i == j ? sqrtf(a) : a / L[hj + j]; }
+        for (int l = 0; l < i; l++) b -= L[hi + l] * y[l];
+        y[i] = b / L[hi + i];
+    }
+    for (int i = M1_N - 1; i >= 0; i--) { float b = y[i]; for (int l = i + 1; l < M1_N; l++) b -= L[l * (l + 1) / 2 + i] * t[l]; t[i] = b / L[i * (i + 1) / 2 + i]; if (!(t[i] == t[i])) ok = 0; }
+    return ok;
+}
+
+/* C114 (31/12): H = sinc(40 ms * f) doi dau sau 25 Hz va bang -0,10 .. -0,22 o 28 .. 45 Hz, nen o do van bu duoc: phai phat nguoc dau va lon hon.
+ * C115: TAT (hang so cuoi = 0). Log C114 13:03 dai 28..45 Hz khong giam (0,40 xung so voi 0,25..0,36 khi tat).
+ * Chi bu 60 % vi cua so 40 ms do sai 2-3 ms la H lech nhieu; lon nhat 6 lan. Hang so 5 = 0 la bo, ve nhu C113. */
+static const float M1_CAO[6] = {28.f, 31.f, 40.f, 45.f, .6f, 0.f};      /* Hz: bat dau, du, het du, thoi; phan bu; do phong lon nhat */
+/* 1/H o tan so f (Hz), giam ve 0 tu M1_F0 toi M1_F1; bu lai mot phan trong khoang M1_CAO */
+static float m1_nghich(float f)
+{
+    if (f >= M1_F1) {
+        if (f <= M1_CAO[0] || f >= M1_CAO[3]) return 0.f;
+        const float q = 3.14159265f * f * 1e-3f * (float)M1_L, n = f < M1_CAO[1] ? (f - M1_CAO[0]) / (M1_CAO[1] - M1_CAO[0]) : (f > M1_CAO[2] ? (M1_CAO[3] - f) / (M1_CAO[3] - M1_CAO[2]) : 1.f), z = M1_CAO[4] * n * q / sinf(q);
+        return z < -M1_CAO[5] ? -M1_CAO[5] : z;
+    }
+    const float p = 3.14159265f * f * 1e-3f * (float)M1_L, m = f <= M1_F0 ? 1.f : (M1_F1 - f) / (M1_F1 - M1_F0);
+    return p < 0.01f ? m : m * p / sinf(p);
+}
+
+static int32_t m1_buoc(const lqgrk_state_t *st, float e)
+{
+    const int32_t X = lqgrk_gon.x[0]; const uint32_t k = m1.k; int32_t S = 0; float c, s, c2, s2;
+    if (k == 0u) { for (uint32_t i = 0; i < M1_LV; i++) m1.w[i] = m1.x[i] = X; memset(m1.hp, 0, sizeof(m1.hp)); m1.y0 = m1.le = m1.v = m1.g = m1.du = 0.f; m1.h = m1.nen = 0; }
+    const int32_t dx = X - m1.x[(k + M1_LV - 1u) % M1_LV]; m1.x[k % M1_LV] = X;
+    phan_le(&m1.le, &m1.v, &m1.g, dx);
+    for (uint32_t i = 1u; i <= M1_L; i++) S += m1.w[(k + M1_LV - i) % M1_LV] - X;
+    const float y = (float)S / (float)M1_L, th = (float)(X % 80) + e;                               /* y: goc dong co theo mo hinh, tinh tu X */
+    if (e == e && fabsf(e) < 2000.f) {                                                             /* hoc */
+        g1_cs(th, &c, &s); g1_cs(.5f * th, &c2, &s2);
+        float q[M1_N + 1] = {c, s, y + (float)dx - m1.y0, c * c - s * s, 2.f * c * s, c2, s2, e - y}; int tot = 1;
+        for (int m = 0; m <= M1_N; m++) { float *h = m1.hp[m]; const float x = q[m], o = G1_HP[0] * x + h[0]; h[0] = -2.f * G1_HP[0] * x - G1_HP[1] * o + h[1]; h[1] = G1_HP[0] * x - G1_HP[2] * o; q[m] = o; if (!(o == o)) tot = 0; }
+        if (!tot) memset(m1.hp, 0, sizeof(m1.hp));
+        else if (k > 300u && fabsf(q[M1_N]) < 20.f) {
+            int l = 0; for (int a = 0; a < M1_N; a++) { for (int b = 0; b <= a; b++, l++) m1.R[l] = M1_QUEN * m1.R[l] + q[a] * q[b]; m1.r[a] = M1_QUEN * m1.r[a] + q[a] * q[M1_N]; }
+            if (k % 4u == 0u) {
+                float z[M1_N];
+                if (giai7(m1.R, m1.r, z)) for (int a = 0; a < M1_N; a++) { float d = z[a] - m1.t[a]; d = d > M1_HOC ? M1_HOC : (d < -M1_HOC ? -M1_HOC : d); m1.t[a] += d; if (m1.t[a] > M1_TRAN[a]) m1.t[a] = M1_TRAN[a]; else if (m1.t[a] < -M1_TRAN[a]) m1.t[a] = -M1_TRAN[a]; }
+                else { memset(m1.R, 0, sizeof(m1.R)); memset(m1.r, 0, sizeof(m1.r)); }
+            }
+        }
+    }
+    m1.y0 = y;
+    const float av = fabsf(m1.v), gt = m1.g > .05f ? .05f : (m1.g < -.05f ? -.05f : m1.g), ph = (float)(X % 80) + m1.le + (float)(M1_L * M1_L) / 24.f * gt;      /* them phan cong cua duong trong 40 ms */
+    g1_cs(ph, &c, &s); g1_cs(.5f * ph, &c2, &s2);
+    float u = -(m1_nghich(av * 25.f) * (m1.t[0] * c + m1.t[1] * s) + m1_nghich(av * 50.f) * (m1.t[3] * (c * c - s * s) + m1.t[4] * 2.f * c * s) + m1_nghich(av * 12.5f) * (m1.t[5] * c2 + m1.t[6] * s2));
+    u = u > M1_UMAX ? M1_UMAX : (u < -M1_UMAX ? -M1_UMAX : (u == u ? u : 0.f));
+    float nen = st->u[0] / LQGRK_DQ_STEP[0]; if (!(nen == nen)) nen = 0.f;
+    if (fabsf(nen - (float)m1.nen) > LQGRK_HYST) m1.nen = (int32_t)lroundf(nen);                    /* phan LQR (che do 1) tron nhu cu */
+    if (av < .02f) { m1.h = 0; m1.du = 0.f; } else som_muon(dx, m1.le, m1.v, u, &m1.h, &m1.du);
+    const int32_t gh = (int32_t)floorf(LQGRK_UMAX[0] / LQGRK_DQ_STEP[0]), tg = m1.nen + m1.h;
+    return tg > gh ? gh : (tg < -gh ? -gh : tg);
+}
+
+void lqgrk_gon_quen(void) { memset(&lqgrk_gon, 0, sizeof(lqgrk_gon)); memset(&g1, 0, sizeof(g1)); memset(&m1, 0, sizeof(m1)); memset(&g5, 0, sizeof(g5)); }
+
 static int32_t g1_buoc(const lqgrk_state_t *st, float e)
 {
     if (!g1.da_dung) { g1.da_dung = 1u; g1.mh = G1_DAU; }                       /* chua hoc gi: tin loai 1, dung voi 12 log robot that */
@@ -282,7 +363,7 @@ static int32_t g1_buoc(const lqgrk_state_t *st, float e)
 }
 
 /* Goi sau khi biet xung bu da that su dua vao bo phat. */
-static void g1_da_phat(int32_t inj) { g1.w[g1.k % G1_LV] = lqgrk_gon.x[0] + inj; g1.k++; }
+static void g1_da_phat(int32_t inj) { g1.w[g1.k % G1_LV] = m1.w[m1.k % M1_LV] = lqgrk_gon.x[0] + inj; g1.k++; m1.k++; }
 
 #define G5_TRE 2                        /* ms: gon thay o encoder sau vi tri lenh */
 static const float G5_LAM[5] = {1.f, 1.f, 1.f, 1.f, .02f};
@@ -332,11 +413,11 @@ static float kl_ma_sat(lqgrk_state_t *s, int i, uint32_t v)
     return -KL_MS_B[i] * s->ms_v[(v + LQGRK_N_VONG - LQGRK_D_REF[i]) % LQGRK_N_VONG][i];
 }
 
-/* C105: phan lech (xung) do ma sat dao chieu khop 2 ma duong lenh che do 4 DA bu san. Bo LQG phan lech phai tru phan nay, khong thi bu hai lan. Goi sau lqgrk_capnhat. */
+/* C106: phan lech (xung) do ma sat dao chieu khop 1..5 ma duong lenh che do 4 DA bu san (C105 chi khop 2). LQG phan lech phai tru phan nay, khong thi bu hai lan. Goi sau lqgrk_capnhat. */
 int32_t lqgrk_da_bu_san(const lqgrk_state_t *s, unsigned i)
 {
-    if (i != 1u || !lqgrk_duong_da_bu || s->vong == 0u) return 0;
-    const float x = -KL_MS_B[1] * s->ms_v[(s->vong - 1u + LQGRK_N_VONG - LQGRK_D_REF[1]) % LQGRK_N_VONG][1];
+    if (i >= 5u || !lqgrk_duong_da_bu || s->vong == 0u) return 0;
+    const float x = -KL_MS_B[i] * s->ms_v[(s->vong - 1u + LQGRK_N_VONG - LQGRK_D_REF[i]) % LQGRK_N_VONG][i];
     return (int32_t)(x < 0.f ? x - 0.5f : x + 0.5f);
 }
 
@@ -345,7 +426,7 @@ void lqgrk_reset(lqgrk_state_t *s)
     memset(s, 0, sizeof(*s));
     memset(lqgrk_gon.hp, 0, sizeof(lqgrk_gon.hp)); memset(lqgrk_gon.v_ud, 0, sizeof(lqgrk_gon.v_ud));   /* a, b da hoc thi giu */
     memset(lqgrk_gon.uap, 0, sizeof(lqgrk_gon.uap)); lqgrk_gon.vong = 0u;
-    g1_chay_moi();
+    g1_chay_moi(); m1.k = 0u;             /* m1: R, r, t da hoc thi giu */
 }
 
 void lqgrk_dat_tham_chieu(lqgrk_state_t *s, const float dq_ref[6])
@@ -424,7 +505,7 @@ void lqgrk_capnhat(lqgrk_state_t *s, const float yq[6], const float yw[6], const
         if (fabsf(tg - (float)s->hold[j]) > LQGRK_HYST) s->hold[j] = (int32_t)lroundf(tg);
         hold_out[j] = s->hold[j];
     }
-    if (lqgrk_bu_gon && lqgrk_gon_khop1 && (!lqgrk_hieu_chinh || lqgrk_duong_da_bu)) { hold_out[0] = g1_buoc(s, yq[0] / LQGRK_DQ_STEP[0]); hold_out[4] = g5_buoc(s, yq[4] / LQGRK_DQ_STEP[4]); }
+    if (lqgrk_bu_gon && lqgrk_gon_khop1 && (!lqgrk_hieu_chinh || lqgrk_duong_da_bu)) { hold_out[0] = G1_DRIVER_40MS ? m1_buoc(s, yq[0] / LQGRK_DQ_STEP[0]) : g1_buoc(s, yq[0] / LQGRK_DQ_STEP[0]); hold_out[4] = g5_buoc(s, yq[4] / LQGRK_DQ_STEP[4]); }
     lqgrk_gon.vong++;
 }
 

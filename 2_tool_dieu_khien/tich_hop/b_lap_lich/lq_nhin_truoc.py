@@ -30,7 +30,7 @@ THAM_SO = dict(khop="lai",             # bộ thông số khớp: "lai" (nửa s
                robot=16, robot_goc=6,                                            # số robot lệch thông số để lấy trung bình; số tổ hợp giữ lại khi rút gọn
                lam=.3, mu=.1, rho=5., rd=500., nhac_but=.1, he_gia_toc=.92, vong=6,  z_giay=0.,       # bước 1: trọng số (mu 0,02 → 0,1 ngày 26/12: rung như cũ, sai số toàn phần của đầu bút từ 228 còn 141 µm, mô phỏng 4 chữ × 4 robot); nhac_but: trọng số lúc nhấc bút; vong: số vòng gradient liên hợp
                tap=None, gon=None,                                               # riêng cho MỘT robot, do chinh_theo_log.py lập từ log: danh sách robot có thể đúng (thay cho robot, khop) và gợn động cơ đã biết
-               quan_tinh_tron=False,                                             # bước 2 có kể lực quán tính do phần tròn xung của đường phát không. Cơ học thì CÓ; mo_phong_v4 bỏ qua nên để mặc định False cho khớp bộ chấm
+               quan_tinh_tron=False,                                             # bước 2 có kể lực quán tính do phần tròn xung của đường phát không. Cơ học thì CÓ; mo_phong_v4 bỏ qua nên để mặc định False cho khớp bộ chấm (xem BAO_CAO_6.md)
                vong_tron=8, mu_tron=.05,  lech_toi_da=(1.5, 1.5, 1.5, 2., 1.5))   # bước 2: số vòng (bài dài quá 50 s thì bớt, ít nhất 7); trọng số sai số ngoài dải 5-40 Hz; nút tròn lệch tối đa (xung) so với đường chưa tròn
 BU_TOI_DA = 120.                                                                 # xung: phần bù lớn hơn mức này là có gì đó sai, bỏ
 LY_DO = {"tinh_bu": "", "lam_tron_nut": ""}                                      # lý do của lần gọi gần nhất nếu không bù được; rỗng là đã bù

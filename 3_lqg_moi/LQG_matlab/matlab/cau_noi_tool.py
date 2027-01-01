@@ -8,7 +8,7 @@ tool, vao, ra = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
 g = types.ModuleType("tich_hop"); g.__path__ = [str(tool / "tich_hop")]; sys.modules["tich_hop"] = g; sys.dont_write_bytecode = True      # chỉ nạp phần LQG, khỏi mở cả tool
 from tich_hop.b_lap_lich import lq_nhin_truoc as L  # noqa: E402
 
-f = tool / "configs" / "bu_san_robot.json"; ts = json.loads(f.read_text(encoding="utf-8-sig")) if f.is_file() else {}
+f = tool / "configs" / "bu_san_robot.json"; ts = json.loads(f.read_text(encoding="utf-8-sig")) if f.is_file() else {}; ts.pop("tay", None)      # bù cánh tay lắc là phần riêng của bu_san.py, không thuộc bước tròn xung
 X = np.loadtxt(vao, delimiter=","); t, q, qm = X[:, 0], X[:, 1:7], X[:, 7:13]; t = np.round(t, 9)
 d = L.lam_tron_nut(t, q, qm, ts)
 if L.LY_DO["lam_tron_nut"]:

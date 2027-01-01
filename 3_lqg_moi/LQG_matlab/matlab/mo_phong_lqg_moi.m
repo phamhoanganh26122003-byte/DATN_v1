@@ -2,7 +2,7 @@ function r = mo_phong_lqg_moi(p, so, L, bat)
 % Robot sat log that 24/12/2026 (khop dan hoi, tre, gon dong co, ma sat dao chieu, tron xung) + luat dieu khien chay tren STM32, buoc 1 ms.
 % Chuyen tu 3_lqg_moi/code/mo_phong_sat_log.py va 4_stm32/.../lqg_rung_khau_v461.c, lqg_phan_lech_v461.h. Khong co nhieu dong co do that.
 % L: t (nut 20 ms), q (lenh, rad, chua tron), n, vr (bang nut da tron), qm (goc MUON toi, rad), but.
-% bat: false = KHONG bu; true = LQG (duong lenh L phai da cong LQR nhin truoc; STM32 chay LQG phan lech khop 2,4 + khu gon khop 1,5; p.bo_lqg = 0: ban C104, xem stm32_lqg.m)
+% bat: false = KHONG bu; true = LQG (duong lenh L phai da cong LQR nhin truoc; STM32 chay LQG du 6 khop + khu gon khop 1,5, ban C116; p.bo_lqg = 0: xem stm32_lqg.m)
 T = L.t(end); n = round(T*1000) + 600; x = (0:n-1).'*1e-3; xc = min(x,T); trong = x < T; DQ = p.dq; off = L.n(1,:);
 % Duong phat that (da thuc bac ba STM32) va duong chua tron
 [P, V, A] = phat(L, x); pp = spline(L.t(:).', [zeros(1,6); L.q./DQ; zeros(1,6)].'); [br,co,~,~,d] = unmkpp(pp); d1 = mkpp(br,[3*co(:,1) 2*co(:,2) co(:,3)],d); d2 = mkpp(br,[6*co(:,1) 2*co(:,2)],d);
@@ -33,7 +33,7 @@ end
 % Danh gia: rung dau but 5-40 Hz so voi duong MUON di, luc but tren giay (mm)
 J = zeros(n,3,6); for j = 1:6, e = zeros(1,6); e(j) = 1e-5; J(:,:,j) = (fk(p,qmuon+e) - fk(p,qmuon-e))/2e-5*1e3; end
 E = nhan(J, off.*DQ + P.*DQ + QL - qmuon); H = loc_dai(so.SOS, E); Hk = loc_dai(so.SOS, off.*DQ + P.*DQ + QL - qmuon); r = struct('t',x,'e_mm',E,'rung_mm',H,'rung_khau',Hk,'u_buoc',XB,'enc',ENC,'but',b,'q_khau',off.*DQ + P.*DQ + QL - qmuon,'q_muon',qmuon,'q_that',off.*DQ + P.*DQ + QL,'canh',0);
-r.rung_rms = sqrt(mean(sum(H(b,:).^2,2))); r.lech_rms = sqrt(mean(sum(E(b,:).^2,2))); if bat, r.canh = st.tat; end
+r.rung_rms = sqrt(mean(sum(H(b,:).^2,2))); r.lech_rms = sqrt(mean(sum(E(b,:).^2,2))); if bat, r.canh = st.tat || st.cat; end
 end
 
 function [p, v, a] = phat(L, x)                          % vi tri (xung ke tu nut dau), van toc, gia toc cua doan bac ba STM32 phat

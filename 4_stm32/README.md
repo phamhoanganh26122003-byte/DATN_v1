@@ -1,6 +1,6 @@
 # 4. Bộ điều khiển STM32H723
 
-Firmware nhận quỹ đạo từ tool, phát xung cho 6 động cơ và bù rung theo encoder mỗi 1 ms. Bản đang dùng là **C105 (29/12/2026)**.
+Firmware nhận quỹ đạo từ tool, phát xung cho 6 động cơ và bù rung theo encoder mỗi 1 ms. Bản hiện nay là **C116 (31/12/2026)**, đi cùng tool bản 31/12.
 
 ---
 
@@ -12,7 +12,7 @@ Tool trên máy tính
    ▼
 STM32H723
    │  nội suy đa thức bậc 3 trong mỗi đoạn, phát xung 6 trục
-   │  mỗi 1 ms: đọc 6 encoder → LQG phần lệch khớp 2, 4; khử gợn khớp 1, 5 → cộng xung bù
+   │  mỗi 1 ms: đọc 6 encoder → LQG phần lệch cả 6 khớp → cộng xung bù
    │  canh rung, giới hạn xung bù, dừng khẩn
    ▼
 6 driver HBS57 → động cơ
@@ -21,8 +21,8 @@ STM32H723
 | Hạng mục | Thông số |
 | :--- | :--- |
 | Vi điều khiển | STM32H723ZGT6, vòng điều khiển 1 kHz |
-| File nạp | `ENCODER_KHU_GON.bin`, 105.280 byte, địa chỉ `0x08000000` |
-| SHA-256 | `cbd21051444a6365a37c51ed8680d4cae28aafb810f40462eb0fcb085e5a1f77` |
+| File nạp | `ENCODER_KHU_GON.bin`, 103.936 byte, địa chỉ `0x08000000` |
+| SHA-256 | `07aa7d43bd6bbdf81a3aa9e1136f75d3794b8e2a169b8aec38a70e628fe183c1` |
 | Mã hệ số | `0xDE7C2A6B` |
 | Chế độ dùng từ tool | 0: Chạy thường (không bù); 4: Chạy LQG |
 
@@ -36,6 +36,8 @@ STM32H723
 ├── firmware_stm32_khu_gon.zip   # Dự án trên, đủ file để biên dịch và nạp
 └── chay_thu_tren_may_tinh/      # Chạy thử mã C trên máy tính, không cần mạch
 ```
+
+File zip là bản C116, cùng mã với thư mục trên.
 
 **Thư mục `firmware_stm32_khu_gon` trên GitHub thiếu `main.c`, 5 file đi cùng và file nạp.** Muốn biên dịch thì giải nén file zip ngay tại `4_stm32`, chép đè lên thư mục cùng tên. Lý do: xem mục *Không kèm trong repo* ở [README gốc](../README.md). Chi tiết mã nguồn: [`firmware_stm32_khu_gon/README.md`](firmware_stm32_khu_gon/README.md).
 
@@ -86,11 +88,14 @@ Có nhiễu đo thật thì C105 kém C104 rõ hơn, xem [`3_lqg_moi/KET_QUA_MO_
 
 | Bản | Thay đổi chính |
 | :--- | :--- |
-| **C105** ( đang dùng) | Chế độ LQG chạy bộ LQG phần lệch ở khớp 2 và 4. Muốn về C104: đặt `LQG_PHAN_LECH_BAT 0` trong `Core/Inc/lenh17_config.h` rồi bấm NẠP |
+| **C116** (31/12, hiện nay) | LQG phần lệch ở cả 6 khớp; như C115, chỉ đổi K, L khớp 1 |
+| C115 (31/12) | Tính lại K, L khớp 1 có kể cánh tay lắc 3,5–6 Hz, thêm bộ chặn dải và canh lắc tự ngắt. Thay C114, bản làm khớp 1 tự lắc 4,4 Hz: đừng nạp lại C114 |
+| C107–C113 (30–31/12) | Mở LQG phần lệch ra cả 6 khớp, khử thêm gợn bước động cơ, đổi K, L theo log robot |
+| C105 (29/12) | Chế độ LQG chạy bộ LQG phần lệch ở khớp 2 và 4. Muốn về C104: đặt `LQG_PHAN_LECH_BAT 0` trong `Core/Inc/lenh17_config.h` rồi bấm NẠP |
 | C104  | Tắt bù theo encoder ở khớp 3 vì trên robot thật vòng này tự dao động khoảng 120 Hz; thêm canh rung khớp 2. Đo trên robot : rung khớp 3 trên 60 Hz còn 0,6 xung (trước 8,3 xung) |
-| 26/12 | Thêm chế độ 4 (LQG); sửa lỗi giật 25 Hz |
 
-**Lỗi giật 25 Hz đã sửa thế nào:** gói `6_stm32_khu_gon` xác định "đang chạy" bằng cờ `dma_generating`. Cờ này về 0 trong khe giữa hai đoạn quỹ đạo, mỗi 40 ms một lần. Vòng 1 ms đọc trúng khe thì coi xung bù bằng 0, tay máy giật 25 lần mỗi giây. Nay hàm `pvt_dang_phat()` tính cả đoạn còn chờ trong hàng đợi; không đổi giới hạn an toàn, luật điều khiển hay hệ số nào. Thử 38 lịch chữ × 3 pha đồng hồ, 2 136 680 vòng mỗi chế độ (trước khi thêm Kalman): số vòng tưởng robot đã nghỉ từ 17 026 còn **0**.
+
+
 
 ---
 

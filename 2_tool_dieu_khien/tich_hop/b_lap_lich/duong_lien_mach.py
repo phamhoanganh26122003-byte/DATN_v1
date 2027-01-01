@@ -6,6 +6,7 @@ Cách làm mới, dùng cho lịch "êm":
   2. Hạ, nhấc bút    vào nét và ra nét theo đúng hướng nét: vừa chạy vừa ấn dần trong DOC_MM, không đi thẳng đứng rồi mới kéo.
   3. Nhấc sang nét   một đường cong trơn trong không khí, nối đúng vị trí, hướng và độ cong hai đầu. Góc bút đổi dần theo quãng đường này.
   4. Tốc độ          trên giấy giữ V_VIET, chỗ cong hãm trước rồi tăng lại từ từ; trên không đi nhanh hơn (C80). Góc bút là hàm của quãng đường, nên bút không bao giờ dừng để xoay.
+  5. Dấu chấm        dấu nặng, chấm chữ i (31/12): hạ thẳng xuống, ấn, xoay một vòng nhỏ, nhấc thẳng lên. Đi theo cách 1, 2 thì đoạn vào nét, ra nét dài hơn cả dấu nên thành cái móc.
 Bút quay quanh ĐIỂM MỰC: đổi góc không làm nét chữ và độ ấn thay đổi. Hệ tọa độ, góc: he_truc.py (R = Rz·Ry·Rx, +Z của bút ra mũi).
 Mọi cổng kiểm an toàn phía sau (giới hạn khớp, tốc độ, gia tốc, oracle C) giữ nguyên.
 """
@@ -41,7 +42,7 @@ MAC_DINH: Dict[str, Any] = {
     "ty_le_gia_toc_home": 1.0,  # đường HOME → giấy và giấy → HOME: phần của trần gia tốc khớp được dùng
     "giu_goc": False,           # đi chậm hơn lịch thường ở đâu thì vẫn giữ đúng độ lượn góc của lịch thường ở đó, để nét chữ không đổi
 }
-# Đi chậm qua chỗ khớp 2 đến 5 đổi chiều (ma sát đảo dấu ở đó: 14 % thời gian nhưng 29 % năng lượng rung), chỗ khác giữ tốc độ cũ, lấy lại thời gian ở chỗ không viết.
+# Đi chậm qua chỗ khớp 2 đến 5 đổi chiều (ma sát đảo dấu ở đó: 14 % thời gian nhưng 29 % năng lượng rung), chỗ khác giữ tốc độ cũ, lấy lại thời gian ở chỗ không viết. Số đo: BAO_CAO_6.md.
 # Bật, tắt bằng khóa "cham_doi_chieu" trong mục "duong_lien_mach" của configs/ti_le_chu_viet.json (loc_quy_dao.py đọc cùng khóa này).
 CHAM_DOI_CHIEU: Dict[str, Any] = {"v_viet_mm_s": 23.0, "ty_le_doi_chieu": [0.0, 0.012, 0.08, 0.08, 0.12], "xung_doi_chieu": 20.0, "v_doi_chieu_min_mm_s": 6.0, "giu_goc": True,
                                   "v_nhac_mm_s": 100.0, "a_nhac_mm_s2": 200.0, "ty_le_gia_toc_khop_nhac": 0.75, "v_ve_mm_s": 150.0, "a_ve_mm_s2": 600.0, "ty_le_gia_toc_khop_ve": 0.93}
@@ -134,6 +135,19 @@ def _net_tren_giay(M: np.ndarray, z: np.ndarray, u: np.ndarray, doc: float, keo:
     return np.column_stack([g, Y])
 
 
+def _net_dau_cham(tam: np.ndarray, u: np.ndarray, u_mm: float) -> np.ndarray:
+    """Dấu chấm tròn: cùng dạng trả về với _net_tren_giay. Mực là hình tròn đường kính `dau_nang_max_u`, nét rộng `be_rong_u`, nên tâm bút đi vòng tròn bán kính bằng nửa phần chênh.
+    Nửa vòng đầu vừa ấn xuống vừa ra dần tới vòng tròn, một vòng đều, nửa vòng cuối vào lại tâm và nhấc. Ở hai đầu bút chỉ đi thẳng đứng."""
+    from ..a_ghep_chu.do_dam_net import bang_de_an
+    from ..a_ghep_chu.ti_le_chu_viet import canh_dau_nang_u, doc_cau_hinh_ti_le_chu_viet
+
+    canh, rong_u = canh_dau_nang_u(doc_cau_hinh_ti_le_chu_viet()); an, rong = bang_de_an(); w = float(np.clip(rong_u * u_mm, rong[0], rong[-1]))
+    r = max(0.5 * ((canh + rong_u) * u_mm - w), 0.3); sau = float(np.interp(w, rong, an))
+    f = np.linspace(0.0, 4 * np.pi, 801); vao = np.clip(np.minimum(f, 4 * np.pi - f) / np.pi, 0.0, 1.0); ban_kinh = r * _doc_len(vao)
+    Y = np.column_stack([tam[0] + ban_kinh * np.cos(f), tam[1] + ban_kinh * np.sin(f), -sau * np.sin(0.5 * np.pi * vao), np.repeat(u[None], len(f), 0)])
+    return np.column_stack([_dai(Y[:, :3]), Y])
+
+
 def _cau_nhac(A: np.ndarray, B: np.ndarray, ta: np.ndarray, tb: np.ndarray, cao: float, buoc: float) -> np.ndarray:
     """Đường nhấc bút từ A tới B (x, y, z) với hướng vào ta, hướng ra tb: trơn tới bậc 2 ở hai đầu, đỉnh cao `cao` trên giấy."""
     kc = float(np.linalg.norm(B[:2] - A[:2]))
@@ -160,11 +174,14 @@ def dung_duong(qd: QuyDao, cfg_giay: Optional[Dict[str, Any]] = None, tc: Option
     u, z, pd = _phang(truc), np.minimum(p[:, 2], 0.0), np.asarray(qd.but_xuong, bool)
     m = np.diff(np.r_[0, pd.astype(int), 0]); nhom = list(zip(np.flatnonzero(m == 1), np.flatnonzero(m == -1)))
     co = float(np.clip(float((qd.meta or {}).get("co_chu_mm") or 40.0) / 40.0, 0.4, 1.5))          # các quãng vào nét, ra nét tính ở cỡ chữ 40 mm
-    net: List[np.ndarray] = []
-    for a, b in nhom:
+    net: List[np.ndarray] = []; cham: List[bool] = []; ds_cham = set((qd.meta or {}).get("net_cham") or ()); u_mm = float((qd.meta or {}).get("co_chu_mm") or 40.0)
+    for k, (a, b) in enumerate(nhom):
+        if k in ds_cham:
+            net.append(_net_dau_cham(0.5 * (muc[a:b].min(0) + muc[a:b].max(0)), np.median(u[a:b], axis=0), u_mm)); cham.append(True)
+            continue
         y = _net_tren_giay(muc[a:b], z[a:b], u[a:b], float(c["doc_mm"]) * co, KEO_DAI_MM * co) if b - a > 1 else None
         if y is not None:
-            net.append(y)
+            net.append(y); cham.append(False)
     if not net:
         raise ValueError("không có nét nào trên giấy")
     cao = float(c["cao_nhac_mm"])
@@ -177,19 +194,21 @@ def dung_duong(qd: QuyDao, cfg_giay: Optional[Dict[str, Any]] = None, tc: Option
         # P đang là quỹ đạo điểm mực kéo dài + độ cao; góc đổi dần theo quãng đường
         ra.append(np.column_stack([P, u0 + f[:, None] * (u1 - u0)])); xuong.append(np.zeros(len(P), bool))
 
-    ta = huong(net[0][:, 1:3], True)
-    A0 = np.r_[net[0][0, 1:3] - 6.0 * ta, dinh]                          # điểm bắt đầu: phía sau đầu nét, trên cao
-    them_khong(_xuong_net(A0, np.r_[net[0][0, 1:3], 0.0], np.r_[ta, 0.0]), net[0][0, 4:6], net[0][0, 4:6])
+    vao = lambda i: np.array([0.0, 0.0, -1.0]) if cham[i] else np.r_[huong(net[i][:, 1:3], True), 0.0]       # hướng đi lúc chạm giấy và lúc rời giấy
+    roi = lambda i: np.array([0.0, 0.0, 1.0]) if cham[i] else np.r_[huong(net[i][:, 1:3], False), 0.0]
+    ta = vao(0)
+    A0 = np.r_[net[0][0, 1:3] - 6.0 * ta[:2], dinh]                      # điểm bắt đầu: phía sau đầu nét, trên cao
+    them_khong(_xuong_net(A0, np.r_[net[0][0, 1:3], 0.0], ta), net[0][0, 4:6], net[0][0, 4:6])
     for i, y in enumerate(net):
         Q = np.column_stack([y[:, 1:4], y[:, 4:6]])
         ra.append(Q); xuong.append(np.ones(len(Q), bool))
-        t1 = huong(y[:, 1:3], False)
+        t1 = roi(i)
         if i + 1 < len(net):
-            w = net[i + 1]; t0 = huong(w[:, 1:3], True)
-            them_khong(_cau_nhac(np.r_[y[-1, 1:3], 0.0], np.r_[w[0, 1:3], 0.0], np.r_[t1, 0.0], np.r_[t0, 0.0], cao, BUOC_MM), y[-1, 4:6], w[0, 4:6])
+            w = net[i + 1]; t0 = vao(i + 1)
+            them_khong(_cau_nhac(np.r_[y[-1, 1:3], 0.0], np.r_[w[0, 1:3], 0.0], t1, t0, cao, BUOC_MM), y[-1, 4:6], w[0, 4:6])
         else:
-            B0 = np.r_[y[-1, 1:3] + 6.0 * t1, dinh]
-            them_khong(_xuong_net(B0, np.r_[y[-1, 1:3], 0.0], np.r_[-t1, 0.0])[::-1], y[-1, 4:6], y[-1, 4:6])
+            B0 = np.r_[y[-1, 1:3] + 6.0 * t1[:2], dinh]
+            them_khong(_xuong_net(B0, np.r_[y[-1, 1:3], 0.0], -t1)[::-1], y[-1, 4:6], y[-1, 4:6])
     X = np.vstack([ra[0]] + [k[1:] for k in ra[1:]]); tren = np.concatenate([xuong[0]] + [k[1:] for k in xuong[1:]])
     # lấy mẫu lại đều theo quãng đường của mũi bút
     tip, _ = _dat_goc(X[:, :2], X[:, 2], X[:, 3:5])

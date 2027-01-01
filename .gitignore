@@ -1,5 +1,5 @@
 # môi trường Python và file tạm
-.venv/
+.venv
 __pycache__/
 *.pyc
 .pytest_cache/

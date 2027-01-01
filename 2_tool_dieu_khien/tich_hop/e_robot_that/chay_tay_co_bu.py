@@ -105,7 +105,7 @@ def tra_che_do(ud: Any) -> bool:
         cu = (0, 0)
     r = _gui_thang(k, *cu)
     if r["kq"] != "ack":
-        ud._rt_mode_da_gui, ud._rt_ap_da_gui = None, 0; ud.var_rt_info.set("Chạy tay xong nhưng STM32 chưa nhận lệnh đổi chế độ. Bấm Chạy quỹ đạo thì tool gửi lại."); return True
+        ud._rt_mode_da_gui, ud._rt_ap_da_gui = None, 0; ud.var_rt_info.set("Chạy tay xong nhưng STM32 chưa nhận lệnh đổi chế độ. Bấm CHẠY QĐ thì tool gửi lại."); return True
     ud._rt_mode_da_gui, ud._rt_ap_da_gui = cu
     if ngat:
         ud.var_rt_lan_chay.set("STM32 đã tự ngắt bù khi chạy tay. Kiểm encoder và SÉT GỐC lại trước khi chạy tiếp.")
@@ -210,6 +210,6 @@ def doi_che_do(ud: Any) -> None:
     if m == 0 and b is not None and b.dang_ket_noi() and ud._rt_ap_da_gui:
         r = _gui_thang(b.kenh, 0, 0)
         if r["kq"] != "ack":
-            raise RuntimeError(f"STM32 chưa nhận lệnh tắt bù ({r['kq']}, {r['ly_do']}). Bấm Chạy quỹ đạo thì tool gửi lại.")
+            raise RuntimeError(f"STM32 chưa nhận lệnh tắt bù ({r['kq']}, {r['ly_do']}). Bấm CHẠY QĐ thì tool gửi lại.")
         ud._rt_mode_da_gui, ud._rt_ap_da_gui = 0, 0
     ud.var_rt_lan_chay.set("Đang chọn Chạy LQG: quỹ đạo và chạy tay đều có bù." if m else "Đang chọn Chạy thường: không bù.")

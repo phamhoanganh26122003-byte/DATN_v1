@@ -62,7 +62,7 @@ def do_lech_duong(q_lich_deg, pd_lich, qd, *, chen_giua: int = 1, dung_sai_giao_
         if theo_thu_tu:
             hien = 0
             for n, i in enumerate(idx_pd):
-                a0, a1 = max(0, hien - 8), min(len(A), hien + 40)
+                a0, a1 = max(0, hien - 8), min(len(A), hien + 15)      # 15 đoạn 0,4 mm = 6 mm, quá đủ cho 10 ms; nhìn xa hơn thì dấu chấm đi hai vòng tròn bị so nhầm vòng
                 rel = p[i] - A[a0:a1]
                 ff = np.clip(np.einsum("sj,sj->s", rel, D[a0:a1]) / L2[a0:a1], 0.0, 1.0)
                 dd = np.linalg.norm(ff[:, None] * D[a0:a1] - rel, axis=1)

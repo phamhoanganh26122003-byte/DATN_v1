@@ -1,4 +1,4 @@
-"""Tool robot viết chữ: tab Ghép chữ và tab Điều khiển robot.
+"""Tool robot viết chữ: tab Ghép chữ, tab Điều khiển robot và tab Điều khiển LQR.
 
 Đặc điểm bắt buộc:
 - Không đọc/ghi Excel trong luồng ghép chữ -> kiểm tra khả thi -> đóng gói PVT Q46 / MOVE (chỉ xuất Excel khi người dùng bấm 'Xuất Excel...').
@@ -6,7 +6,7 @@
 - Nguồn động học mặc định: DATN v461 (DH a2=330, d1=134, d4=373, d6=258 mm; q2 in [30, 130]°; 4000 xung/vòng; PVT Q46 + MOVE an toàn; QUEUE_CAP=64; giữ tùy chọn datn_v1 cũ để đối chiếu).
 - Giới hạn v/s, v/s² và trần an toàn theo động cơ NEMA23 45V từng khớp của nguon_v461 (4,5..13,9 vòng/s; 4..30 vòng/s²).
 - Tab Ghép chữ chỉ ghép và xem chữ. Tab Điều khiển robot tự lập lịch, kiểm và chạy, lấy v/s, v/s², Lót đế ở khung THÔNG SỐ của chính tab đó.
-- K (LQR), L (Kalman) chỉnh ở cửa sổ K, L (tich_hop/e_robot_that/cua_so_he_so.py), đúng bộ đang nằm trong mã STM32.
+- K (LQR), L (Kalman) chỉnh ở cửa sổ K, L (tich_hop/e_robot_that/cua_so_kl.py), đúng bộ đang nằm trong mã STM32.
 - KHÔNG dùng IMU, chỉ dùng encoder ở động cơ.
 """
 from __future__ import annotations
@@ -144,7 +144,7 @@ class _ToolTip:
 
 
 class AppTichHop(TabRobotThat):
-    """Cửa sổ chính, hai tab: Ghép chữ và Điều khiển robot."""
+    """Cửa sổ chính, ba tab: Ghép chữ, Điều khiển robot và Điều khiển LQR."""
 
     NGUON_V461_LABEL = "DATN v461 mới nhất (d6=258, 4000 ppr — mặc định)"
     NGUON_DATN_V1_LABEL = "DATN_v1 cũ (d6=136, 400 ppr — đối chiếu)"
@@ -155,7 +155,7 @@ class AppTichHop(TabRobotThat):
     def __init__(self, root: Optional[tk.Tk] = None, *, raise_errors: bool = False) -> None:
         self.root = root or tk.Tk()
         self._raise_errors: bool = bool(raise_errors)
-        self.root.title("Robot viết chữ: ghép chữ, điều khiển robot")
+        self.root.title("Robot viết chữ: ghép chữ, điều khiển robot. Bản C116, 31/12/2026: LQG 6 khớp, viết 5–8 giây")
         self.root.geometry("1420x900")
         self.root.minsize(1180, 760)
 
@@ -247,7 +247,6 @@ class AppTichHop(TabRobotThat):
         menu_help.add_command(label="Hướng dẫn nhanh", command=self.on_mo_huong_dan_nhanh)
         menu_help.add_command(label="Mở thư mục kết quả", command=self.on_mo_thu_muc_ket_qua)
         menubar.add_cascade(label="Trợ giúp", menu=menu_help)
-        menubar.add_command(label="K, L và rung", command=self.on_mo_he_so)
         self.root.config(menu=menubar)
         self._menubar = menubar
         self._menu_help = menu_help
@@ -279,12 +278,17 @@ class AppTichHop(TabRobotThat):
 
         self.tab_ghep = ttk.Frame(self.notebook, padding=6)
         self.tab_bang_stm32 = ttk.Frame(self.notebook, padding=8)
+        self.tab_lqr = ttk.Frame(self.notebook)
 
         self.notebook.add(self.tab_ghep, text="1. Ghép chữ")
         self.notebook.add(self.tab_bang_stm32, text="2. Điều khiển robot")
+        self.notebook.add(self.tab_lqr, text="3. Điều khiển LQR")
 
         self._build_tab_ghep_chu()
         self._build_tab_bang_stm32()
+        from tich_hop.e_robot_that.giao_dien_lqr import TrangLQR
+
+        self.trang_lqr = TrangLQR(self, self.tab_lqr)
 
     # ------------------------------------------------------------------
     # Tab Điều khiển robot (màn hình ở tich_hop/e_robot_that/tab_robot_that.py; phần gửi lệnh/ghi dữ liệu ở đây)
@@ -361,7 +365,7 @@ class AppTichHop(TabRobotThat):
         finally:
             self._rt_dang_goi = False
         ten = {0: "Chạy thường, không bù", 4: "Chạy LQG, có bù"}[mode]
-        self.var_rt_lan_chay.set(f"Đang chạy: {ten}. Xem nhật ký bảng nếu robot không chạy (phanh/kích hoạt/gốc).")
+        self.var_rt_lan_chay.set(f"Đang chạy: {ten}. Xem ô THÔNG BÁO nếu robot không chạy (phanh/kích hoạt/gốc).")
         return True
 
     def _rt_chon_lich(self, mode: int) -> bool:
@@ -400,7 +404,7 @@ class AppTichHop(TabRobotThat):
         return True
 
     def _rt_khop_lich_voi_che_do(self) -> bool:
-        """Nút CHẠY QĐ của bảng chạy theo chế độ đang chọn, giống hệt nút Chạy quỹ đạo. Lịch phải đi đúng cặp với chế độ trên STM32: LQG có phần bù, còn lại là lịch gốc.
+        """Nút CHẠY QĐ của bảng chạy theo chế độ đang chọn, bảng gọi vào đây trước khi chạy. Lịch phải đi đúng cặp với chế độ trên STM32: LQG có phần bù, còn lại là lịch gốc.
         Lệch nhau thì đổi lịch cho khớp (nếu không sẽ bù hai lần hoặc thiếu phần LQR); chưa đổi được thì không chạy."""
         if not self._rt_dang_goi:
             self.on_rt_chay()
@@ -433,7 +437,7 @@ class AppTichHop(TabRobotThat):
                 return False
             if not b.dat_lai_goc(q):
                 raise RuntimeError("Bảng chưa cho đặt góc: bấm Kích hoạt (phanh, driver, ON) trước. Lý do cụ thể ở nhật ký của bảng.")
-            self.var_rt_lan_chay.set("Đã gửi góc cũ xuống STM32. Xem nhật ký bảng báo đã đặt gốc rồi mới chạy.")
+            self.var_rt_lan_chay.set("Đã gửi góc cũ xuống STM32. Xem ô THÔNG BÁO báo đã đặt gốc rồi mới chạy.")
             return True
         except Exception as exc:
             self._show_error("Chưa lấy lại được góc", exc)
@@ -484,40 +488,9 @@ class AppTichHop(TabRobotThat):
             self._show_error("Lỗi gửi chế độ LQR/LQG", exc)
             return None
 
-    def on_rt_doc_trang_thai(self) -> Optional[Dict[str, Any]]:
-        try:
-            k = self._rt_kenh()
-            st = k.doc_trang_thai()
-            if st is None:
-                raise RuntimeError("STM32 không trả lời: firmware chưa có LQR/LQG hoặc mất liên lạc.")
-            self.var_rt_info.set(
-                f"STM32: chế độ {CHE_DO_RT.get(st['mode'], st['mode'])}, bù xung thật {'BẬT' if st['apply'] else 'TẮT'}, "
-                f"tính LQG lâu nhất {st['max_us']:.1f} µs/1000 µs, {'cho phép bù' if st.get('image_b') else 'firmware cũ không cho bù'}, "
-                f"tự ngắt vì an toàn: {'CÓ' if st.get('closed_loop_tripped') else 'không'}, xung bù đang giữ {st['hold']}"
-            )
-            return st
-        except Exception as exc:
-            self._show_error("Lỗi đọc trạng thái 0x96", exc)
-            return None
-
     def _rt_nhan_che_do(self) -> str:
         m = self._rt_mode_da_gui
         return {0: "KHONG", 1: "LQR", 3: "LQG_CU", 4: "LQG"}.get(m, "chua_gui") if m is not None else "chua_gui"
-
-    def on_rt_ghi_tay(self) -> None:
-        try:
-            k = self._rt_kenh()
-            if k.dang_ghi:
-                p = k.dung_ghi()
-                self.btn_rt_ghi.configure(text="Bắt đầu ghi")
-                if p is not None:
-                    self._rt_xong_mot_lan(Path(p))
-            else:
-                p = k.bat_dau_ghi(nhan=self._rt_nhan_che_do(), meta=self._rt_meta())
-                self.btn_rt_ghi.configure(text="Dừng ghi")
-                self.var_rt_info.set(f"Đang ghi: {p}")
-        except Exception as exc:
-            self._show_error("Lỗi ghi dữ liệu robot", exc)
 
     def _rt_chay_tay(self) -> bool:
         f = getattr(self.bang_stm32, "dang_chay_tay", None) if self._bang_stm32_dang_mo() else None
@@ -549,14 +522,17 @@ class AppTichHop(TabRobotThat):
                 from tich_hop.d_lqr_lqg.lqg_phan_lech import KHOA_BO, doc_h
                 from tich_hop.e_robot_that.nap_firmware import nguon_da_doi
                 try:
-                    bo = doc_h(); m["bo_kl_chua_nap"] = nguon_da_doi(); m["bo_kl"] = {k: list(bo[k]) for k in KHOA_BO}      # K, L trong mã STM32 của tool lúc chạy; cửa sổ K, L kiểm lại với xung bù robot báo về
+                    bo = doc_h(); m["bo_kl_chua_nap"] = nguon_da_doi(); m["bo_kl"] = {k: list(bo[k]) for k in (*KHOA_BO, "gon")}      # K, L trong mã STM32 của tool lúc chạy; cửa sổ K, L kiểm lại với xung bù robot báo về
                 except ValueError as exc:
                     m["bo_kl_loi"] = str(exc)
             goc = getattr(getattr(self, "_kh_da_dua", None), "points_goc", None)
             if goc is not None and m["lich"] == "lịch của tool":       # C79: đường chữ gốc, để sau này so encoder với đường này; so với lệnh thì lần LQG không cùng nghĩa với các lần khác
                 g = np.asarray(goc, float); m["duong_goc"] = {"nut_ms": round(float(np.median(np.diff(g[:, 0]))) * 1000, 3), "goc_do_x1e5": np.rint(g[:, 1:7] * 1e5).astype(int).tolist()}
                 if "bu_san" in m:
-                    m["duong_goc"]["phan_bu_do_x1e5"] = np.rint((np.asarray(self._bs_kh.points_goc, float)[:, 1:7] - g[:, 1:7]) * 1e5).astype(int).tolist()
+                    from tich_hop.b_lap_lich.bu_san import bu_tay
+                    goc = g[:, 1:7].copy(); goc[:, 0] += bu_tay(g[:, 0] - g[0, 0], g[:, 1:7], float(m["bu_san"].get("tay_lac", 0.0)))      # chỗ động cơ khớp 1 phải tới đã kể cánh tay lắc: các phép đo rung và lệch so với đường này
+                    m["duong_goc"]["goc_do_x1e5"] = np.rint(goc * 1e5).astype(int).tolist()
+                    m["duong_goc"]["phan_bu_do_x1e5"] = (np.rint(np.asarray(self._bs_kh.points_goc, float)[:, 1:7] * 1e5).astype(int) - np.rint(goc * 1e5).astype(int)).tolist()
             L = getattr(self.bang_stm32, "_lich_tool", None)
             if L and L.get("lot_de"):
                 m["lot_de_mm"] = L["lot_de"]
@@ -600,9 +576,8 @@ class AppTichHop(TabRobotThat):
     def _rt_xong_mot_lan(self, p: Path) -> None:
         """C42: phân tích + vẽ ở tiến trình riêng, kết quả về qua _rt_nhan_tien_trinh (không làm khựng luồng COM)."""
         self._rt_logs.append(p)
-        self.btn_rt_1lan.configure(state="normal")
         self.var_rt_info.set(f"Đã ghi {p.name}, đang phân tích…")
-        self._rt_mo_tien_trinh(p, ve=bool(self.var_rt_tu_ve.get()), lay_kq=True)
+        self._rt_mo_tien_trinh(p, ve=False, lay_kq=True)
 
     def _rt_nhan_tien_trinh(self) -> None:
         while True:
@@ -623,6 +598,12 @@ class AppTichHop(TabRobotThat):
                 self.var_rt_info.set("KHÔNG DÙNG ĐƯỢC số rung lần này: encoder " + ", ".join(f"K{j}" for j in r["khop_hong"])
                                      + " không theo lệnh. Kiểm dây encoder, tiếp đất và vị trí thật của robot trước khi chạy tiếp."
                                      + (" STM32 đã tự ngắt bù." if r.get("ngat") else ""))
+            elif 4 in (r.get("che_do") or []):               # robot tự báo số hiệu bộ LQG đang chạy: biết chắc là bản mới hay cũ
+                from tich_hop.e_robot_that.du_lieu_robot import SO_HIEU_LQG, TEN_BAN_LQG
+
+                sh = r.get("so_hieu_lqg")
+                self.var_rt_info.set((f"✓ Robot chạy LQG bản {TEN_BAN_LQG[sh]}. " if sh == SO_HIEU_LQG else
+                                      f"⚠ ROBOT VẪN CHẠY LQG CŨ ({TEN_BAN_LQG.get(sh, 'trước C105')}): mở 'Nạp firmware, chi tiết' rồi bấm NẠP. ") + self.var_rt_info.get())
 
     def _rt_tu_tinh_lai(self) -> None:
         """Đổi ô nào của bảng (v/s, v/s², d6, Lót đế, Vi bước; với file Excel thêm d, T(s), tùy chọn nâng cao) thì tự tính lại, không đợi bấm TÍNH.
@@ -1059,6 +1040,8 @@ class AppTichHop(TabRobotThat):
         self.ax_ghep_roll = self.fig_ghep.add_subplot(gs[1, 0])
         self.ax_ghep_pitch = self.fig_ghep.add_subplot(gs[1, 1])
         self.ax_ghep_yaw = self.fig_ghep.add_subplot(gs[1, 2])
+        self.ax_vung = self.fig_ghep.add_axes([0.835, 0.385, 0.155, 0.25])      # bản đồ nhỏ: khối chữ nằm đâu trong vùng viết
+        self.ax_vung.set_axis_off()
         self.canvas_ghep = FigureCanvasTkAgg(self.fig_ghep, master=plot_box)
         self.canvas_ghep.get_tk_widget().pack(fill=tk.BOTH, expand=True)
         self._draw_ghep_chu_plot()
@@ -1162,6 +1145,7 @@ class AppTichHop(TabRobotThat):
 
         mode_view = self.var_view_frame.get()
         is_reading = mode_view == "reading"
+        self._ve_vung()
 
         if self.quy_dao is None:
             ax.set_title("Mô phỏng đường chữ (Chưa có quỹ đạo)")
@@ -1186,20 +1170,26 @@ class AppTichHop(TabRobotThat):
             return np.asarray(pts_xyz[:, :3], dtype=np.float64)
 
         # 1) Bề rộng nét mực mô phỏng + đường ĐÃ XỬ LÝ dày (k=1.0)
+        muc_in, lc_ink = None, None
         if ptd is not None and len(ptd) >= 2 and bt_ref is not None:
             p_ref = _tx(ptd[:, :3])
             on_seg = bt_ref[:-1] & bt_ref[1:]
+            nt = ((self.quy_dao.meta or {}).get("do_dam_net") or {}).get("ngoi_that") or {}
+            mi = nt.get("muc_xy")
+            if mi is not None and len(mi) == len(ptd):         # vẽ chỗ MỰC in ra (chạy sau cán bút) và bề rộng nét theo số đo của bút thật
+                muc_in = _tx(np.column_stack([np.asarray(mi, float), ptd[:, 2]]))
+                width_ref = np.asarray(nt["muc_rong"], float)
             if np.any(on_seg):
                 segs = np.stack([p_ref[:-1, :2][on_seg], p_ref[1:, :2][on_seg]], axis=1)
                 if width_ref is not None and len(width_ref) == len(ptd):
                     w_seg = 0.5 * (width_ref[:-1][on_seg] + width_ref[1:][on_seg])
                     lw_ink = np.clip(w_seg * 1.4, 2.5, 16.0)
-                    lc_ink = LineCollection(segs, colors="#9FC5E8", linewidths=lw_ink, alpha=0.45, zorder=1)
+                    lc_ink = LineCollection(segs if muc_in is None else np.stack([muc_in[:-1, :2][on_seg], muc_in[1:, :2][on_seg]], axis=1), colors="#9FC5E8", linewidths=lw_ink, alpha=0.45 if muc_in is None else 1.0, zorder=1, capstyle="round")
                     ax.add_collection(lc_ink)
                 lc_ref = LineCollection(segs, colors="#0B5394", linewidths=2.1, alpha=0.95, zorder=2)
                 ax.add_collection(lc_ref)
                 # Dummy line cho legend của LineCollection
-                ax.plot([], [], color="#9FC5E8", linewidth=6.0, alpha=0.5, label="Bề rộng mực mô phỏng")
+                ax.plot([], [], color="#9FC5E8", linewidth=6.0, alpha=0.5, label="Bề rộng mực mô phỏng" if muc_in is None else "Mực dự kiến trên giấy")
                 ax.plot([], [], color="#0B5394", linewidth=2.1, label="Đã xử lý dày (k=1,0)")
 
         # 2) Đường robot (spline v2_1 + FK)
@@ -1420,11 +1410,33 @@ class AppTichHop(TabRobotThat):
         ax_r.legend(loc="best", fontsize=7)
 
         self.fig_ghep.subplots_adjust(left=0.07, right=0.81, top=0.93, bottom=0.09, hspace=0.42, wspace=0.26)
+        if muc_in is not None and lc_ink is not None:          # nét mực vẽ đúng bề rộng thật theo tỉ lệ của hình
+            self.canvas_ghep.draw()
+            a0, a1 = ax.transData.transform([(0.0, 0.0), (1.0, 0.0)]); lc_ink.set_linewidths(np.maximum(w_seg * abs(a1[0] - a0[0]) * 72.0 / self.fig_ghep.dpi, 0.5))
         self.canvas_ghep.draw()
 
     # ------------------------------------------------------------------
     # Hành động & làm mới trạng thái
     # ------------------------------------------------------------------
+    def _ve_vung(self) -> None:
+        """Nhìn từ trên xuống theo chiều đọc chữ, robot ở dưới: vành xanh là vùng viết, nét xanh đậm là chữ đang có."""
+        from matplotlib.patches import Circle, Wedge
+        from tich_hop.a_ghep_chu.vung_viet import R_NGOAI, R_TRONG
+
+        a = self.ax_vung
+        a.clear(); a.set_axis_off(); a.set_aspect("equal")
+        a.add_patch(Wedge((0, 0), R_NGOAI, 0, 180, width=R_NGOAI - R_TRONG, facecolor="#DCFCE7", edgecolor="#16A34A", linewidth=1.0))
+        a.add_patch(Circle((0, 0), 45, facecolor="#475569", edgecolor="none"))
+        a.text(0, 60, "Robot", ha="center", va="bottom", fontsize=7, color="#334155")
+        chu = f"Vùng viết: cách robot {R_TRONG:.0f}–{R_NGOAI:.0f} mm"
+        if self.quy_dao is not None:
+            vv = self._vung_robot(); p = self.quy_dao.xyz_mm; bx = np.asarray(self.quy_dao.but_xuong, bool)
+            a.scatter(-p[bx, 1], p[bx, 0], s=0.6, color="#1D4ED8" if vv.get("dat", True) else "#DC2626")
+            if vv:
+                chu += f"\nChữ này: {vv['r_min_mm']:.0f}–{vv['r_max_mm']:.0f} mm" + ("" if vv["dat"] else ", NGOÀI VÙNG")
+        a.text(0, -75, chu, ha="center", va="top", fontsize=6.6, color="#334155")
+        a.set_xlim(-R_NGOAI - 20, R_NGOAI + 20); a.set_ylim(-250, R_NGOAI + 20)
+
     def _refresh_status_views(self) -> None:
         if self.quy_dao is None:
             self.var_banner_qd.set("Quỹ đạo: Chưa tạo")
@@ -1503,11 +1515,23 @@ class AppTichHop(TabRobotThat):
             ht = self.hien_thi or {}
             ptd_len = len(ht["processed_true_dense"]) if ht.get("processed_true_dense") is not None else len(qd)
             entries.append((f"Chuỗi: '{qd.meta.get('chuoi', '')}' | Cỡ chữ (1u): {qd.meta.get('co_chu_mm')} mm", False))
+            vv = self._vung_robot(qd)
+            if vv:
+                entries.append((f"Vùng viết: {len(vv['dong'])} dòng ({' / '.join(vv['dong'])}), đầu bút cách robot {vv['r_min_mm']:.0f}–{vv['r_max_mm']:.0f} mm"
+                                + (f", tay duỗi {vv['duoi_tay'] * 100:.0f} %, khớp còn cách giới hạn {vv['du_khop_do']:g}°" if "duoi_tay" in vv else "") + ". " + ("Đạt." if vv["dat"] else "KHÔNG ĐẠT: " + "; ".join(vv["ly_do"])), not vv["dat"]))
             entries.append((f"Nút d1: {len(qd)} | Đã xử lý dày: {ptd_len} | Số phần: {len(qd.tach_cac_phan())}", False))
             entries.append((f"Thời lượng video QuyDao: {float(qd.t_s[-1]):.2f} s | IK lỗi: {int(ik_meta.get('failed_count', 0) or 0)}", False))
             gb = qd.meta.get("goc_but") or {}
             if gb:
                 entries.append((f"Góc bút: xoay tại chỗ {gb.get('xoay_tai_cho_do', 0):g}°, đổi nhanh nhất {gb.get('do_moi_mm_max', 0):g}°/mm kéo", False))
+            dd = (qd.meta or {}).get("do_dam_net") or {}; nt = dd.get("ngoi_that")
+            if nt:
+                entries.append((f"Theo số đo lúc xử lý ảnh: nét rộng {100 * float(dd.get('be_rong_u') or 0):.1f} % chiều cao chữ, cỡ này là {dd.get('be_rong_dich_mm'):g} mm", False))
+                s = f"Độ ấn Z tự tính theo cỡ chữ: trung bình {nt['an_tb_mm']:g} mm, nét rộng khoảng {nt['rong_tb_mm']:g} mm" + (f"; cán bút đi trước mực {nt['keo_le_tb_mm']:g} mm" if nt["bu_keo_le"] else f"; lông bút kéo lê sau cán khoảng {nt['keo_le_tb_mm']:g} mm")
+                entries.append((s, False)); dich = float(dd.get("be_rong_dich_mm") or 0.0)
+                if 0 < dich < nt["rong_nho_nhat_mm"] - 0.05 and qd.meta.get("co_chu_mm"):
+                    entries.append((f"Bút đang lắp viết nét hẹp nhất khoảng {nt['rong_nho_nhat_mm']:g} mm nên chữ đậm hơn mẫu. "
+                                    f"Từ cỡ {math.ceil(nt['rong_nho_nhat_mm'] / dich * float(qd.meta['co_chu_mm'])):d} mm trở lên thì đúng tỉ lệ, hoặc thay bút nhỏ hơn.", False))
             tl_m = (qd.meta or {}).get("ti_le_chu_viet") or {}
             if tl_m.get("bat"):
                 kg_str = str(tl_m.get("kho_giay") or "FREE")
@@ -1524,7 +1548,7 @@ class AppTichHop(TabRobotThat):
                 recs = tl_m.get("char_records") or []
                 if recs:
                     char_sz = ", ".join(
-                        f"{r['raw_char']}={float(r['thuc_te_cao_mm']):.1f}mm({float(r['muc_tieu_cao_u']):g}u)"
+                        f"{r['raw_char']}={float(r['thuc_te_cao_mm']):.1f}mm({float(r['muc_tieu_cao_u']):.3g}u)"
                         for r in recs[:10]
                     )
                     entries.append((f"Chiều cao chữ: {char_sz}", False))
@@ -1559,7 +1583,8 @@ class AppTichHop(TabRobotThat):
             gh = str(exc)
         b = getattr(self, "bang_stm32", None) if self._bang_stm32_dang_mo() else None
         o = f"d6 {b.d6_dang_dung():g}, vi bước {b.vi_buoc()}" if getattr(b, "gon", False) else ""
-        return (gh, self._selected_plan_mode_code(), o)
+        from tich_hop.b_lap_lich.thoi_gian_chu import MUC_CHON
+        return (gh, self._selected_plan_mode_code(), o, MUC_CHON[0])
 
     def _bo_ban_cu(self) -> None:
         """Ô nhập đã đổi sau lần tạo gần nhất thì bỏ quỹ đạo (hoặc lịch) cũ, để bước đang bấm tạo lại đúng cái đang hiện trên màn hình.
@@ -1587,7 +1612,7 @@ class AppTichHop(TabRobotThat):
             vx = vals["giay_x"]
             vy = vals["giay_y"]
             vz = vals["giay_z"]
-            vi_tri: Dict[str, Any] = {"kho_giay": "FREE"}
+            vi_tri: Dict[str, Any] = {"kho_giay": "FREE", "vung_viet": True}      # chữ dài quá vùng viết của robot thì tự xuống dòng
             if vx is not None:
                 vi_tri["x_mm"] = vx
             if vy is not None:
@@ -1614,27 +1639,44 @@ class AppTichHop(TabRobotThat):
                                      khoang_dong=float(kc_dong) if kc_dong is not None else 5.0 * co_chu, vi_tri_giay=vi_tri, cfg=cfg_tl)
             self.quy_dao, self.hien_thi = tao_quy_dao_kem_hien_thi(**self._tham_so_tao)
             self.ke_hoach = None
+            vv = self._vung_robot()
+            if vv.get("dat"):                              # lập lịch với Lót đế phải giữ đúng cách ngắt dòng đang hiện trên màn hình
+                vi_tri["vung_viet"] = {"chuoi": vv["chuoi"], "khoang_dong_u": vv["khoang_dong_u"]}
             self._o_da_tao, self._d6_da_tao = self._o_quy_dao(), dau_but_mm()
             self._draw_ghep_chu_plot()
             self._update_ghep_info_box()
             self._refresh_status_views()
             loi = self._loi_cua_chu()
-            self._set_ket_luan("fail" if loi else "ok", loi or f"Đã tạo '{chuoi}'. Sang tab Điều khiển robot để robot tự lập lịch, kiểm và chạy.")
+            self._set_ket_luan("fail" if loi else "ok", loi or f"Đã tạo '{chuoi}'{self._chu_dong(vv)}. Sang tab Điều khiển robot để robot tự lập lịch, kiểm và chạy.")
             return self.quy_dao
         except Exception as exc:
             self._set_ket_luan("fail", f"Chưa tạo được chữ: {exc}\nCách sửa: Kiểm tra lại chuỗi chữ, cỡ chữ hoặc tọa độ tâm giấy.")
             self._show_error("Lỗi Tạo & xem", exc)
             return None
 
+    def _vung_robot(self, qd: Optional[QuyDao] = None) -> Dict[str, Any]:
+        qd = qd or self.quy_dao
+        return ((qd.meta.get("ti_le_chu_viet") or {}).get("vung_viet_robot") or {}) if qd is not None else {}
+
+    @staticmethod
+    def _chu_dong(vv: Dict[str, Any]) -> str:
+        d = vv.get("dong") or []
+        return f", dài quá vùng viết của robot nên tự xuống {len(d)} dòng: " + " / ".join(d) if len(d) > 1 else ""
+
     def _loi_cua_chu(self) -> str:
         """Chữ vừa ghép có chỗ nào robot không viết được hoặc sai hình quá ngưỡng. '' = không có. Tab Điều khiển robot không nhận chữ còn lỗi."""
         assert self.quy_dao is not None
         ly, m = [], self.quy_dao.meta or {}
         tv = (m.get("ti_le_chu_viet") or {}).get("canh_bao_tam_voi") or {}
+        vv = self._vung_robot()
+        if vv and not vv.get("dat"):
+            co = float(vv.get("co_lon_nhat_mm") or 0)
+            ly.append("ra ngoài vùng viết của robot dù đã thử xuống dòng (" + "; ".join(vv.get("ly_do") or []) + "). "
+                      + (f"Giảm cỡ chữ xuống {co:.0f} mm thì vừa" if co else "Đưa tâm giấy về gần (400, 0) mm hoặc viết từng tiếng"))
         if tv.get("vuot_tam_voi"):
             ly.append(f"vượt tầm với của robot, cỡ lớn nhất còn vừa là {float(tv.get('u_max_vua_tam_voi_mm') or 0):.0f} mm")
         ik = m.get("ik") or {}
-        if not bool(ik.get("ok", True)):
+        if not bool(ik.get("ok", True)) and not vv:
             ly.append(f"{int(ik.get('failed_count', 0) or 0)} điểm robot không với tới được, giảm cỡ chữ hoặc đưa tâm giấy về gần (400, 0) mm")
         if self.hien_thi and self.hien_thi.get("dat_c6_v31") is False:
             ly.append("đường bút lệch chữ mẫu quá ngưỡng (" + ("; ".join(str(x) for x in self.hien_thi.get("ly_do_c6_v31") or []) or "B1 Z hoặc B3x")
@@ -1701,7 +1743,11 @@ class AppTichHop(TabRobotThat):
             raise RuntimeError("Có Lót đế thì phải tạo lại chữ ở tab Ghép chữ trước khi đưa vào.")
         vt = dict(ts["vi_tri_giay"])
         vt["z_mm"] = float(vt.get("z_mm", self._spec_nguon_hien_tai().default_paper_center_xyz[2])) - lot
-        return tao_quy_dao_kem_hien_thi(**{**ts, "vi_tri_giay": vt})[0]
+        qd = tao_quy_dao_kem_hien_thi(**{**ts, "vi_tri_giay": vt})[0]
+        vv = self._vung_robot(qd)
+        if vv and not vv.get("dat"):
+            raise RuntimeError(f"Với Lót đế {lot:g} mm chữ ra ngoài vùng viết của robot: " + "; ".join(vv.get("ly_do") or []) + ". Giảm cỡ chữ.")
+        return qd
 
     def _rt_doi_lot_de(self) -> None:
         """Ô Lót đế hoặc Đầu bút d6 vừa đổi: tính lại lịch của chữ đang có trong bảng, để không bao giờ chạy lịch của độ cao cũ."""
@@ -1937,10 +1983,11 @@ class AppTichHop(TabRobotThat):
         guide_txt = (
             "1. Tab Ghép chữ: nhập chữ (A..Y, có dấu), chiều cao chữ a, o từ 10 đến 120 mm, bấm 'Tạo & xem'. Ô nhập sai sẽ tô đỏ. "
             "Muốn lưu file thì bấm 'Xuất Excel...'.\n\n"
-            "2. Bấm 'Sang điều khiển robot'. Tool tự lập lịch, mỗi chữ viết 10 đến 15 giây, kiểm tầm với, giới hạn khớp, tốc độ, gia tốc, rồi đưa chữ vào bảng. "
+            "   Chuỗi dài quá vùng viết (cách robot 230–600 mm) thì tool tự xuống dòng ở khoảng trắng; vẫn không vừa thì báo cỡ chữ lớn nhất còn viết được. "
+            "2. Bấm 'Sang điều khiển robot'. Tool tự lập lịch, mỗi chữ viết 5 đến 8 giây theo v/s, v/s² đang đặt, kiểm tầm với, giới hạn khớp, tốc độ, gia tốc, rồi đưa chữ vào bảng. "
             "Không đạt thì báo lý do và không cho chạy. Đổi v/s, v/s², d6, Lót đế thì tool tự lập và kiểm lại.\n\n"
             "3. Chọn Chạy thường hoặc Chạy LQG ở dải trên cùng, dùng chung cho cả chạy tay. Đoạn đi vào và đoạn về HOME luôn dài 2 giây.\n\n"
-            "4. Nút 'K, L và rung…': xem rung đầu bút trước và sau LQG từ log robot thật, đổi các số sinh ra K (LQR) và L (Kalman), dò từng số, "
+            "4. Nút 'K, L và rung…' ở tab Điều khiển LQR: xem rung đầu bút trước và sau LQG từ log robot thật, đổi các số sinh ra K (LQR) và L (Kalman), dò từng số, "
             "rồi ghi vào firmware và bấm NẠP.\n\n"
             "Khi chạy robot thật phải có người đứng cạnh nút dừng khẩn."
         )

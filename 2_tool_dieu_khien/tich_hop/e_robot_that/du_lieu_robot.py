@@ -65,6 +65,19 @@ def dong_khung(kind: int, seq: int, payload: bytes = b"") -> bytes:
     return SOF + body + bytes([c & 0xFF, c >> 8])
 
 
+def _tu_tat(T: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """LQG có tự tắt trong lúc chạy không, và ở khớp nào. Cờ b4 của khung 0x97 còn bật cả khi chỉ bộ canh cũ (C53) thấy rung mạnh, thường là khớp 4 lúc quay nhanh;
+    từ C106 bộ canh đó không còn điều khiển xung bù. Vì vậy với C106 trở đi chỉ tính là tắt khi xung bù của một khớp về 0 và nằm im tới hết bài."""
+    P = [r for r in T if r["dang_phat"]]; i = next((k for k, r in enumerate(P) if r.get("da_ve_lqr")), None)
+    if i is None:
+        return {"ve_lqr": False, "khop_cat": []}
+    if not any(3012 <= r["rung_urad"][5] <= 3999 and r["mode"] == 4 for r in P):
+        return {"ve_lqr": True, "khop_cat": []}
+    h = np.asarray([r["hold"][:5] for r in P[i + 45:]], float)          # bỏ 0,3 s kéo về 0
+    cat = [j + 1 for j in range(5) if len(h) > 140 and not h[:, j].any()]
+    return {"ve_lqr": bool(cat), "khop_cat": cat}
+
+
 def giai_ma_0x97(p: bytes) -> Dict[str, Any]:
     if len(p) != TLM_LEN:
         raise ValueError(f"khung 0x97 dài {len(p)} (cần {TLM_LEN})")
@@ -78,7 +91,8 @@ def giai_ma_0x97(p: bytes) -> Dict[str, Any]:
             "da_ngat": bool(co & 4), "da_ve_lqr": bool(co & 16), "ma_thiet_ke": ma, "e": e, "hold": hold, "rung_urad": rung}
 
 
-SO_HIEU_LQG = 2912      # LQGL_SO_HIEU trong lqg_phan_lech_v461.h: STM32 báo ở ô rung khớp 6 của khung 0x97 khi bộ LQG phần lệch đang chạy
+TEN_BAN_LQG = {3028: "C116, 6 khớp", 3027: "C115, 6 khớp", 3026: "C114, 6 khớp", 3025: "C113, 6 khớp", 3024: "C112, 6 khớp", 3023: "C111, 6 khớp", 3022: "C110, 6 khớp", 3021: "C109, 6 khớp", 3020: "C108, 6 khớp", 3013: "C107, 6 khớp", 3012: "C106, khớp 1 đến 5", 2912: "C105, khớp 2 và 4"}
+SO_HIEU_LQG, SO_HIEU_C115, SO_HIEU_C114, SO_HIEU_C113, SO_HIEU_C112, SO_HIEU_C111, SO_HIEU_C110, SO_HIEU_C109, SO_HIEU_C108, SO_HIEU_C107, SO_HIEU_C106, SO_HIEU_C105 = 3028, 3027, 3026, 3025, 3024, 3023, 3022, 3021, 3020, 3013, 3012, 2912      # LQGL_SO_HIEU trong lqg_phan_lech_v461.h: STM32 báo ở ô rung khớp 6 của khung 0x97 khi bộ LQG phần lệch đang chạy
 
 
 def dong_goi_0x97(tick, mode, apply, e, hold=(0,) * 6, rung_urad=(0,) * 6, co=0, ma=0) -> bytes:
@@ -221,6 +235,7 @@ class KenhLqg:
         self._status_tho: Optional[bytes] = None
         self._status_dem = 0
         self._dem: Deque[Tuple[float, Dict[str, Any]]] = deque(maxlen=90)   # ~0,6 s khung 0x97 ngay trước khi ghi
+        self._10s: Deque[Dict[str, Any]] = deque(maxlen=1430)              # 10 s khung 0x97 cho tab Điều khiển LQR, chỉ nằm trong RAM
 
     # -- nhận (luồng đọc của bảng) --
     def _la_seq_cua_tool(self, kind: int, seq: int) -> bool:
@@ -234,6 +249,7 @@ class KenhLqg:
             d = giai_ma_0x97(payload)
             with self._lock:
                 self.tlm_cuoi = d
+                self._10s.append(d)
                 self.so_khung_tlm += 1
                 self.so_mau_mat += int(d["mat_mau"])
                 self.ma_fw = d["ma_thiet_ke"]
@@ -365,6 +381,10 @@ class KenhLqg:
     def dang_ghi(self) -> bool:
         return self._ghi is not None
 
+    def gan_day(self) -> List[Dict[str, Any]]:
+        with self._lock:
+            return list(self._10s)
+
     def tom_tat(self) -> Dict[str, Any]:
         with self._lock:
             dt = (time.monotonic() - self.t_tlm_dau) if self.t_tlm_dau else 0.0
@@ -377,7 +397,8 @@ class KenhLqg:
 
 
 class GhiDuLieu:
-    """Ghi JSON Lines an toàn luồng: dòng đầu là meta, mỗi dòng sau {t, loai, ...}."""
+    """Ghi JSON Lines an toàn luồng: dòng đầu là meta, mỗi dòng sau {t, loai, ...}.
+    `ghi` chỉ cho vào hàng chờ, một luồng riêng mới viết ra đĩa: đĩa chậm hay phần mềm diệt virus quét file cũng không giữ chân luồng nhận dữ liệu của robot."""
 
     def __init__(self, path: Path, meta: Dict[str, Any]) -> None:
         self.path = path
@@ -386,14 +407,32 @@ class GhiDuLieu:
         self._lock = threading.Lock()
         self._t0 = time.monotonic()
         self._f.write(json.dumps({"loai": "meta", "bat_dau": time.strftime("%Y-%m-%d %H:%M:%S"), **meta}, ensure_ascii=False) + "\n")
+        self._hang: Deque[Tuple[float, Dict[str, Any]]] = deque()
+        self._thoi = threading.Event()
+        self._luong = threading.Thread(target=self._viet_dan, daemon=True, name="ghi_log_robot")
+        self._luong.start()
 
     def ghi(self, t: float, rec: Dict[str, Any]) -> None:
+        if not self._thoi.is_set():
+            self._hang.append((t, rec))
+
+    def _viet(self) -> None:
         with self._lock:
-            if self._f.closed:
+            while self._hang and not self._f.closed:
+                t, rec = self._hang.popleft()
+                self._f.write(json.dumps({"t": round(t - self._t0, 4), **rec}, ensure_ascii=False) + "\n")
+
+    def _viet_dan(self) -> None:
+        while not self._thoi.wait(0.25):
+            try:
+                self._viet()
+            except (OSError, ValueError):
                 return
-            self._f.write(json.dumps({"t": round(t - self._t0, 4), **rec}, ensure_ascii=False) + "\n")
 
     def dong(self) -> None:
+        self._thoi.set()
+        self._luong.join(timeout=5.0)
+        self._viet()
         with self._lock:
             if not self._f.closed:
                 self._f.close()
@@ -512,8 +551,8 @@ def phan_tich_log(path: Path, dq_step: Optional[Sequence[float]] = None) -> Dict
         doan = _doan_lien(L["tlm"])
         T, ticks, e, chay = doan["T"], doan["tick"], doan["e"], doan["chay"]
         rung = np.asarray([r["rung_urad"] for r in T], float) * 1e-6
-        lqg_moi = 4 in modes and float(np.mean(np.abs(rung[:, 5] * 1e6 - SO_HIEU_LQG) <= 2)) > 0.5
-        if lqg_moi:                                               # C105: bộ LQG phần lệch mượn các ô này để báo số hiệu của nó, không phải rung khâu
+        lqg_moi = next((x for x in TEN_BAN_LQG if 4 in modes and float(np.mean(np.abs(rung[:, 5] * 1e6 - x) < 0.5)) > 0.5), None)
+        if lqg_moi:                                               # C105 trở đi: bộ LQG phần lệch mượn các ô này để báo số hiệu của nó, không phải rung khâu
             rung = np.zeros_like(rung)
         q = e * dq[None, :]
         q = q - np.median(q[:min(len(q), 200)], axis=0)
@@ -537,10 +576,10 @@ def phan_tich_log(path: Path, dq_step: Optional[Sequence[float]] = None) -> Dict
                       _dp=dp, _dp_tho=np.einsum("nij,nj->ni", J, q) * 1e3, _q_mm=q_mm)
         kq.update(nguon="0x97 1 kHz", fs=FS_TLM, so_mau=int(len(e)), so_mau_chay=int(m.sum()), dut_quang=doan["dut"],
                   mat_mau=doan["thieu"], che_do=modes, van_toc_rung_mrad_s=(_rms(v[m]) * 1e3).tolist(), _v=v, ten_che_do=" / ".join(TEN_CHE_DO.get(x, str(x)) for x in modes),
-                  ma_fw=sorted({int(r["ma_thiet_ke"]) for r in T}), so_hieu_lqg=SO_HIEU_LQG if lqg_moi else None,
+                  ma_fw=sorted({int(r["ma_thiet_ke"]) for r in T}), so_hieu_lqg=lqg_moi,
                   rung_enc_mrad=(rms * 1e3).tolist(), rung_enc_tong_mrad=float(np.linalg.norm(rms[:5]) * 1e3),
                   e_max_buoc=np.max(np.abs(e), axis=0).astype(int).tolist(), ngat=bool(any(r["da_ngat"] for r in T)),
-                  ve_lqr=bool(any(r.get("da_ve_lqr") for r in T)),   # C53
+                  **_tu_tat(T),
                   rung_khau_uoc_luong_mrad=(np.sqrt(np.mean(rung ** 2, axis=0)) * 1e3).tolist(),
                   co_bu=bool(any(r["apply"] for r in T)),
                   khop_hong=[j + 1 for j in range(6) if np.abs(q[m, j]).max() / dq[j] > LECH_HONG_BUOC[j]

@@ -1,6 +1,6 @@
 """Xuất quỹ đạo và bộ Excel 34 ký tự tổng quát theo cỡ chữ nhập trên GUI (cấu trúc QUY_DAO 7 cột).
 
-Tổng quát hóa từ bản xuất bảng chữ cỡ 60 (không đọc/sửa file mẫu
+Tổng quát hóa từ `scripts/xuat_bo_excel_bang_chu_co60.py` (không đọc/sửa file mẫu
 file .zip mẫu ngoài việc đọc tham chiếu cấu trúc khi có sẵn).
 Dùng lazy-import `openpyxl` bên trong các hàm xuất để không ảnh hưởng luồng RAM.
 """
@@ -20,6 +20,7 @@ import numpy as np
 
 from ..dung_chung.quy_dao import EXCEL_HEADER, QuyDao
 from .ti_le_chu_viet import (
+    canh_dau_nang_u,
     _robot_to_reading_canon,
     bo_cuc_va_ghep_ti_le,
     doc_cau_hinh_ti_le_chu_viet,
@@ -547,7 +548,7 @@ def xuat_bo_excel_theo_co_chu(
 
             w_out = float(tl["w_mm"])
             h_out = float(tl["h_mm"])
-            target_h = 0.22 * u_mm if tok == "DAU_NANG" else 0.5 * u_mm
+            target_h = canh_dau_nang_u(doc_cau_hinh_ti_le_chu_viet())[0] * u_mm if tok == "DAU_NANG" else 0.5 * u_mm
             sai_so_h = abs(max(w_out, h_out) - target_h)
             chieu_cao_ok = sai_so_h <= 0.05 * u_mm
             khe_ho_min_mm = float("nan")

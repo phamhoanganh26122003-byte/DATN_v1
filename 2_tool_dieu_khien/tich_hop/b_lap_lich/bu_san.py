@@ -2,8 +2,11 @@
 
 LQG = LQR nhìn trước (file này, trên máy tính) + Kalman từ encoder (STM32, chế độ 4).
 Lịch êm của tool → cộng phần LQR trơn (tinh_bu) → chọn số xung nguyên từng nút sao cho đầu bút rung ít nhất (lam_tron_nut). Hai hàm này ở
-lq_nhin_truoc.py. STM32 ở chế độ 4 không tính lại phần LQR, chỉ thêm phần cần encoder: LQG phần lệch ở khớp 2, 4 và khử gợn khớp 1, 5.
+lq_nhin_truoc.py. STM32 ở chế độ 4 không tính lại phần LQR, chỉ thêm phần cần encoder: Kalman ước lượng lệch động cơ khớp 2 và khử gợn khớp 1, 4, 5.
 Chạy lịch này ở chế độ 1 (LQR) hoặc 3 (LQG trước 26/12) là bù hai lần.
+
+Khớp 1 có thêm phần bù cánh tay lắc (`bu_tay`, C116): cả cánh tay lắc quanh trục đế ở tần số 1975 / tầm với (mm), 3,3–6 Hz, đo trên log 31/12. Khi khớp 1 tăng hay giảm tốc, tay đến
+muộn hơn động cơ đúng bằng gia tốc / (2 pi f)^2 rồi lắc tiếp; cho động cơ đi sớm chừng ấy thì chính cây bút đi đúng nét. Bật tắt: khóa "tay" trong configs/bu_san_robot.json, ô đánh dấu cạnh Chạy LQG.
 
 Mọi mức giảm rung của cách này đang là SỐ MÔ PHỎNG, chưa đo trên robot.
 
@@ -34,7 +37,7 @@ CAU_HINH_ROBOT = Path(__file__).resolve().parents[2] / "configs" / "bu_san_robot
 
 def tham_so_robot(duong_dan: Optional[Path] = None) -> Dict[str, Any]:
     """Thông số robot cho phần tính bù. File không bắt buộc, nội dung là một trong hai:
-        {"khop": "nhan_dang"}      robot có khớp 1 như 12 log thật 24/12 (driver lọc lệnh, động cơ cứng)
+        {"khop": "nhan_dang", "tay": 1.0}      robot có khớp 1 như 12 log thật 24/12 (driver lọc lệnh, động cơ cứng); tay: bù mấy phần cánh tay lắc, 0 đến 1
         kết quả của mo_phong_bu_san/chinh_theo_log.py      robot này, theo một log KHÔNG bù
     Không có file thì trả {} (bộ mặc định, chịu được cả hai kiểu khớp 1). File hỏng thì báo lỗi chứ không lặng lẽ dùng bộ khác."""
     f = Path(duong_dan or CAU_HINH_ROBOT)
@@ -46,7 +49,7 @@ def tham_so_robot(duong_dan: Optional[Path] = None) -> Dict[str, Any]:
         raise RuntimeError(f"không đọc được {f.name}: {exc}. Sửa lại hoặc xóa file này để dùng bộ mặc định") from exc
     from . import lq_nhin_truoc as L
 
-    if not isinstance(d, dict) or set(d) - set(L.THAM_SO):
+    if not isinstance(d, dict) or set(d) - set(L.THAM_SO) - {"tay"} or not 0 <= float(d.get("tay", 0)) <= 1:
         raise RuntimeError(f"{f.name} không phải bộ thông số của phần tính bù. Sửa lại hoặc xóa file này để dùng bộ mặc định")
     return d
 
@@ -87,27 +90,56 @@ def dau_vao(kh: Any, tham_so: Optional[Dict[str, Any]] = None) -> bytes:
     return f.getvalue()
 
 
+def bu_tay(t: np.ndarray, q: np.ndarray, he_so: float) -> np.ndarray:
+    """Phần cộng thêm cho khớp 1 (độ, ở các nút 20 ms) để cánh tay chứ không phải động cơ đi đúng đường q: gia tốc / (2 pi f)^2, f = TAY_F / tầm với.
+    Gia tốc lấy từ đường đã lọc 12 Hz. Bằng 0 ở hai đầu, lúc robot đứng yên."""
+    from scipy.interpolate import CubicSpline
+    from scipy.signal import butter, sosfiltfilt
+
+    from ..d_lqr_lqg import mo_hinh as mh
+    from ..d_lqr_lqg.lqg_phan_lech import TAY_F
+
+    if not he_so or len(t) < 30:
+        return np.zeros(len(t))
+    x = np.arange(0, t[-1] + 5e-4, 1e-3); r = np.interp(x, t, np.linalg.norm(mh.tcp_batch_v461(np.radians(q))[:, :2], axis=1) * 1e3)
+    z = sosfiltfilt(butter(3, 12, fs=1000, output="sos"), CubicSpline(t, q[:, 0], bc_type="clamped")(x)); a = np.gradient(np.gradient(z)) * 1e6
+    s = np.interp(t, x, he_so * a / (2 * np.pi * TAY_F / np.maximum(r, 200.0)) ** 2 * np.clip(np.minimum(x, x[-1] - x) / 0.3, 0, 1)); s[[0, -1]] = 0.0; return s
+
+
 def tinh(t: np.ndarray, q: np.ndarray, qm: np.ndarray, but: np.ndarray, tham_so: Optional[Dict[str, Any]] = None) -> Dict[str, np.ndarray]:
     """Phần bù (độ) và bảng nút. Lỗi thì báo lỗi, không trả lịch chưa bù dưới tên đã bù."""
     from ..d_lqr_lqg import he_so_lqr
 
-    tham_so = dict(tham_so or {}); cu = tham_so.pop("_cu", False)                 # _cu: phần thử của cửa sổ K, u cần đúng cách tính bên dưới, dù đang chọn "chữ: u mới"
+    tham_so = dict(tham_so or {}); cu = tham_so.pop("_cu", False); tay = float(tham_so.pop("tay", 0.0))                 # _cu: phần thử của cửa sổ K, u cần đúng cách tính bên dưới, dù đang chọn "chữ: u mới"
     if he_so_lqr.dang_dung() and not cu:                   # configs/he_so_lqr_lqg.json chọn "chu": "moi"; mặc định là cách tính bên dưới
         return {**he_so_lqr.tinh_cho_bu_san(t, q, qm, but), "d6_mm": np.array(he_so_lqr.mh.d6_mm())}
     from . import lq_nhin_truoc as L
 
+    q0, qm0 = np.asarray(q, float), np.asarray(qm, float)
+    for tay in dict.fromkeys((tay, 0.5 * tay, 0.0)):         # khớp 1 đi thêm cho tay lắc; sát trần gia tốc hoặc dời đường lệnh quá xa thì bớt lại, không nới giới hạn nào
+        q, qm = q0.copy(), qm0.copy(); q[:, 0] += bu_tay(t, q0, tay); qm[:, 0] += bu_tay(t, qm0, tay)
+        if not tay:
+            break
+        if L._vuot(np.asarray(t, float), q):
+            continue
+        b = L.tinh_bu(t, q, qm, but, {**tham_so, "mu": 0.0}); x = np.asarray(but, float) > .5
+        if not L.LY_DO["tinh_bu"] and not (x.any() and np.abs(L.mh.tcp_batch_v461(np.radians(q + b)) - L.mh.tcp_batch_v461(np.radians(q0)))[x].max() * 1e3 > .97 * LECH_DAU_BUT_MAX_MM):
+            break
     b = L.tinh_bu(t, q, qm, but, tham_so)
     # Cụm chữ dài, tay vươn xa: phần bù võng tĩnh dời đường lệnh gần tới mức chặn LECH_DAU_BUT_MAX_MM thì tính lại, chỉ lo phần rung
     x, fk = np.asarray(but, float) > .5, L.mh.tcp_batch_v461
-    if not L.LY_DO["tinh_bu"] and x.any() and "mu" not in (tham_so or {}) and np.abs(fk(np.radians(q + b)) - fk(np.radians(q)))[x].max() * 1e3 > .9 * LECH_DAU_BUT_MAX_MM:
-        tham_so = {**(tham_so or {}), "mu": MU_CHI_LO_RUNG}
-        b = L.tinh_bu(t, q, qm, but, tham_so)
+    if "mu" not in tham_so:
+        for mu in (MU_CHI_LO_RUNG, MU_CHI_LO_RUNG / 5, 0.0):     # bài nhiều dòng tay vươn xa có khi phải bỏ hẳn phần võng tĩnh
+            if L.LY_DO["tinh_bu"] or not x.any() or np.abs(fk(np.radians(q + b)) - fk(np.radians(q0)))[x].max() * 1e3 <= .97 * LECH_DAU_BUT_MAX_MM:
+                break
+            tham_so = {**tham_so, "mu": mu}; b = L.tinh_bu(t, q, qm, but, tham_so)
     if L.LY_DO["tinh_bu"]:
         raise ValueError(L.LY_DO["tinh_bu"])
     d = L.lam_tron_nut(t, q + b, qm, tham_so)
     if L.LY_DO["lam_tron_nut"]:
         raise ValueError(L.LY_DO["lam_tron_nut"])
-    return {"b": b, "bo": np.array(ten_bo(tham_so or {})), "d6_mm": np.array(L.mh.d6_mm()), **{k: d[k] for k in KHOA}}
+    b = b + (q - q0)
+    return {"b": b, "tay": np.array(tay), "bo": np.array(ten_bo(tham_so or {})), "d6_mm": np.array(L.mh.d6_mm()), **{k: d[k] for k in KHOA}}
 
 
 def doc_ket_qua(du_lieu: bytes) -> Dict[str, np.ndarray]:
@@ -186,7 +218,7 @@ def lap_ke_hoach(kh: Any, r: Dict[str, np.ndarray]) -> Any:
         loi.append(f"đường lệnh đã bù lệch đường gốc {lech.max():.2f} mm ở đầu bút")
     if loi:
         raise RuntimeError("; ".join(loi[:3]))
-    tt = {"bat": True, "d6_mm": float(spec.d_mm[5]), "bo_thong_so": str(r.get("bo", "mặc định")), "bu_max_xung": (np.abs(np.radians(b)) / (2 * np.pi / 4000 / np.asarray(TI_SO, float))).max(0).round(1).tolist(), "lech_lenh_max_mm": lech.round(3).tolist(),
+    tt = {"bat": True, "d6_mm": float(spec.d_mm[5]), "bo_thong_so": str(r.get("bo", "mặc định")), "tay_lac": float(r.get("tay", 0.0)), "bu_max_xung": (np.abs(np.radians(b)) / (2 * np.pi / 4000 / np.asarray(TI_SO, float))).max(0).round(1).tolist(), "lech_lenh_max_mm": lech.round(3).tolist(),
           "v_vong_s": vmax.round(3).tolist(), "a_vong_s2": amax.round(2).tolist()}
     return dataclasses.replace(kh, points=np.column_stack([P[:, 0], q2]), points_goc=np.column_stack([P[:, 0], q2]), prepacked_payloads=khung,
                                pvt_q46_info={**kh.pvt_q46_info, "q46_dict": d, "kiem_python": py, "oracle_c": c}, info={**kh.info, "bu_san": tt})

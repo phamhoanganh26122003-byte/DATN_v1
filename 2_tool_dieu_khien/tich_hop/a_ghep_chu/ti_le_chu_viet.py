@@ -24,7 +24,7 @@ import unicodedata
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
-from . import do_dam_net, goc_but
+from . import do_dam_net, goc_but, vung_viet
 from ..dung_chung.he_truc import rpy_deg_sang_R, R_sang_rpy_deg_lien_tuc, giay_sang_base
 
 from ..b_lap_lich.dinh_thoi_v425 import ap_dung_dinh_thoi_quydao, tach_che_do_va_w_ref
@@ -171,6 +171,9 @@ def _spec_ky_tu(base_tok: str, cfg_tbl: Optional[Dict[str, Any]] = None) -> Dict
         sp["y_top_u"] = 1.0
         sp["y_bot_u"] = float(1.0 - he_so_cao)
         sp["tong_cao_u"] = float(he_so_cao)
+    elif nhom_name == "1u_duoi":                 # đáy và chiều cao suy từ số đo lúc xử lý ảnh, không ghi tay
+        from . import chuan_xu_ly_anh
+        sp.update(chuan_xu_ly_anh.cao_chu_co_duoi(key) or {})
     return sp
 
 
@@ -415,6 +418,13 @@ def lay_ky_tu_chuan(
     """Quỹ đạo mẫu của 1 chữ cái, lấy từ dữ liệu 34 chữ đã hoàn thiện (C47: góc bút không xoay tại chỗ)."""
     from . import chu_hoan_thien
     return chu_hoan_thien.lay(unicodedata.normalize("NFC", str(base_tok).upper()), str(phien_ban).strip().upper(), False, tao_quy_dao_fn)
+
+
+def canh_dau_nang_u(cfg: Dict[str, Any]) -> Tuple[float, float]:
+    """(cạnh hộp ĐƯỜNG MŨI BÚT, bề rộng nét) của dấu nặng, theo u. `dau_nang_max_u` là đường kính chấm mực: trừ bề rộng nét thì ra phần bút được đi.
+    Trước 31/12 lấy luôn 0,22u làm đường đi nên mực dài gần 0,4u, ra một cái móc chứ không phải dấu chấm."""
+    d = float((cfg.get("dau_thanh") or {}).get("dau_nang_max_u", 0.22)); w = do_dam_net.be_rong_chung_u(cfg.get("do_dam_net"))
+    return max(d - w, 0.02), w
 
 
 def lay_dau_thanh_chuan(tone_key: str, phien_ban: str) -> Dict[str, Any]:
@@ -857,7 +867,7 @@ def bo_cuc_va_ghep_ti_le(
     tone_box_u = float(dt_cfg["o_vuong_u"])
     tone_gap_above_u = float(dt_cfg["khoang_cach_tren_u"])
     tone_gap_below_u = float(dt_cfg["khoang_cach_duoi_u"])
-    dau_nang_max_u = float(dt_cfg.get("dau_nang_max_u", 0.22))
+    dau_nang_max_u, nang_rong_u = canh_dau_nang_u(cfg_tbl)
 
     txt_nfc = unicodedata.normalize("NFC", str(chuoi))
     tokens: List[Dict[str, Any]] = []
@@ -922,7 +932,7 @@ def bo_cuc_va_ghep_ti_le(
                     cy_t_rel = bot_t - float(np.max(t_pd_pts[:, 1]))
                 else:
                     # Dấu nặng đặt dưới đáy chân chữ (thường baseline=0, hoặc dưới đuôi g/y nếu có)
-                    top_t = max(0.0, body_y1_rel) + tone_gap_below_u * u
+                    top_t = max(0.0, body_y1_rel) + (tone_gap_below_u + 0.5 * nang_rong_u) * u
                     cy_t_rel = top_t - float(np.min(t_pd_pts[:, 1]))
                 txy_placed_rel = txy_rel + np.array([cx_t_rel, cy_t_rel], dtype=np.float64)[None, :]
                 t_placed_pd = txy_placed_rel[tg["but_xuong"]]
@@ -1063,11 +1073,15 @@ def bo_cuc_va_ghep_ti_le(
     baselines_raw: List[float] = []
 
     y_base_cur = 0.0
+    nhieu_dong = sum(1 for d in lines_placed if d) > 1
     for line_idx, line_items in enumerate(lines_placed):
         if not line_items:
             y_base_cur += line_mm
             continue
         baselines_raw.append(y_base_cur)
+        if nhieu_dong:                     # 31/12: từng dòng tự căn giữa, trước đây các dòng canh theo lề trái của dòng 1
+            giua = 0.5 * (min(ox + c["full_box_rel"][0] for c, ox in line_items) + max(ox + c["full_box_rel"][2] for c, ox in line_items))
+            line_items = [(c, ox - giua) for c, ox in line_items]
         for ch_obj, ox in line_items:
             fb = ch_obj["full_box_rel"]
             lo_all[0] = min(lo_all[0], ox + fb[0])
@@ -1801,8 +1815,39 @@ def tao_quy_dao_ti_le_chu_viet(
     elif k_dong_u is None and khoang_dong is not None and float(khoang_dong) >= 5.0 * float(co_chu_mm):
         k_dong_u = float(khoang_dong) / max(float(co_chu_mm), 1e-6)
 
+    # Vùng viết và tự xuống dòng: "vung_viet" = True thì tool tự chọn chỗ ngắt; là dict {chuoi, khoang_dong_u} thì dùng lại cách ngắt đã chọn
+    muon_vung = (vi_tri_giay or {}).get("vung_viet") if isinstance(vi_tri_giay, dict) else None
+    chuoi_xep, vung_kq = chuoi, None
+    if muon_vung:
+        def _bc(c: str, u_: float, kd: Optional[float]) -> Dict[str, Any]:
+            ti = float(co_chu_mm) / u_              # khoảng cách người dùng gõ bằng mm thì giữ nguyên mm
+            return bo_cuc_va_ghep_ti_le(c, co_chu_mm=u_, phien_ban=phien_ban, he_so_rong=he_so_rong,
+                                        khoang_chu_u=None if k_chu_u is None else k_chu_u * ti, khoang_tu_u=None if k_tu_u is None else k_tu_u * ti,
+                                        khoang_dong_u=kd, chieu_rong_dong_mm=0.0, tu_xuong_dong=False, tao_quy_dao_fn=tao_quy_dao_fn)
+
+        def _thu(b: Dict[str, Any]) -> Dict[str, Any]:
+            xyz, rpy = chuyen_sang_he_robot_cung(b, letter_center_robot_mm=center_robot, paper_z_robot_mm=paper_z, paper_yaw_deg=paper_yaw,
+                                                 z_offset_mm=z_offset, cfg_plane=cfg_eff, rde_mod=rde)
+            r = np.hypot(xyz[:, 0], xyz[:, 1])
+            if r.max() > vung_viet.R_NGOAI + 60.0 or r.min() < vung_viet.R_TRONG - 60.0:
+                return vung_viet.do_vung(xyz, None, ts_mod)          # quá xa ranh giới, khỏi giải động học
+            if (cfg or {}).get("chan_goc_but", True):
+                xyz, rpy, _ = goc_but.ap_dung(xyz, rpy, b["but_xuong"], cfg_eff)
+            return vung_viet.do_vung(xyz, kiem_tra_tam_voi_va_ik_ti_le(xyz, rpy, ik_mod, ts_mod)["q_deg"], ts_mod)
+
+        kd_dat = k_dong_u if (cfg or {}).get("khoang_dong_mm") is not None or (cfg or {}).get("khoang_cach_dong_u") is not None else None
+        if isinstance(muon_vung, dict):
+            chuoi_xep, k_dong_u = str(muon_vung["chuoi"]), muon_vung.get("khoang_dong_u")
+        else:
+            x = vung_viet.xep_dong(str(chuoi), float(co_chu_mm), _bc, _thu, kd_dat)
+            chuoi_xep, k_dong_u = x["chuoi"], x["khoang_dong_u"]
+            if not x["dat"]:
+                vung_kq = {"co_lon_nhat_mm": vung_viet.co_lon_nhat(float(co_chu_mm), lambda v: vung_viet.xep_dong(
+                    str(chuoi), v, _bc, _thu, None if kd_dat is None else kd_dat * float(co_chu_mm) / v)["dat"])}
+        tu_xuong_dong = False
+
     bc = bo_cuc_va_ghep_ti_le(
-        chuoi,
+        chuoi_xep,
         co_chu_mm=float(co_chu_mm),
         phien_ban=phien_ban,
         he_so_rong=he_so_rong,
@@ -1830,11 +1875,13 @@ def tao_quy_dao_ti_le_chu_viet(
         khoang.append((str(r["base_tok"]), *r["base_idx_range"]))
         if r.get("tone_idx_range"):
             khoang.append((str((r.get("tone_info") or {}).get("tone_key") or "dấu"), *r["tone_idx_range"]))
-    xyz_mm, do_dam_info = do_dam_net.ap_dung(xyz_mm, rpy_deg, cfg_eff, float(bc["u_mm"]), khoang, {**(cfg_tbl.get("do_dam_net") or {}), **((cfg or {}).get("do_dam_net") or {})})
+    xyz_mm, rpy_deg, do_dam_info = do_dam_net.ap_dung(xyz_mm, rpy_deg, cfg_eff, float(bc["u_mm"]), khoang, {**(cfg_tbl.get("do_dam_net") or {}), **((cfg or {}).get("do_dam_net") or {})})
 
     chk = kiem_tra_tam_voi_va_ik_ti_le(xyz_mm, rpy_deg, ik_mod, ts_mod)
+    if muon_vung:
+        vung_kq = {**(vung_kq or {}), **vung_viet.do_vung(xyz_mm, chk["q_deg"], ts_mod), "chuoi": chuoi_xep, "dong": chuoi_xep.split("\n"), "khoang_dong_u": k_dong_u}
     canh_bao_tv = None
-    if not chk["vua_tam_voi_va_ik"]:
+    if not chk["vua_tam_voi_va_ik"] and not muon_vung:
         canh_bao_tv = tinh_de_xuat_khi_vuot_tam_voi(
             chuoi,
             float(co_chu_mm),
@@ -1915,6 +1962,7 @@ def tao_quy_dao_ti_le_chu_viet(
         ],
         "goc_but": goc_but_info,
         "do_dam_net": do_dam_info,
+        "net_cham": _net_cham(bc["char_records"], bc["xy_read"], bc["but_xuong"], float(bc["u_mm"])),
         "ik": chk["ik_info"],
         "tam_voi_robot": chk["tam_voi_robot"],
         "thoi_gian_tao_s": round(time.perf_counter() - t0, 4),
@@ -1938,6 +1986,7 @@ def tao_quy_dao_ti_le_chu_viet(
             "ty_le_net_tren_u": bc["ty_le_net_tren_u"],
             "canh_bao_net_manh": bc["canh_bao_net_manh"],
             "canh_bao_tam_voi": canh_bao_tv,
+            "vung_viet_robot": vung_kq,
             "kho_giay": kho_giay_chon,
             "vung_viet_mm": list(KHO_GIAY_VUNG_VIET_MM[kho_giay_chon]) if kho_giay_chon in KHO_GIAY_VUNG_VIET_MM else None,
             "vua_giay": bool(canh_bao_giay["vua_giay"]),
@@ -1984,6 +2033,17 @@ def tao_quy_dao_ti_le_chu_viet(
     return qd
 
 
+def _net_cham(records: Sequence[Dict[str, Any]], xy: np.ndarray, but_xuong: np.ndarray, u: float) -> List[int]:
+    """Số thứ tự (từ 0) của các nét là DẤU CHẤM: dấu nặng, chấm của chữ i. Đường liền mạch vẽ chúng bằng cách ấn xuống, xoay một vòng nhỏ rồi nhấc thẳng."""
+    d = np.diff(np.r_[0, np.asarray(but_xuong, dtype=int), 0]); ra = []
+    nang = [r["tone_idx_range"] for r in records if (r.get("tone_info") or {}).get("tone_key") == "DAU_NANG" and r.get("tone_idx_range")]
+    chu_i = [r["base_idx_range"] for r in records if r["base_tok"] == "I"]
+    for k, (a, b) in enumerate(zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1))):
+        if any(i0 <= a < i1 for i0, i1 in nang) or any(i0 <= a < i1 for i0, i1 in chu_i) and float(np.ptp(xy[a:b], axis=0).max()) < 0.2 * u:
+            ra.append(int(k))
+    return ra
+
+
 def tao_quy_dao_dau_thanh_doc_lap(
     tone_key: str,
     co_chu_mm: float = 60.0,
@@ -2008,7 +2068,7 @@ def tao_quy_dao_dau_thanh_doc_lap(
     u = float(co_chu_mm)
     w_scale = float(he_so_rong)
     o_vuong_u = float(dt_cfg["o_vuong_u"])
-    dau_nang_max_u = float(dt_cfg.get("dau_nang_max_u", 0.22))
+    dau_nang_max_u, _ = canh_dau_nang_u(cfg_tbl)
 
     ik_mod, ts_mod = gc_mod._load_giao_dien_ik(nguon_eff)
 
@@ -2068,7 +2128,7 @@ def tao_quy_dao_dau_thanh_doc_lap(
     xyz_rob, rpy_rob, goc_but_info = goc_but.ap_dung(
         xyz_rob, rpy_rob, pd_k, {"letter_center_robot_mm": letter_center_robot_mm, "paper_z_robot_mm": paper_z_robot_mm,
                                  "paper_yaw_deg": paper_yaw_deg, "z_offset_mm": z_offset_mm}, lam_em=True)
-    xyz_rob, do_dam_info = do_dam_net.ap_dung(
+    xyz_rob, rpy_rob, do_dam_info = do_dam_net.ap_dung(
         xyz_rob, rpy_rob, {"letter_center_robot_mm": letter_center_robot_mm, "paper_z_robot_mm": paper_z_robot_mm, "paper_yaw_deg": paper_yaw_deg,
                            "z_offset_mm": z_offset_mm}, u, [(t_key, 0, len(xyz_rob))], doc_cau_hinh_ti_le_chu_viet().get("do_dam_net"))
     chk = kiem_tra_tam_voi_va_ik_ti_le(xyz_rob, rpy_rob, ik_mod, ts_mod)
@@ -2081,6 +2141,7 @@ def tao_quy_dao_dau_thanh_doc_lap(
         "chuoi": t_key,
         "nguon_datn": nguon_eff,
         "co_chu_mm": u,
+        "net_cham": [0] if t_key == "DAU_NANG" else [],
         "phien_ban_xu_ly_anh": ver,
         "sha1_xu_ly_anh": gc_mod._tinh_sha1_xu_ly_anh(ver),
         "goc_but": goc_but_info,
